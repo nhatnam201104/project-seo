@@ -29,11 +29,6 @@ public final class PublicEndpoints {
       "/api/v1/auth/oauth2/exchange"
   };
 
-  /** Đọc catalog công khai: sản phẩm, danh mục, thương hiệu. */
-  public static final String[] CATALOG = {
-      "/api/v1/products/**", "/api/v1/categories/**", "/api/v1/brands/**"
-  };
-
   /** Tài liệu OpenAPI / Swagger UI. */
   public static final String[] DOCS = {
       "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
@@ -41,6 +36,6 @@ public final class PublicEndpoints {
 
   /** Gộp toàn bộ whitelist cho {@code permitAll()}. */
   public static String[] all() {
-    return Stream.of(AUTH, CATALOG, DOCS).flatMap(Stream::of).toArray(String[]::new);
+    return Stream.of(AUTH, DOCS).flatMap(Stream::of).toArray(String[]::new);
   }
 }

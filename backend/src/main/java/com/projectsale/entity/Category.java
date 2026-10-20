@@ -20,9 +20,9 @@ public class Category {
   @Column(name = "public_id", nullable = false, unique = true, updatable = false)
   private UUID publicId;
 
-  @ManyToOne(fetch = FetchType.LAZY)
-  @JoinColumn(name = "parent_id")
-  private Category parent;
+  /** Materialized path: "/gốc/…/cha/chính-nó/", tính theo id nội bộ. */
+  @Column(nullable = false, length = 255)
+  private String path;
 
   @Column(nullable = false, length = 120)
   private String name;
@@ -58,5 +58,11 @@ public class Category {
 
   public boolean visible() {
     return status == StatusEnum.ACTIVE && deletedAt == null;
+  }
+
+  /** Id nội bộ của danh mục cha, lấy từ path; null nếu là danh mục gốc. */
+  public Long parentInternalId() {
+    String[] ids = path.split("/");
+    return ids.length > 2 ? Long.valueOf(ids[ids.length - 2]) : null;
   }
 }

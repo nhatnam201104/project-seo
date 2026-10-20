@@ -6,10 +6,6 @@ export default [
   index("routes/landing.tsx"),
 
   layout("layouts/client-layout.tsx", [
-    // Danh sách sản phẩm (feature mẫu: read qua loader + Page<T>)
-    route("products", "routes/products.tsx"),
-    route("product/:slug", "routes/product.$slug.tsx"),
-
     // Auth — minh hoạ httpOnly session-cookie bridge
     route("login", "routes/login.tsx"),
     route("register", "routes/register.tsx"),
