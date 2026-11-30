@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatProductGender,
   formatProductPrice,
   formatProductRating,
   formatReviewDate,
   formatWarranty,
   ratingFillPercent,
 } from "./product-format";
+
+describe("formatProductGender", () => {
+  it("maps the contract codes to Vietnamese labels regardless of case", () => {
+    expect(formatProductGender("MALE")).toBe("Nam");
+    expect(formatProductGender("Female")).toBe("Nữ");
+    expect(formatProductGender(" unisex ")).toBe("Unisex");
+  });
+
+  it("keeps any other value as is and returns an empty string for null", () => {
+    expect(formatProductGender("Trẻ em")).toBe("Trẻ em");
+    expect(formatProductGender("")).toBe("");
+    expect(formatProductGender(null)).toBe("");
+  });
+});
 
 describe("formatProductPrice", () => {
   it("formats integer đồng with vi-VN grouping and the ₫ sign", () => {

@@ -45,19 +45,19 @@ export const productImageSchema = z.object({
 });
 
 export const productOptionsSchema = z.object({
-  color: z.array(nameSchema).min(1),
-  size: z.array(nameSchema).min(1),
-  material: z.array(nameSchema).min(1),
-  lens_option: z.array(nameSchema).min(1),
+  color: z.array(nameSchema),
+  size: z.array(nameSchema),
+  material: z.array(nameSchema),
+  lens_option: z.array(nameSchema),
 });
 
 export const productVariantSchema = z.object({
   id: idSchema,
   sku: z.string().trim().min(1),
-  color: nameSchema,
-  size: nameSchema,
-  material: nameSchema,
-  lens_option: nameSchema,
+  color: nameSchema.nullable(),
+  size: nameSchema.nullable(),
+  material: nameSchema.nullable(),
+  lens_option: nameSchema.nullable(),
   price: dongSchema,
   in_stock: z.boolean(),
 });

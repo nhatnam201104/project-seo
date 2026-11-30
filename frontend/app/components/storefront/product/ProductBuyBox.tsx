@@ -6,6 +6,7 @@ import type {
   VariantAttribute,
 } from "~/features/product/api/product.types";
 import {
+  formatProductGender,
   formatProductPrice,
   formatProductRating,
   formatWarranty,
@@ -97,7 +98,7 @@ export function ProductBuyBox({ product, onAddToCart }: ProductBuyBoxProps) {
       <dl className="sf-specs">
         <div>
           <dt>Giới tính</dt>
-          <dd>{product.gender ?? UNSET}</dd>
+          <dd>{formatProductGender(product.gender) || UNSET}</dd>
         </div>
         <div>
           <dt>Bảo hành</dt>

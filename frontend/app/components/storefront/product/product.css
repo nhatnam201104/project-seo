@@ -159,7 +159,7 @@
   border-color: var(--sf-ink);
 }
 
-.sf-gallery__thumb[aria-pressed="true"] {
+.sf-gallery__thumb[aria-current="true"] {
   opacity: 1;
   border-color: var(--sf-ink);
   outline: 2px solid var(--sf-ink);

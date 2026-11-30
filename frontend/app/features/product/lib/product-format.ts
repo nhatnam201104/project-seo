@@ -28,3 +28,14 @@ export function formatReviewDate(iso: string): string {
 export function formatWarranty(months: number): string {
   return months > 0 ? `${months} tháng` : "Không có";
 }
+
+const GENDER_LABELS: Readonly<Record<string, string>> = {
+  MALE: "Nam",
+  FEMALE: "Nữ",
+  UNISEX: "Unisex",
+};
+
+export function formatProductGender(gender: string | null): string {
+  if (!gender) return "";
+  return GENDER_LABELS[gender.trim().toUpperCase()] ?? gender;
+}

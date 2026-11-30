@@ -37,6 +37,7 @@ export default function ProductDetailRoute({
   const { product, reviews } = loaderData;
   return (
     <ProductDetailPage
+      key={product.id}
       product={product}
       reviews={reviews}
       onAddToCart={handleAddToCart}

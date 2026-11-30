@@ -5,7 +5,7 @@ import type {
 } from "~/features/product/api/product.types";
 import { swatchColorFor } from "~/features/product/lib/product-color";
 import {
-  VARIANT_ATTRIBUTES,
+  activeAxes,
   type UnselectableOptions,
   type VariantChoice,
 } from "~/features/product/lib/product-variant";
@@ -32,7 +32,7 @@ export function ProductOptionGroups({
 }: ProductOptionGroupsProps) {
   return (
     <>
-      {VARIANT_ATTRIBUTES.map((attr) => (
+      {activeAxes(product).map((attr) => (
         <fieldset className="sf-option" key={attr}>
           <legend>
             {GROUP_LABELS[attr]}: <b>{choice[attr] ?? "Chưa chọn"}</b>

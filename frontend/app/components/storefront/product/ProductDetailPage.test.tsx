@@ -1,20 +1,30 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getProductDetail, getProductReviews } from "~/features/product/api/product.api";
 import type {
   ProductDetail,
   ProductReviewsPage,
   ProductVariant,
 } from "~/features/product/api/product.types";
+import { buildProduct, buildVariant } from "~/features/product/lib/product-test-data";
 import { ProductDetailPage } from "./ProductDetailPage";
 
 const ROUND_FRAME_SLUG = "gong-kinh-tron-acetate-titanium";
+const SUNGLASSES_SLUG = "kinh-ram-uv400-polarized";
 const SOLD_OUT_SLUG = "gong-kinh-vuong-titanium";
 
 type Loaded = {
   product: ProductDetail;
   reviews: ProductReviewsPage;
+};
+
+const EMPTY_REVIEWS: ProductReviewsPage = {
+  content: [],
+  page: 0,
+  size: 5,
+  totalElements: 0,
+  totalPages: 0,
 };
 
 async function loadPage(slug: string): Promise<Loaded> {
@@ -38,12 +48,11 @@ function renderPage(loaded: Loaded, onAddToCart: (variant: ProductVariant) => vo
   );
 }
 
+const renderSynthetic = (product: ProductDetail) =>
+  renderPage({ product, reviews: EMPTY_REVIEWS }, vi.fn());
+
 const radio = (name: string) => screen.getByRole("radio", { name });
 const cartButton = () => screen.getByRole("button", { name: /thêm vào giỏ|hết hàng/i });
-
-beforeEach(() => {
-  vi.clearAllMocks();
-});
 
 afterEach(() => {
   cleanup();
@@ -61,6 +70,13 @@ describe("ProductDetailPage default state", () => {
     expect(screen.getByText("Còn hàng")).toBeInTheDocument();
     expect(cartButton()).toBeEnabled();
     expect(screen.getByText("Mã sản phẩm: ATM-DEN-48-AC-FR")).toBeInTheDocument();
+  });
+
+  it("exposes a single region named after the product title", async () => {
+    renderPage(await loadPage(ROUND_FRAME_SLUG), vi.fn());
+    expect(
+      screen.getAllByRole("region", { name: "Gọng kính tròn Acetate – Titanium" }),
+    ).toHaveLength(1);
   });
 
   it("shows the rating as 4.6/5 next to the title and in the reviews summary", async () => {
@@ -89,12 +105,43 @@ describe("ProductDetailPage default state", () => {
       name: "Gọng kính tròn màu đen hổ phách đặt trên nền giấy hồng",
     });
     expect(main).toHaveAttribute("src", "/landing/panel-shell-800.webp");
-    fireEvent.click(
-      screen.getByRole("button", { name: /Xem ảnh: Phụ nữ đeo gọng kính tròn đen/ }),
-    );
+    const firstThumb = screen.getByRole("button", {
+      name: /Xem ảnh: Gọng kính tròn màu đen hổ phách đặt trên nền giấy hồng/,
+    });
+    expect(firstThumb).toHaveAttribute("aria-current", "true");
+    const secondThumb = screen.getByRole("button", {
+      name: /Xem ảnh: Phụ nữ đeo gọng kính tròn đen/,
+    });
+    expect(secondThumb).not.toHaveAttribute("aria-current");
+    fireEvent.click(secondThumb);
     expect(
-      screen.getByRole("img", { name: "Phụ nữ đeo gọng kính tròn đen, chân dung trên nền tối" }),
+      screen.getByRole("img", {
+        name: "Phụ nữ đeo gọng kính tròn đen, chân dung trên nền tối",
+      }),
     ).toHaveAttribute("src", "/landing/hero-800.webp");
+    expect(secondThumb).toHaveAttribute("aria-current", "true");
+    expect(firstThumb).not.toHaveAttribute("aria-current");
+  });
+
+  it("falls back to the product name when an image has no alt text", async () => {
+    renderPage(await loadPage(SUNGLASSES_SLUG), vi.fn());
+    expect(
+      screen.getAllByRole("img", { name: "Kính râm UV400 Polarized" }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("button", { name: "Kính râm UV400 Polarized, ảnh 1" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Xem ảnh: Người mẫu nam đeo kính râm/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("maps the gender code to a Vietnamese label and keeps unknown values", () => {
+    const first = renderSynthetic(buildProduct({ gender: "MALE" }));
+    expect(screen.getByText("Nam")).toBeInTheDocument();
+    first.unmount();
+    renderSynthetic(buildProduct({ gender: "Trẻ em" }));
+    expect(screen.getByText("Trẻ em")).toBeInTheDocument();
   });
 });
 
@@ -136,13 +183,93 @@ describe("ProductDetailPage variant picker", () => {
       }),
     );
   });
+
+  it("skips the fieldset of an axis without options and still preselects", () => {
+    const onAddToCart = vi.fn();
+    renderPage(
+      {
+        product: buildProduct({
+          options: {
+            color: ["Đen", "Đỏ"],
+            size: ["S", "M"],
+            material: ["Acetate"],
+            lens_option: [],
+          },
+          variants: [
+            buildVariant({ color: "Đen", size: "S", material: "Acetate", lens_option: null, price: 1_000_000, in_stock: false }),
+            buildVariant({ color: "Đen", size: "M", material: "Acetate", lens_option: null, price: 1_100_000, in_stock: true }),
+            buildVariant({ color: "Đỏ", size: "S", material: "Acetate", lens_option: null, price: 1_200_000, in_stock: true }),
+          ],
+        }),
+        reviews: EMPTY_REVIEWS,
+      },
+      onAddToCart,
+    );
+    expect(screen.queryByRole("group", { name: /^Tròng/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Màu sắc: Đen" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Size: M" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Chất liệu: Acetate" })).toBeInTheDocument();
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    expect(radio("S")).toBeDisabled();
+    expect(screen.getByText("1.100.000 ₫")).toBeInTheDocument();
+    expect(screen.getByText("Còn hàng")).toBeInTheDocument();
+    fireEvent.click(cartButton());
+    expect(onAddToCart).toHaveBeenCalledWith(
+      expect.objectContaining({ size: "M", lens_option: null, in_stock: true }),
+    );
+  });
+
+  it("renders a single variant that uses no axis with an enabled cart button", () => {
+    const onAddToCart = vi.fn();
+    renderPage(
+      {
+        product: buildProduct({
+          options: { color: [], size: [], material: [], lens_option: [] },
+          variants: [
+            buildVariant({ color: null, size: null, material: null, lens_option: null, price: 990_000, in_stock: true }),
+          ],
+        }),
+        reviews: EMPTY_REVIEWS,
+      },
+      onAddToCart,
+    );
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.queryByRole("group", { name: /^Màu sắc/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Từ")).not.toBeInTheDocument();
+    expect(screen.getByText("990.000 ₫")).toBeInTheDocument();
+    expect(screen.getByText("Còn hàng")).toBeInTheDocument();
+    expect(cartButton()).toBeEnabled();
+    fireEvent.click(cartButton());
+    expect(onAddToCart).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 990_000, in_stock: true }),
+    );
+  });
+
+  it("preselects the only in-stock variant", () => {
+    renderSynthetic(
+      buildProduct({
+        variants: [
+          buildVariant({ color: "Đen", size: "S", material: "Acetate", lens_option: "Chỉ gọng", price: 1_000_000, in_stock: false }),
+          buildVariant({ color: "Đỏ", size: "M", material: "Titanium", lens_option: "Tròng đổi màu", price: 2_500_000, in_stock: true }),
+        ],
+      }),
+    );
+    expect(radio("Đỏ")).toBeChecked();
+    expect(radio("M")).toBeChecked();
+    expect(radio("Titanium")).toBeChecked();
+    expect(radio("Tròng đổi màu")).toBeChecked();
+    expect(radio("Đen")).toBeDisabled();
+    expect(radio("S")).toBeDisabled();
+    expect(screen.getByText("2.500.000 ₫")).toBeInTheDocument();
+    expect(cartButton()).toBeEnabled();
+  });
 });
 
 describe("ProductDetailPage sold-out product", () => {
   it("shows the from-price, locks every option and disables the cart button", async () => {
     renderPage(await loadPage(SOLD_OUT_SLUG), vi.fn());
     expect(screen.getByText("Từ")).toBeInTheDocument();
-    expect(screen.getByText("1.590.000 ₫")).toBeInTheDocument();
+    expect(screen.getByText("1.290.000 ₫")).toBeInTheDocument();
     expect(
       screen.getByText("Hết hàng", { selector: "p.sf-buybox__stock" }),
     ).toBeInTheDocument();
@@ -183,6 +310,15 @@ describe("ProductDetailPage description and reviews", () => {
     }
   });
 
+  it("keeps the brand facts block when the description is missing", () => {
+    renderSynthetic(buildProduct({ description: null }));
+    const section = screen.getByRole("region", { name: "Mô tả sản phẩm" });
+    expect(within(section).getByText("Chi tiết sản phẩm")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "Atelier Mắt" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/xem thêm|thu gọn/i)).not.toBeInTheDocument();
+    expect(section.querySelector(".sf-description__lead")).toBeNull();
+  });
+
   it("lists only published reviews with full names, stars, dates and content", async () => {
     renderPage(await loadPage(ROUND_FRAME_SLUG), vi.fn());
     const reviews = screen.getByRole("region", { name: /Đánh giá/ });
@@ -195,5 +331,13 @@ describe("ProductDetailPage description and reviews", () => {
     expect(within(reviews).queryByText("Đặng Hoàng Long")).not.toBeInTheDocument();
     expect(within(reviews).queryByText("Bùi Ngọc Sơn")).not.toBeInTheDocument();
     expect(within(reviews).getByText("128 đánh giá")).toBeInTheDocument();
+  });
+
+  it("labels a reviewer without a full name as a generic customer", async () => {
+    renderPage(await loadPage(SUNGLASSES_SLUG), vi.fn());
+    const reviews = screen.getByRole("region", { name: /Đánh giá/ });
+    expect(within(reviews).getAllByRole("article")).toHaveLength(2);
+    expect(within(reviews).getByText("Khách hàng")).toBeInTheDocument();
+    expect(within(reviews).queryByText("Ngô Bảo Châu")).not.toBeInTheDocument();
   });
 });

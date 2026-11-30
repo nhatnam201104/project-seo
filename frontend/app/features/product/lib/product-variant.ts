@@ -25,44 +25,73 @@ export type SelectionState = {
   unselectable: UnselectableOptions;
 };
 
-export function isCompleteChoice(choice: VariantChoice): boolean {
-  return VARIANT_ATTRIBUTES.every((attr) => choice[attr] !== null);
+type WithOptions = Pick<ProductDetail, "options">;
+
+export function activeAxes(product: WithOptions): readonly VariantAttribute[] {
+  return VARIANT_ATTRIBUTES.filter((attr) => product.options[attr].length > 0);
+}
+
+function withValue(
+  choice: VariantChoice,
+  attr: VariantAttribute,
+  value: string,
+): VariantChoice {
+  switch (attr) {
+    case "color":
+      return { ...choice, color: value };
+    case "size":
+      return { ...choice, size: value };
+    case "material":
+      return { ...choice, material: value };
+    case "lens_option":
+      return { ...choice, lens_option: value };
+  }
+}
+
+export function isCompleteChoice(
+  product: WithOptions,
+  choice: VariantChoice,
+): boolean {
+  return activeAxes(product).every((attr) => choice[attr] !== null);
+}
+
+function agreesOnActiveAxes(
+  variant: ProductVariant,
+  product: WithOptions,
+  choice: VariantChoice,
+  ignored?: VariantAttribute,
+): boolean {
+  return activeAxes(product).every(
+    (attr) =>
+      attr === ignored ||
+      choice[attr] === null ||
+      variant[attr] === choice[attr],
+  );
 }
 
 export function findVariant(
-  variants: readonly ProductVariant[],
+  product: ProductDetail,
   choice: VariantChoice,
 ): ProductVariant | null {
-  if (!isCompleteChoice(choice)) return null;
+  if (!isCompleteChoice(product, choice)) return null;
   return (
-    variants.find((variant) =>
-      VARIANT_ATTRIBUTES.every((attr) => variant[attr] === choice[attr]),
+    product.variants.find((variant) =>
+      agreesOnActiveAxes(variant, product, choice),
     ) ?? null
   );
 }
 
-function agreesWithChoice(
-  variant: ProductVariant,
-  choice: VariantChoice,
-  ignored: VariantAttribute,
-): boolean {
-  return VARIANT_ATTRIBUTES.every(
-    (attr) =>
-      attr === ignored || choice[attr] === null || variant[attr] === choice[attr],
-  );
-}
-
 export function optionIsSelectable(
-  variants: readonly ProductVariant[],
+  product: ProductDetail,
   attr: VariantAttribute,
   value: string,
   choice: VariantChoice,
 ): boolean {
-  return variants.some(
+  return product.variants.some(
     (variant) =>
       variant.in_stock &&
       variant[attr] === value &&
-      agreesWithChoice(variant, choice, attr),
+      agreesOnActiveAxes(variant, product, choice, attr),
   );
 }
 
@@ -74,7 +103,7 @@ export function unselectableOptions(
     product.options[attr].filter(
       (value) =>
         value !== choice[attr] &&
-        !optionIsSelectable(product.variants, attr, value, choice),
+        !optionIsSelectable(product, attr, value, choice),
     );
   return {
     color: collect("color"),
@@ -84,22 +113,26 @@ export function unselectableOptions(
   };
 }
 
-export function preselectChoice(product: ProductDetail): VariantChoice | null {
-  for (const color of product.options.color) {
-    for (const size of product.options.size) {
-      for (const material of product.options.material) {
-        for (const lens_option of product.options.lens_option) {
-          const choice: VariantChoice = { color, size, material, lens_option };
-          if (findVariant(product.variants, choice)?.in_stock) return choice;
-        }
-      }
-    }
+function cartesianChoices(product: WithOptions): VariantChoice[] {
+  let choices: VariantChoice[] = [{ ...EMPTY_CHOICE }];
+  for (const attr of activeAxes(product)) {
+    choices = choices.flatMap((choice) =>
+      product.options[attr].map((value) => withValue(choice, attr, value)),
+    );
   }
-  return null;
+  return choices;
+}
+
+export function preselectChoice(product: ProductDetail): VariantChoice | null {
+  return (
+    cartesianChoices(product).find(
+      (choice) => findVariant(product, choice)?.in_stock === true,
+    ) ?? null
+  );
 }
 
 export function initialChoice(product: ProductDetail): VariantChoice {
-  return preselectChoice(product) ?? EMPTY_CHOICE;
+  return preselectChoice(product) ?? { ...EMPTY_CHOICE };
 }
 
 export function hasInStockVariant(product: ProductDetail): boolean {
@@ -110,7 +143,7 @@ export function resolveSelection(
   product: ProductDetail,
   choice: VariantChoice,
 ): SelectionState {
-  const variant = findVariant(product.variants, choice);
+  const variant = findVariant(product, choice);
   return {
     variant,
     inStock: variant?.in_stock === true,

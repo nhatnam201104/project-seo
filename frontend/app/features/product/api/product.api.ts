@@ -51,8 +51,9 @@ export async function getProductReviews(
   );
   const page = Math.max(Math.trunc(params.page ?? 0), 0);
   const fixture = PRODUCT_REVIEW_FIXTURES[normalizeSlug(slug)];
-  const published = (fixture?.items ?? [])
+  const published = [...(fixture?.items ?? [])]
     .filter((item) => item.status === "PUBLISHED")
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map((item) => productReviewSchema.parse(item));
   const totalElements = fixture?.total ?? 0;
   const start = page * size;

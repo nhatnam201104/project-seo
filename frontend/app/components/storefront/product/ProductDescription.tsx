@@ -31,10 +31,6 @@ export function ProductDescription({ product }: { product: ProductDetail }) {
   const toggleId = `${product.id}-description-toggle`;
   const brandHref = `/brands/${encodeURIComponent(product.brand.slug)}`;
 
-  if (!lead) {
-    return null;
-  }
-
   const facts = (
     <>
       <h3 className="sf-description__subtitle" id={subtitleId}>
@@ -50,6 +46,17 @@ export function ProductDescription({ product }: { product: ProductDetail }) {
       </dl>
     </>
   );
+
+  if (!lead) {
+    return (
+      <section className="sf-product__section sf-description" aria-labelledby={titleId}>
+        <h2 className="sf-product__section-title" id={titleId}>
+          Mô tả sản phẩm
+        </h2>
+        {facts}
+      </section>
+    );
+  }
 
   if (!expandable) {
     return (

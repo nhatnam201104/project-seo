@@ -22,11 +22,11 @@ export function ProductDetailPage({
   onAddToCart,
 }: ProductDetailPageProps) {
   return (
-    <section className="sf-product" aria-labelledby={`${product.id}-title`}>
+    <div className="sf-product">
       <div className="sf-product__container">
         <ProductBreadcrumb category={product.category} />
         <div className="sf-product__layout">
-          <ProductGallery images={product.images} />
+          <ProductGallery images={product.images} productName={product.name} />
           <ProductBuyBox product={product} onAddToCart={onAddToCart} />
         </div>
         <div className="sf-product__sections">
@@ -34,6 +34,6 @@ export function ProductDetailPage({
           <ProductReviews product={product} reviews={reviews} />
         </div>
       </div>
-    </section>
+    </div>
   );
 }
