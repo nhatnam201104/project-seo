@@ -191,7 +191,7 @@ app/
 
 ## Điểm cần backend xác nhận (TODO)
 
-- Filter `gender` / `hasLens` / `faceTag` đã có trong PostgreSQL backend; UI có thể
+- Filter `gender` / `hasLens` / `faceTag` đã có trong MySQL backend; UI có thể
   kích hoạt khi thiết kế màn lọc hoàn tất.
 - Lỗi validate auth 400 dùng `error.detailMessage` dạng `field: message; ...`.
 - **R7**: ai sinh `X-Cart-Token` và vòng đời của nó.

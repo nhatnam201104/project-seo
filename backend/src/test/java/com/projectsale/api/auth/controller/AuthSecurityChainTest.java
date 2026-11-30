@@ -116,6 +116,23 @@ class AuthSecurityChainTest {
   }
 
   @Test
+  void anonymousHealthChecksAreNotBlockedBySecurity() throws Exception {
+    // Docker HEALTHCHECK và smoke test CI gọi không kèm token: security không được chặn.
+    for (String path : new String[] {"/actuator/health", "/actuator/health/liveness",
+        "/actuator/health/readiness"}) {
+      int status = mvc.perform(get(path)).andReturn().getResponse().getStatus();
+      assertThat(status).as(path).isNotIn(401, 403);
+    }
+  }
+
+  @Test
+  void otherActuatorEndpointsStillRequireAuthentication() throws Exception {
+    // Whitelist chỉ mở đúng các đường health, không mở /actuator/**.
+    mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/actuator")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
   void malformedBearerCannotAccessMe() throws Exception {
     when(jwtService.verifyAccessToken("invalid"))
         .thenThrow(new JwtService.InvalidJwtException());

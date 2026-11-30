@@ -38,8 +38,9 @@ ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=65 -XX:+UseSerialGC -Xss512k -XX:+Ex
 
 EXPOSE 8081
 
-# Không có actuator: kiểm tra cổng 8081 đã mở (Tomcat chỉ mở cổng sau khi context + Flyway xong).
-HEALTHCHECK --interval=15s --timeout=3s --start-period=90s --retries=5 \
-  CMD bash -c '</dev/tcp/127.0.0.1/8081' || exit 1
+# Gọi /actuator/health (gồm MySQL + Redis): chỉ healthy khi app thật sự phục vụ được.
+# Dùng /dev/tcp của bash để không phải cài thêm curl vào image runtime.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=5 \
+  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081 && printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && head -n1 <&3 | grep -q "^HTTP/1\.[01] 200"' || exit 1
 
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

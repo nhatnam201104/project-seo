@@ -1,34 +1,19 @@
 name: Frontend CI
 
+# Workflow tái sử dụng: được gọi từ ci.yml (PR/push dev) và deploy.yml (trước khi build production).
+# Chạy tay: Actions → Frontend CI → Run workflow.
 on:
-  pull_request:
-    branches:
-      - dev
-      - main
-    paths:
-      - "frontend/**"
-      - ".github/workflows/frontend-ci.yml"
-
-  push:
-    branches:
-      - dev
-    paths:
-      - "frontend/**"
-
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: frontend-ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   frontend-check:
     name: Lint, Test and Build
-
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     defaults:
       run:
@@ -53,3 +38,7 @@ jobs:
       - run: npm run test
 
       - run: npm run build
+
+      # server.js nằm ngoài app/ nên eslint/tsc không kiểm tra.
+      - name: Check server.js syntax
+        run: node --check server.js

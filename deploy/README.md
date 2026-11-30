@@ -61,9 +61,37 @@ ssh-keyscan -p 22 <IP_VPS>          # kết quả dán vào VPS_KNOWN_HOSTS
 | Environment `production` · variable | `DEPLOY_PATH` | tuỳ chọn, mặc định `/opt/projectsale` |
 
 Nên bật **Required reviewers** cho environment `production` (duyệt tay trước khi deploy) và
-branch protection cho `main` bắt buộc Backend CI + Frontend CI xanh — workflow deploy không chạy lại test.
+branch protection cho cả `dev` và `main` bắt buộc status check **`CI Gate`** (từ `.github/workflows/ci.yml`)
+cùng tùy chọn **Allow merge commits** để dễ `git revert -m 1` khi cần hoàn tác.
+Workflow `deploy.yml` cũng tự chạy lại Backend CI + Frontend CI trên đúng commit lên production trước khi build image.
 
-### 2.4. Dùng hằng ngày
+### 2.4. CI & Smoke test full stack trên nhánh `dev`
+
+Flow chuẩn của repo: `feat/*` (hoặc `fix/*`) → PR vào `dev` → `push` lên `dev` → PR `dev → main` → deploy production.
+
+- **`.github/workflows/ci.yml`** là cổng CI duy nhất (`CI Gate`):
+  - Tự phát hiện thay đổi (`backend/**`, `frontend/**`, `deploy/**`) và chỉ chạy `backend-ci.yml` / `frontend-ci.yml` khi có thay đổi tương ứng (job `CI Gate` luôn báo trạng thái để không làm treo PR chỉ sửa một phía).
+  - Gọi **`.github/workflows/dev-smoke.yml`** (dựng full stack `MySQL 8.4 + Redis 8.8 + Backend + Frontend` qua `deploy/docker-compose.ci.yml`, chạy Flyway thật và thực thi `deploy/scripts/smoke-test.sh`) trong các trường hợp: PR vào `dev` có sửa code/deploy, **mọi `push` vào `dev`**, và **mọi PR vào `main`**.
+- **Health endpoints nội bộ:**
+  - Backend: `GET /actuator/health` (+ `/liveness`, `/readiness`) — kiểm tra kết nối MySQL + Redis, không lộ chi tiết nội bộ (`show-details: never`), không đi qua Caddy ra Internet.
+  - Frontend: `GET /healthz` — xác nhận tiến trình Node SSR sẵn sàng.
+- **Bằng chứng smoke test gửi về 3 nơi:**
+  1. **GitHub Step Summary** của run (bảng PASS/FAIL 14 check + số migration Flyway đã chạy).
+  2. **Artifact `smoke-evidence-<sha>-<attempt>`** lưu 30 ngày: `results.json`, `summary.md`, `responses/` (header + body từng check), `screenshots/` (`home.png`, `products.png`, `login.png`, `register.png`), `compose-ps.txt`, `compose-logs.txt`, `flyway-history.txt`, `run-info.json`.
+  3. **Comment tự động trên PR** (PR đang mở hoặc PR vừa merge vào `dev`).
+
+Chạy smoke test full stack tại máy:
+
+```bash
+export JWT_SECRET_BASE64="$(openssl rand -base64 48)"
+export SESSION_SECRET="$(openssl rand -hex 32)"
+export INTERNAL_PROXY_SECRET="$(openssl rand -hex 32)"
+docker compose -f deploy/docker-compose.ci.yml up -d --build --wait
+bash deploy/scripts/smoke-test.sh
+docker compose -f deploy/docker-compose.ci.yml down -v
+```
+
+### 2.5. Dùng hằng ngày
 
 - **Deploy:** merge PR vào `main` (chỉ khi đổi `backend/`, `frontend/`, `deploy/`) hoặc Actions → Deploy Production → Run workflow.
 - **Rollback:** Run workflow, nhập `image_tag` của bản cũ (VD `sha-1a2b3c4`, xem trong tab Packages hoặc

@@ -1,0 +1,218 @@
+name: Dev Smoke Test
+
+# Dựng full stack từ mã nguồn (MySQL 8.4 + Redis 8.8 + backend + frontend, Flyway chạy thật)
+# rồi smoke test bằng deploy/scripts/smoke-test.sh. Bằng chứng gửi về 3 nơi:
+#   1. GitHub Step Summary của run (bảng PASS/FAIL từng check).
+#   2. Artifact `smoke-evidence-<sha>`: results.json, summary.md, response từng check,
+#      ảnh chụp trang, docker compose ps/logs, lịch sử Flyway, thông tin run.
+#   3. Comment trên PR (PR đang mở, hoặc PR vừa merge vào dev khi push).
+# Được gọi từ ci.yml; chạy tay: Actions → Dev Smoke Test → Run workflow.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  smoke:
+    name: Full-stack smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: deploy/docker-compose.ci.yml
+      EVIDENCE_DIR: smoke-evidence
+      COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate ephemeral secrets
+        run: |
+          # Secret chỉ sống trong run này; che khỏi log.
+          jwt="$(openssl rand -base64 48 | tr -d '\n')"
+          session="$(openssl rand -hex 32)"
+          proxy="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt"; echo "::add-mask::$session"; echo "::add-mask::$proxy"
+          {
+            echo "JWT_SECRET_BASE64=$jwt"
+            echo "SESSION_SECRET=$session"
+            echo "INTERNAL_PROXY_SECRET=$proxy"
+          } >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          load: true
+          tags: projectsale-ci/backend:local
+          cache-from: type=gha,scope=smoke-backend
+          cache-to: type=gha,scope=smoke-backend,mode=max
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          load: true
+          build-args: |
+            VITE_SITE_URL=http://localhost:3000
+          tags: projectsale-ci/frontend:local
+          cache-from: type=gha,scope=smoke-frontend
+          cache-to: type=gha,scope=smoke-frontend,mode=max
+
+      - name: Start full stack
+        id: start
+        continue-on-error: true
+        run: docker compose up -d --no-build --wait --wait-timeout 300
+
+      - name: Run smoke test
+        id: smoke
+        continue-on-error: true
+        env:
+          WAIT_SECONDS: ${{ steps.start.outcome == 'success' && '180' || '15' }}
+        run: bash deploy/scripts/smoke-test.sh
+
+      - name: Capture page screenshots
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          if ! curl -sf --max-time 5 http://127.0.0.1:3000/healthz >/dev/null; then
+            echo "Frontend chưa sẵn sàng, bỏ qua bước chụp ảnh màn hình."
+            exit 0
+          fi
+          mkdir -p "$EVIDENCE_DIR/screenshots"
+          chmod 777 "$EVIDENCE_DIR/screenshots"
+          docker run --rm --network host --ipc=host \
+            -v "$PWD/$EVIDENCE_DIR/screenshots:/out" \
+            mcr.microsoft.com/playwright:v1.49.1-noble \
+            bash -c '
+              set -e
+              cd /tmp
+              for page in "home|/" "login|/login" "register|/register"; do
+                name="${page%%|*}"; path="${page#*|}"
+                npx -y playwright@1.49.1 screenshot --browser chromium \
+                  --viewport-size "1366,900" --wait-for-timeout 2500 \
+                  "http://127.0.0.1:3000${path}" "/out/${name}.png"
+              done
+            '
+          ls -la "$EVIDENCE_DIR/screenshots"
+
+      - name: Collect stack evidence
+        if: always()
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          docker compose ps -a > "$EVIDENCE_DIR/compose-ps.txt" 2>&1 || true
+          docker compose logs --no-color --timestamps > "$EVIDENCE_DIR/compose-logs.txt" 2>&1 || true
+          docker image ls 'projectsale-ci/*' > "$EVIDENCE_DIR/images.txt" 2>&1 || true
+          docker compose exec -T mysql mysql -uprojectsale -pprojectsale-ci projectsale \
+            -e "SELECT installed_rank, version, description, success, installed_on FROM flyway_schema_history ORDER BY installed_rank" \
+            > "$EVIDENCE_DIR/flyway-history.txt" 2>/dev/null || echo "Không đọc được flyway_schema_history" > "$EVIDENCE_DIR/flyway-history.txt"
+          jq -n \
+            --arg repo "$GITHUB_REPOSITORY" --arg event "$GITHUB_EVENT_NAME" \
+            --arg ref "$GITHUB_REF" --arg sha "$COMMIT_SHA" \
+            --arg run_url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg start "${{ steps.start.outcome }}" --arg smoke "${{ steps.smoke.outcome }}" \
+            '{repo:$repo,event:$event,ref:$ref,commit:$sha,run_url:$run_url,run_attempt:$run_attempt,
+              stack_start:$start,smoke_test:$smoke,collected_at:(now|todate)}' \
+            > "$EVIDENCE_DIR/run-info.json"
+          if [[ ! -f "$EVIDENCE_DIR/summary.md" ]]; then
+            echo "### ❌ Smoke test không chạy được (stack không khởi động)" > "$EVIDENCE_DIR/summary.md"
+          fi
+
+      - name: Upload evidence artifact
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-evidence-${{ env.COMMIT_SHA }}-${{ github.run_attempt }}
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Write step summary
+        if: always()
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            cat "$EVIDENCE_DIR/summary.md"
+            echo
+            echo "- Commit: \`$COMMIT_SHA\` (\`$GITHUB_REF\`, sự kiện \`$GITHUB_EVENT_NAME\`)"
+            echo "- Khởi động stack: \`${{ steps.start.outcome }}\` · Smoke test: \`${{ steps.smoke.outcome }}\`"
+            echo "- Flyway đã áp dụng: $(awk '/^[[:space:]]*[0-9]+[[:space:]]/{c++} END{print c+0}' "$EVIDENCE_DIR/flyway-history.txt") migration"
+            echo "- Bằng chứng đầy đủ (JSON, response, ảnh chụp, log): ${ARTIFACT_URL:-xem mục Artifacts của run}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post evidence to pull request
+        if: always()
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          START_OUTCOME: ${{ steps.start.outcome }}
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const dir = process.env.EVIDENCE_DIR;
+            const sha = process.env.COMMIT_SHA;
+            const { owner, repo } = context.repo;
+            let prNumber = context.payload.pull_request?.number;
+            if (!prNumber) {
+              const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                owner, repo, commit_sha: context.sha,
+              });
+              const branch = context.ref.replace('refs/heads/', '');
+              const pr = prs.find((p) => p.merged_at && p.base.ref === branch) || prs[0];
+              prNumber = pr?.number;
+            }
+            if (!prNumber) {
+              core.info('Không tìm thấy PR liên quan, bằng chứng chỉ có ở Step Summary + Artifact.');
+              return;
+            }
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const summary = fs.existsSync(`${dir}/summary.md`) ? fs.readFileSync(`${dir}/summary.md`, 'utf8') : '';
+            const marker = `<!-- smoke-evidence:${context.eventName}:${context.ref} -->`;
+            const body = [
+              marker,
+              `## 🔎 Smoke test full stack — \`${context.eventName === 'push' ? context.ref.replace('refs/heads/', '') : 'PR'}\` @ \`${sha.slice(0, 7)}\``,
+              '',
+              summary,
+              '',
+              `- Khởi động stack: \`${process.env.START_OUTCOME}\` · Smoke test: \`${process.env.SMOKE_OUTCOME}\``,
+              `- Run: ${runUrl}`,
+              `- Bằng chứng (results.json, response, ảnh chụp, compose logs, Flyway): ${process.env.ARTIFACT_URL || runUrl}`,
+            ].join('\n');
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: prNumber, per_page: 100,
+            });
+            const existing = context.eventName === 'pull_request'
+              ? comments.find((c) => c.body?.startsWith(marker))
+              : undefined;
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
+            }
+            core.info(`Đã gửi bằng chứng vào PR #${prNumber}`);
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v --remove-orphans || true
+
+      - name: Verdict
+        if: always()
+        run: |
+          if [[ "${{ steps.start.outcome }}" != "success" ]]; then
+            echo "::error::Full stack không khởi động được (xem compose-logs.txt trong artifact)"
+            exit 1
+          fi
+          if [[ "${{ steps.smoke.outcome }}" != "success" ]]; then
+            echo "::error::Smoke test FAIL (xem Step Summary / results.json)"
+            exit 1
+          fi
+          echo "Smoke test PASS"

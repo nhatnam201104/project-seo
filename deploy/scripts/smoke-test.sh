@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# Smoke test full stack ProjectSale + thu thập bằng chứng.
+#
+# Dùng trong .github/workflows/dev-smoke.yml (nhánh dev, PR vào main) và chạy được tại máy
+# sau khi `docker compose -f deploy/docker-compose.ci.yml up -d --build --wait`.
+#
+# Env (tuỳ chọn):
+#   BACKEND_URL    mặc định http://127.0.0.1:8081
+#   FRONTEND_URL   mặc định http://127.0.0.1:3000
+#   EVIDENCE_DIR   thư mục ghi bằng chứng, mặc định ./smoke-evidence
+#   WAIT_SECONDS   thời gian tối đa chờ stack sẵn sàng, mặc định 180
+#
+# Kết quả trong $EVIDENCE_DIR:
+#   results.json        từng check: tên, URL, HTTP status, thời gian, PASS/FAIL, lý do
+#   summary.md          bảng Markdown (dùng cho GitHub Step Summary và comment PR)
+#   responses/<id>.*    header + body (tối đa 64KB) của từng response
+# Thoát mã 1 nếu có bất kỳ check nào FAIL.
+set -uo pipefail
+
+BACKEND_URL="${BACKEND_URL:-http://127.0.0.1:8081}"
+FRONTEND_URL="${FRONTEND_URL:-http://127.0.0.1:3000}"
+EVIDENCE_DIR="${EVIDENCE_DIR:-smoke-evidence}"
+WAIT_SECONDS="${WAIT_SECONDS:-180}"
+
+command -v curl >/dev/null || { echo "Thiếu curl" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Thiếu jq" >&2; exit 2; }
+
+mkdir -p "$EVIDENCE_DIR/responses"
+RESULTS="$EVIDENCE_DIR/results.ndjson"
+: > "$RESULTS"
+
+log() { printf '[smoke] %s\n' "$*"; }
+
+wait_for() {
+  local url="$1" deadline=$((SECONDS + WAIT_SECONDS))
+  until curl -fsS -o /dev/null --max-time 5 "$url" 2>/dev/null; do
+    if (( SECONDS >= deadline )); then
+      log "Hết ${WAIT_SECONDS}s vẫn chưa sẵn sàng: $url"
+      return 1
+    fi
+    sleep 3
+  done
+  log "Sẵn sàng: $url"
+}
+
+# record <id> <name> <url> <status> <time> <result> <reason>
+record() {
+  jq -cn --arg id "$1" --arg name "$2" --arg url "$3" --arg status "$4" \
+    --arg time "$5" --arg result "$6" --arg reason "$7" \
+    '{id:$id,name:$name,url:$url,status:($status|tonumber? // 0),time_s:($time|tonumber? // 0),result:$result,reason:$reason}' \
+    >> "$RESULTS"
+  printf '[smoke] %-4s %-45s %s %s\n' "$6" "$2" "$4" "${7:+- $7}"
+}
+
+# check <id> <name> <url> <expected_status> [assertion...]
+# Assertion:
+#   json-up          body là JSON {"status":"UP"}
+#   json-ok          body là JSON ApiResponse không có error
+#   html-title       HTML có <title> không rỗng
+#   html-desc        HTML có <meta name="description" content="..."> không rỗng
+#   contains:<text>  body chứa đoạn text
+#   location:<text>  header Location chứa text (dùng với 3xx)
+check() {
+  local id="$1" name="$2" url="$3" expected="$4"
+  shift 4
+  local body="$EVIDENCE_DIR/responses/$id.body" headers="$EVIDENCE_DIR/responses/$id.headers"
+  local meta status time reason=""
+  meta=$(curl -sS --max-time 30 -o "$body.full" -D "$headers" \
+    -H 'User-Agent: projectsale-smoke-test/1.0' \
+    -w '%{http_code} %{time_total}' "$url" 2>"$body.err") || true
+  status="${meta%% *}"
+  time="${meta##* }"
+  [[ -z "$status" ]] && status=0
+  head -c 65536 "$body.full" > "$body" 2>/dev/null || : > "$body"
+
+  if [[ "$status" == "000" || "$status" == "0" ]]; then
+    reason="không kết nối được: $(tr -d '\n' < "$body.err")"
+  elif (( status >= 500 )); then
+    reason="lỗi server ${status}"
+  elif [[ "$status" != "$expected" ]]; then
+    reason="mong đợi ${expected}, nhận ${status}"
+  else
+    local a
+    for a in "$@"; do
+      case "$a" in
+        json-up)
+          jq -e '.status == "UP"' "$body.full" >/dev/null 2>&1 || reason="health không phải UP" ;;
+        json-ok)
+          jq -e 'type == "object" and (.error == null)' "$body.full" >/dev/null 2>&1 \
+            || reason="không phải ApiResponse hợp lệ hoặc có error" ;;
+        html-title)
+          grep -qiE '<title>[^<[:space:]][^<]*</title>' "$body.full" || reason="thiếu <title>" ;;
+        html-desc)
+          grep -qiE '<meta[^>]+(name="description"[^>]+content="[^"]+"|content="[^"]+"[^>]+name="description")' "$body.full" \
+            || reason="thiếu meta description" ;;
+        contains:*)
+          grep -qF -- "${a#contains:}" "$body.full" || reason="không thấy \"${a#contains:}\"" ;;
+        location:*)
+          grep -qiE "^location:.*${a#location:}" "$headers" || reason="Location không chứa ${a#location:}" ;;
+      esac
+      [[ -n "$reason" ]] && break
+    done
+  fi
+  rm -f "$body.full" "$body.err"
+
+  if [[ -z "$reason" ]]; then
+    record "$id" "$name" "$url" "$status" "$time" PASS ""
+  else
+    record "$id" "$name" "$url" "$status" "$time" FAIL "$reason"
+  fi
+}
+
+log "Backend:  $BACKEND_URL"
+log "Frontend: $FRONTEND_URL"
+ready=1
+wait_for "$BACKEND_URL/actuator/health" || ready=0
+wait_for "$FRONTEND_URL/healthz" || ready=0
+(( ready )) || log "Stack chưa sẵn sàng, vẫn chạy check để ghi lại bằng chứng lỗi."
+
+# --- Backend: health (MySQL + Redis), API công khai, security ---------------------------
+# Lưu ý: các endpoint catalog mẫu (/api/v1/products, /categories, /brands) và trang /products
+# đã gỡ bỏ ở feature/24 để xây lại theo kiến trúc mới; bổ sung lại smoke check khi API/storefront hoàn thiện.
+check be-health         "BE health (MySQL+Redis)"          "$BACKEND_URL/actuator/health" 200 json-up
+check be-readiness      "BE readiness"                     "$BACKEND_URL/actuator/health/readiness" 200 json-up
+check be-openapi        "BE OpenAPI /v3/api-docs"          "$BACKEND_URL/v3/api-docs" 200 contains:openapi
+check be-me-anon        "BE /auth/me chặn khi chưa đăng nhập" "$BACKEND_URL/api/v1/auth/me" 401
+check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actuator/env" 401
+
+# --- Frontend: SSR + SEO + bảo vệ route --------------------------------------------------
+check fe-healthz        "FE /healthz"                      "$FRONTEND_URL/healthz" 200 json-up
+check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc
+check fe-login          "FE /login"                        "$FRONTEND_URL/login" 200 html-title
+check fe-register       "FE /register"                     "$FRONTEND_URL/register" 200 html-title
+check fe-account-anon   "FE /account chuyển về login"      "$FRONTEND_URL/account" 302 location:/login
+check fe-admin-cat-anon "FE /admin/categories chuyển về login" "$FRONTEND_URL/admin/categories" 302 location:/login
+check fe-404            "FE trang không tồn tại trả 404"   "$FRONTEND_URL/__smoke-not-found__" 404
+
+# --- Tổng hợp -----------------------------------------------------------------------------
+jq -s '{generated_at:(now|todate), backend_url:$be, frontend_url:$fe,
+        total:length, passed:(map(select(.result=="PASS"))|length),
+        failed:(map(select(.result=="FAIL"))|length), checks:.}' \
+  --arg be "$BACKEND_URL" --arg fe "$FRONTEND_URL" "$RESULTS" > "$EVIDENCE_DIR/results.json"
+rm -f "$RESULTS"
+
+total=$(jq '.total' "$EVIDENCE_DIR/results.json")
+failed=$(jq '.failed' "$EVIDENCE_DIR/results.json")
+passed=$(jq '.passed' "$EVIDENCE_DIR/results.json")
+
+{
+  if (( failed == 0 )); then
+    echo "### ✅ Smoke test PASS: ${passed}/${total} check"
+  else
+    echo "### ❌ Smoke test FAIL: ${failed}/${total} check lỗi"
+  fi
+  echo
+  echo "| Kết quả | Check | HTTP | Thời gian (s) | Ghi chú |"
+  echo "| :-: | :-- | :-: | --: | :-- |"
+  jq -r '.checks[] | "| \(if .result=="PASS" then "✅" else "❌" end) | \(.name) | \(.status) | \(.time_s) | \(.reason | gsub("\\|"; "/")) |"' \
+    "$EVIDENCE_DIR/results.json"
+} > "$EVIDENCE_DIR/summary.md"
+
+cat "$EVIDENCE_DIR/summary.md"
+(( failed == 0 ))
