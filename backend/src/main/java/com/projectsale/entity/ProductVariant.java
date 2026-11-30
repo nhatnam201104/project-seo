@@ -48,6 +48,12 @@ public class ProductVariant {
   @Column(nullable = false)
   private int version;
 
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private Instant createdAt;
+
+  @Column(name = "updated_at")
+  private Instant updatedAt;
+
   @Column(name = "deleted_at")
   private Instant deletedAt;
 
@@ -56,5 +62,17 @@ public class ProductVariant {
     if (publicId == null) {
       publicId = UUID.randomUUID();
     }
+    Instant now = Instant.now();
+    if (createdAt == null) {
+      createdAt = now;
+    }
+    if (updatedAt == null) {
+      updatedAt = now;
+    }
+  }
+
+  @PreUpdate
+  void onUpdate() {
+    updatedAt = Instant.now();
   }
 }
