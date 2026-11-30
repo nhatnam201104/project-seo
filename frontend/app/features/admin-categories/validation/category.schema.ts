@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { AdminCategoryInput } from "../api/category.types";
 
-/** Trạng thái danh mục khớp `StatusEnum` ở backend. */
-export const CATEGORY_STATUSES = ["ACTIVE", "UNACTIVE", "PENDING"] as const;
+export const CATEGORY_STATUSES = ["ACTIVE", "INACTIVE"] as const;
 
 /**
  * URL tuyệt đối http(s) hoặc đường dẫn gốc "/…"; chặn javascript:, data: và khoảng trắng.

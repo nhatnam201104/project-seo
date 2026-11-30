@@ -40,6 +40,8 @@ public enum ErrorCode {
 
   // Address
   ADDRESS_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy địa chỉ"),
+  BRAND_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thương hiệu"),
+  BRAND_IN_USE(HttpStatus.CONFLICT, "Không thể xóa thương hiệu đang còn sản phẩm liên kết"),
 
   ;
 

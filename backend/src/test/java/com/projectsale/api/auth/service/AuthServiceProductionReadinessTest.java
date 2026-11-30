@@ -34,7 +34,7 @@ import com.projectsale.common.exception.ErrorCode;
 import com.projectsale.common.mail.EmailService;
 import com.projectsale.entity.User;
 import com.projectsale.enums.RolesEnum;
-import com.projectsale.enums.StatusEnum;
+import com.projectsale.enums.UserStatusEnum;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -82,7 +82,7 @@ class AuthServiceProductionReadinessTest {
     service.register(request);
 
     verify(user).setPasswordHash("bcrypt-hash");
-    verify(user).setStatus(StatusEnum.PENDING);
+    verify(user).setStatus(UserStatusEnum.PENDING);
     verify(userRepository).save(user);
     verify(emailService).sendVerificationEmail("new@example.com", "654321");
   }
@@ -90,7 +90,7 @@ class AuthServiceProductionReadinessTest {
   @Test
   void registerRejectsEmailOfDisabledAccountInsteadOfViolatingUniqueKey() {
     User disabled = activeUser();
-    when(disabled.getStatus()).thenReturn(StatusEnum.UNACTIVE);
+    when(disabled.getStatus()).thenReturn(UserStatusEnum.INACTIVE);
     when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.of(disabled));
 
     assertAppError(() -> service.register(new RegisterRequest(
@@ -172,7 +172,7 @@ class AuthServiceProductionReadinessTest {
         new VerifyRequest("member@example.com", "654321", device().deviceId(),
             "QA PC", DevicePlatform.WINDOWS), device()), ErrorCode.INVALID_OTP);
 
-    verify(user, never()).setStatus(StatusEnum.ACTIVE);
+    verify(user, never()).setStatus(UserStatusEnum.ACTIVE);
     verify(userRepository, never()).save(any());
     verifyNoInteractions(refreshTokenService, jwtService, mapper);
   }
@@ -241,7 +241,7 @@ class AuthServiceProductionReadinessTest {
   @Test
   void loginDisabledAccountLooksLikeWrongCredentialsEvenWithCorrectPassword() {
     User user = activeUser();
-    when(user.getStatus()).thenReturn(StatusEnum.UNACTIVE);
+    when(user.getStatus()).thenReturn(UserStatusEnum.INACTIVE);
     when(user.isActive()).thenReturn(false);
     when(userRepository.findByEmail("member@example.com"))
         .thenReturn(Optional.of(user));
@@ -267,7 +267,7 @@ class AuthServiceProductionReadinessTest {
   @Test
   void verifyMustNotReactivateDisabledAccountWithOutstandingOtp() {
     User user = activeUser();
-    when(user.getStatus()).thenReturn(StatusEnum.UNACTIVE);
+    when(user.getStatus()).thenReturn(UserStatusEnum.INACTIVE);
     when(user.isActive()).thenReturn(false);
     when(userRepository.findByEmail("member@example.com")).thenReturn(Optional.of(user));
     // The OTP mock accepts the code. Keep downstream dependencies viable so a missing status
@@ -278,7 +278,7 @@ class AuthServiceProductionReadinessTest {
     assertAppError(() -> service.verify(new VerifyRequest("member@example.com", "123456",
         device().deviceId(), "QA PC", DevicePlatform.WINDOWS), device()),
         ErrorCode.ACCOUNT_DISABLED);
-    verify(user, never()).setStatus(StatusEnum.ACTIVE);
+    verify(user, never()).setStatus(UserStatusEnum.ACTIVE);
     verify(userRepository, never()).save(any());
     verifyNoInteractions(refreshTokenService, jwtService);
   }
@@ -297,7 +297,7 @@ class AuthServiceProductionReadinessTest {
   @Test
   void verifyChecksTheOtpBeforeRevealingAccountState() {
     User user = activeUser();
-    when(user.getStatus()).thenReturn(StatusEnum.UNACTIVE);
+    when(user.getStatus()).thenReturn(UserStatusEnum.INACTIVE);
     when(userRepository.findByEmail("member@example.com")).thenReturn(Optional.of(user));
     doThrow(new AppException(ErrorCode.INVALID_OTP))
         .when(otpService).verify("member@example.com", "000000");
@@ -450,14 +450,14 @@ class AuthServiceProductionReadinessTest {
     when(user.getEmail()).thenReturn("member@example.com");
     when(user.getPasswordHash()).thenReturn("bcrypt-hash");
     when(user.getRole()).thenReturn(RolesEnum.USER);
-    when(user.getStatus()).thenReturn(StatusEnum.ACTIVE);
+    when(user.getStatus()).thenReturn(UserStatusEnum.ACTIVE);
     when(user.isActive()).thenReturn(true);
     return user;
   }
 
   private static User pendingUser() {
     User user = activeUser();
-    when(user.getStatus()).thenReturn(StatusEnum.PENDING);
+    when(user.getStatus()).thenReturn(UserStatusEnum.PENDING);
     when(user.isActive()).thenReturn(false);
     return user;
   }

@@ -20,6 +20,8 @@ export default [
 
     // Trang khung chính sách (link từ footer); slug lạ → 404
     route("policies/:slug", "routes/policies.$slug.tsx"),
+    route("brands", "routes/brands.tsx"),
+    route("brands/:slug", "routes/brands.$slug.tsx"),
   ]),
 
   // Resource route: chỉ action/redirect, không cần UI shell.
@@ -34,6 +36,7 @@ export default [
     route("admin/products", "routes/admin.products.tsx"),
     route("admin/orders", "routes/admin.orders.tsx"),
     route("admin/categories", "routes/admin.categories.tsx"),
+    route("admin/brands", "routes/admin.brands.tsx"),
     route("admin/catalog", "routes/admin.catalog.tsx"),
     route("admin/promotions", "routes/admin.promotions.tsx"),
     route("admin/blog", "routes/admin.blog.tsx"),

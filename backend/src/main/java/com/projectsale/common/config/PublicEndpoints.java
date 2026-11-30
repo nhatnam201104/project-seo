@@ -42,6 +42,12 @@ public final class PublicEndpoints {
       "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"
   };
 
+  public static final String[] PUBLIC_GET = {
+      "/api/v1/brands",
+      "/api/v1/brands/*",
+      "/api/v1/brands/id/*"
+  };
+
   /** Gộp toàn bộ whitelist cho {@code permitAll()}. */
   public static String[] all() {
     return Stream.of(AUTH, DOCS, HEALTH).flatMap(Stream::of).toArray(String[]::new);

@@ -32,7 +32,7 @@ describe("AdminSidebar", () => {
     );
     expect(screen.getByRole("link", { name: "Thương hiệu" })).toHaveAttribute(
       "href",
-      "/admin/catalog",
+      "/admin/brands",
     );
     expect(screen.getAllByRole("link")).toHaveLength(9);
   });

@@ -6,7 +6,7 @@ const NAV_ITEMS = [
   { to: "/admin/products", label: "Sản phẩm & kho", icon: "◇" },
   { to: "/admin/orders", label: "Đơn hàng", icon: "↗" },
   { to: "/admin/categories", label: "Danh mục", icon: "◫" },
-  { to: "/admin/catalog", label: "Thương hiệu", icon: "⊞" },
+  { to: "/admin/brands", label: "Thương hiệu", icon: "⊞" },
   { to: "/admin/promotions", label: "Khuyến mãi", icon: "%" },
   { to: "/admin/blog", label: "Bài viết", icon: "¶" },
   { to: "/admin/reviews", label: "Đánh giá", icon: "✦" },

@@ -50,7 +50,7 @@ const sampleTree: AdminCategoryNode[] = [
         meta_title: "Gọng titan",
         meta_description: "Siêu nhẹ",
         sort_order: 2,
-        status: "UNACTIVE",
+        status: "INACTIVE",
         depth: 2,
         created_at: "2026-11-29T08:15:00Z",
         updated_at: null,
@@ -64,7 +64,7 @@ const sampleTree: AdminCategoryNode[] = [
             meta_title: null,
             meta_description: null,
             sort_order: 3,
-            status: "PENDING",
+            status: "ACTIVE",
             depth: 3,
             created_at: "2026-11-29T08:30:00Z",
             updated_at: null,
@@ -126,9 +126,8 @@ describe("CategoryManagement", () => {
     expect(screen.getByText("gong-titan")).toBeInTheDocument();
     expect(screen.getByText("Gọng titan tròn")).toBeInTheDocument();
 
-    expect(screen.getByText("Đang hiển thị", { selector: ".adm-status-badge" })).toBeInTheDocument();
-    expect(screen.getByText("Đã ẩn", { selector: ".adm-status-badge" })).toBeInTheDocument();
-    expect(screen.getByText("Chờ duyệt", { selector: ".adm-status-badge" })).toBeInTheDocument();
+    expect(screen.getAllByText("Đang hiển thị", { selector: ".adm-status-badge" })).toHaveLength(2);
+    expect(screen.getByText("Đang ẩn", { selector: ".adm-status-badge" })).toBeInTheDocument();
   });
 
   it("mở drawer thêm mới với đủ label, lọc bỏ nút cấp 3 khỏi select cha và validate phía client", async () => {
