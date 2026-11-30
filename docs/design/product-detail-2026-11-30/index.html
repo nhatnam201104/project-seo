@@ -306,7 +306,7 @@
         return input ? input.value : null;
       });
       const matchesChoice = (variant, choice) => attrs.every((attr, index) => choice[index] === null || variant[attr] === choice[index]);
-      const optionExists = (attr, value, choice) => payload.variants.some((variant) => variant[attr] === value && matchesChoice(variant, choice));
+      const optionAvailable = (attr, value, choice) => payload.variants.some((variant) => variant.in_stock && variant[attr] === value && matchesChoice(variant, choice));
       const findVariant = (choice) => payload.variants.find((variant) => attrs.every((attr, index) => variant[attr] === choice[index]));
       const firstInStockChoice = (index, choice) => {
         if (index === attrs.length) {
@@ -330,18 +330,16 @@
         }));
       };
       const render = () => {
-        let choice = currentChoice();
+        const choice = currentChoice();
         attrs.forEach((attr, index) => {
           root.querySelector(`[data-picked="${attr}"]`).textContent = choice[index] || "Chưa chọn";
         });
         attrs.forEach((attr, index) => {
           const others = choice.map((value, i) => (i === index ? null : value));
           inputs[index].forEach((input) => {
-            input.disabled = !optionExists(attr, input.value, others);
-            if (input.disabled && input.checked) input.checked = false;
+            input.disabled = !input.checked && !optionAvailable(attr, input.value, others);
           });
         });
-        choice = currentChoice();
         const variant = choice.every((value) => value !== null) ? findVariant(choice) : null;
         if (!variant) {
           prefix.hidden = false;

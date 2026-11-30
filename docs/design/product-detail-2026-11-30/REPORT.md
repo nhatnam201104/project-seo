@@ -1,6 +1,26 @@
 # Báo cáo task #22 — mockup trang chi tiết sản phẩm
 
-Báo cáo có ba vòng, mới nhất ở trên: **Vòng 2** (owner duyệt kèm sửa) → Vòng 1 → Vòng 0. Phần "Restate" … "Câu hỏi mở" là báo cáo vòng 0, đã được cập nhật theo quyết định của owner; hai bản nháp (a), (b) ở cuối phản ánh trạng thái mới nhất và vẫn **CHƯA đăng**.
+Báo cáo có bốn vòng, mới nhất ở trên: **Vòng 3** → Vòng 2 (owner duyệt kèm sửa) → Vòng 1 → Vòng 0. Phần "Restate" … "Câu hỏi mở" là báo cáo vòng 0, đã được cập nhật theo quyết định của owner; hai bản nháp (a), (b) ở cuối phản ánh trạng thái mới nhất và vẫn **CHƯA đăng**.
+
+## Vòng 3 — lựa chọn hết hàng / không tồn tại: xám mờ kiểu Shopee
+
+Chỉ sửa trong `docs/design/product-detail-2026-11-30/`. Commit: `docs: grey out unavailable options in #22 mockup` — **chưa push**, chưa rebase, chờ owner duyệt. Ảnh tham khảo của owner: ô "Màu trắng" trong `22-ref-shopee-disabled.png`.
+
+| Owner yêu cầu | Đã làm gì | Nhìn thấy ở screenshot nào |
+| --- | --- | --- |
+| Lựa chọn hết hàng hiện xám mờ kiểu Shopee | Thêm token `--sf-option-disabled-bg: #f5f5f5`, `--sf-option-disabled-border: #e0e0e0`, `--sf-option-disabled-text: #bdbdbd`. Pill xám: nền xám nhạt, viền xám nhạt, chữ xám. Swatch xám: chip `opacity: 0.4`, viền xám nhạt, tên chữ xám | `1440-sold-out.png` (đang chọn Đỏ gạch → pill "Tròng đổi màu" xám vì variant đó hết hàng); `1440-disabled-zoom.png` |
+| Bỏ gạch chéo và gạch ngang chữ | Gỡ `linear-gradient` gạch chéo trên chip và `text-decoration: line-through` ở pill lẫn tên swatch; CSS không còn `line-through` | `1440-disabled-zoom.png`, `1440-unavailable-combo.png` |
+| `cursor: not-allowed`, không hover, vẫn giữ `disabled` cho accessibility | Giữ `input.disabled = true` (không focus được bằng bàn phím, trình đọc màn hình báo "disabled"); hover của ô xám không đổi viền | Kiểm tra computed style: cursor `not-allowed`, hover viền giữ `#e0e0e0` |
+| Cùng một style xám cho "dẫn tới variant hết hàng" và "dẫn tới tổ hợp không tồn tại" | Một luật duy nhất trong script: lựa chọn bị disable khi **không có variant còn hàng nào** khớp với nó và các thuộc tính đã chọn — phủ cả hai trường hợp (không có variant, hoặc variant có nhưng hết hàng). Ô đang chọn không bao giờ bị disable và giữ nguyên style | `1440-disabled-zoom.png` — cùng lúc thấy "Be sừng" xám (Titanium × Be sừng không tồn tại) và "Chỉ gọng" xám (Xám khói × 48□20 × Titanium × Chỉ gọng hết hàng), cùng kiểu xám |
+| Giữ nguyên mọi thứ khác | Không đổi gì ngoài style ô disabled và luật disable | `320.png`, `768.png`, `1024.png`, `1440.png` (trạng thái mặc định không có ô xám nào) |
+
+Hệ quả hành vi: vì lựa chọn dẫn tới variant hết hàng đã bị khóa, người dùng **không thể** chọn được một tổ hợp hết hàng qua UI nữa; nút "HẾT HÀNG" chỉ còn xuất hiện khi toàn bộ sản phẩm hết hàng (`1440-no-stock-left.png`: cả 12 ô đều xám, "TỪ 1.290.000 ₫", không chọn gì).
+
+Screenshot vòng 3 (thư mục `…\screenshots\`): `320.png`, `768.png`, `1024.png`, `1440.png`, `1440-sold-out.png`, `1440-unavailable-combo.png` (chọn Titanium → "Be sừng" và "Xám khói" xám), `1440-disabled-zoom.png` (zoom 3× variant picker ở trạng thái Xám khói · 48□20 · Titanium · Tròng chống blue-light), cùng `1440-description-expanded.png` và `1440-no-stock-left.png` chụp lại cho đồng bộ. Trạng thái chọn: `1440-sold-out.png` chọn Đỏ gạch; `1440-unavailable-combo.png` chọn Titanium; `1440-disabled-zoom.png` chọn Xám khói + Titanium + Tròng chống blue-light.
+
+Kiểm tra tự động (Playwright): mặc định ở 4 viewport không ô nào disabled; `1440-sold-out` → chỉ `lens-photo` disabled; `1440-unavailable-combo` → `color-khoi` + `color-sung` disabled; trạng thái zoom → `color-sung` + `lens-frame` disabled; `1440-no-stock-left` → cả 12 ô disabled; computed style của pill xám: nền `rgb(245,245,245)`, chữ `rgb(189,189,189)`, viền `rgb(224,224,224)`, `text-decoration: none`, cursor `not-allowed`; chip swatch xám: `opacity 0.4`, không còn background-image gạch chéo; không lỗi JS, không tràn ngang.
+
+Quyết định mới của owner (đã ghi vào bản nháp): `price` / `min_price` là **số nguyên đồng**; câu này đã rời mục "Cần chốt".
 
 ## Vòng 2 — owner duyệt kèm sửa
 
@@ -13,7 +33,7 @@ Chỉ sửa trong `docs/design/product-detail-2026-11-30/`. Commit: `docs: apply
 | 3 | Khối "Chi tiết sản phẩm": bỏ Chất liệu / Size / Loại tròng, giữ Thương hiệu | Bảng `pdp-facts` chỉ còn một dòng "Thương hiệu: Atelier Mắt" | `1440-description-expanded.png` (bấm "Xem thêm" mới thấy khối này) |
 | 4 | Mặc định chọn sẵn tổ hợp còn hàng đầu tiên theo thứ tự options → giá thật, nút bấm được; "Từ {min_price}" chỉ khi không còn tổ hợp nào còn hàng | HTML tĩnh đã `checked` sẵn Đen hổ phách · 48□20 · Acetate · Chỉ gọng (tổ hợp đầu theo thứ tự options còn hàng), giá 1.290.000 ₫ không có "Từ", "Còn hàng", nút enabled. Script: lúc mở trang, nếu tổ hợp đang chọn không còn hàng thì chọn tổ hợp còn hàng đầu tiên theo thứ tự options; nếu không còn tổ hợp nào còn hàng thì bỏ chọn hết và hiện "Từ {min_price}" | Mặc định: `1440.png`, `1024.png`, `768.png`, `320.png`. Trạng thái "không còn tổ hợp nào còn hàng" (dữ liệu mô phỏng toàn bộ hết hàng): `1440-no-stock-left.png` — "TỪ 1.290.000 ₫", không chọn gì, "Hết hàng", nút disabled |
 | 5 | Tồn kho chỉ "Còn hàng" / "Hết hàng", không hiện số, bỏ ngưỡng "Chỉ còn n" | Dòng tồn kho chỉ còn hai nhãn; gỡ `data-level="low"` và mọi số lượng; dữ liệu mock đổi từ `stock_qty` sang `in_stock` (boolean) | `1440.png` ("Còn hàng"), `1440-sold-out.png` ("Hết hàng", nút disabled "HẾT HÀNG") |
-| 6 | Tổ hợp không tồn tại thì khóa lựa chọn ngay dựa trên các thuộc tính đã chọn; dữ liệu mock phải có tổ hợp không tồn tại | Bỏ toàn bộ variant Titanium × Be sừng (63 variant thay vì 72). Khi chọn một thuộc tính, mỗi lựa chọn của các thuộc tính khác được kiểm tra: không có variant nào khớp thì `input.disabled = true`, swatch/pill mờ, gạch chéo, không bấm được và không focus được. Chọn Titanium → màu Be sừng bị khóa (và ngược lại) | `1440-unavailable-combo.png` (đang chọn Titanium, swatch Be sừng bị gạch chéo) |
+| 6 | Tổ hợp không tồn tại thì khóa lựa chọn ngay dựa trên các thuộc tính đã chọn; dữ liệu mock phải có tổ hợp không tồn tại | Bỏ toàn bộ variant Titanium × Be sừng (63 variant thay vì 72). Khi chọn một thuộc tính, mỗi lựa chọn của các thuộc tính khác được kiểm tra: không có variant nào khớp thì `input.disabled = true`, không bấm được và không focus được. Chọn Titanium → màu Be sừng bị khóa (và ngược lại). Vòng 1 của kiểu đánh dấu là gạch chéo; **vòng 3 đã đổi sang xám mờ kiểu Shopee** và mở rộng cho cả lựa chọn dẫn tới variant hết hàng | `1440-unavailable-combo.png` (đang chọn Titanium, swatch Be sừng xám) |
 
 Các điểm giữ nguyên theo yêu cầu: không nút Mua ngay, không ô số lượng; tên người đánh giá đầy đủ; không biểu đồ phân bố sao; màu `--sf-*`; khoảng cách header → nội dung 24px; breadcrumb không thêm tên sản phẩm; không sửa `.gitignore` (vẫn `git add -f`).
 
@@ -49,7 +69,7 @@ Mục tiêu: trang chi tiết sản phẩm storefront `/products/:slug` cho Proj
 ## Kết quả
 
 - Nhánh `feature/22-product-detail-page`, base `origin/main` (lúc bắt đầu vòng 0 `git rev-list --count HEAD..origin/main` = 0; sang vòng 1 `origin/main` đã tiến 4 commit — xem mục Vòng 1).
-- Commit vòng 0: `docs: add product detail mockup for #22`; vòng 1: `docs: restack description and reviews in #22 mockup`; vòng 2: `docs: apply owner review round 2 to #22 mockup` — **chưa push**.
+- Commit vòng 0: `docs: add product detail mockup for #22`; vòng 1: `docs: restack description and reviews in #22 mockup`; vòng 2: `docs: apply owner review round 2 to #22 mockup`; vòng 3: `docs: grey out unavailable options in #22 mockup` — **chưa push**.
 - Mockup: `docs/design/product-detail-2026-11-30/index.html` (mở thẳng bằng trình duyệt, không cần build server).
 
 ### Đường dẫn mockup
@@ -62,9 +82,9 @@ Mục tiêu: trang chi tiết sản phẩm storefront `/products/:slug` cho Proj
 | `product-detail.css` | Toàn bộ style; font khai báo duy nhất là Arial cho cả trang |
 | `images/*.webp` | 5 ảnh mẫu sao chép từ `frontend/public/landing` (Unsplash License) |
 | `CREDITS.md` | Nguồn ảnh |
-| `screenshots/` | 9 ảnh full-page + 1 ảnh zoom (danh sách hiện hành ở mục Vòng 2) |
+| `screenshots/` | 9 ảnh full-page + 2 ảnh zoom (danh sách hiện hành ở mục Vòng 3) |
 
-### Screenshot (đường dẫn tuyệt đối, hiện hành sau vòng 2)
+### Screenshot (đường dẫn tuyệt đối, hiện hành sau vòng 3)
 
 | Viewport | Trạng thái | File |
 | --- | --- | --- |
@@ -72,32 +92,32 @@ Mục tiêu: trang chi tiết sản phẩm storefront `/products/:slug` cho Proj
 | 768 | Mặc định | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\768.png` |
 | 1024 | Mặc định | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1024.png` |
 | 1440 | Mặc định — tổ hợp chọn sẵn, giá thật 1.290.000 ₫, nút bấm được | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440.png` |
-| 1440 | **Variant hết hàng** — "Hết hàng", nút disabled "HẾT HÀNG" | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-sold-out.png` |
-| 1440 | **Tổ hợp không tồn tại** — chọn Titanium, màu Be sừng bị khóa | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-unavailable-combo.png` |
+| 1440 | **Lựa chọn dẫn tới variant hết hàng** — chọn Đỏ gạch, pill "Tròng đổi màu" xám mờ | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-sold-out.png` |
+| 1440 | **Tổ hợp không tồn tại** — chọn Titanium, "Be sừng" xám (cùng kiểu xám với "Xám khói" đã hết hàng) | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-unavailable-combo.png` |
+| 1440 (zoom 3×) | Variant picker: ô đang chọn, ô bình thường, ô xám (swatch + pill) | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-disabled-zoom.png` |
 | 1440 | Mô tả đã bấm "Xem thêm" | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-description-expanded.png` |
-| 1440 | Không còn tổ hợp nào còn hàng — "TỪ 1.290.000 ₫" | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-no-stock-left.png` |
+| 1440 | Không còn tổ hợp nào còn hàng — "TỪ 1.290.000 ₫", cả 12 ô xám | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-no-stock-left.png` |
 | 1440 (zoom 3×) | Hai dòng "4.6/5" — căn thẳng hàng | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-rating-zoom.png` |
 
 Chụp bằng Playwright 1.65.1 (chromium headless, deviceScaleFactor 1, `fullPage: true`; ảnh zoom dùng deviceScaleFactor 3).
 
-### Output finish condition (vòng 2, chạy nguyên văn sau khi commit)
+### Output finish condition (vòng 3, chạy nguyên văn sau khi commit)
 
 ```
 [1] scope OK
 [2] comment grep OK (no matches)
 [3] font-family grep OK (only Arial)
-[4] stale text grep OK (no matches)
-docs/design/product-detail-2026-11-30/screenshots/1024.png
+[4] line-through grep OK (no matches)
 docs/design/product-detail-2026-11-30/screenshots/1440.png
+docs/design/product-detail-2026-11-30/screenshots/1440-disabled-zoom.png
 docs/design/product-detail-2026-11-30/screenshots/1440-sold-out.png
 docs/design/product-detail-2026-11-30/screenshots/1440-unavailable-combo.png
 docs/design/product-detail-2026-11-30/screenshots/320.png
-docs/design/product-detail-2026-11-30/screenshots/768.png
 [5] screenshots listed
 FINISH CONDITION exit=0
 ```
 
-Bước 4 của vòng 2 (`grep -rnE 'trên 5|Chỉ còn|stock_qty' index.html`) không khớp dòng nào: aria-label của sao đã đổi thành "Đánh giá 4.6/5", dữ liệu mock dùng `in_stock`. Grep `//` không khớp nhầm nào (mockup không có URL ngoài, không CDN, không Google Fonts).
+Grep `//` không khớp nhầm nào (mockup không có URL ngoài, không CDN, không Google Fonts). Grep `line-through` của vòng 3 không khớp dòng nào trong `product-detail.css`.
 
 ## Contract mock đã bám (schema tới V6, không dùng V7/V8)
 
@@ -170,13 +190,12 @@ Trang chi tiết sản phẩm storefront `/products/:slug` cho ProjectSale (cử
 | Trạng thái | Giá | Tồn kho | Nút |
 | --- | --- | --- | --- |
 | Mở trang (mặc định) | price của **tổ hợp còn hàng đầu tiên theo thứ tự options**, được chọn sẵn | "Còn hàng" | enabled |
-| Tổ hợp đã chọn hết hàng | price của variant | "Hết hàng" | disabled, nhãn "HẾT HÀNG" |
 | Không còn tổ hợp nào còn hàng | "Từ {min_price}", không chọn gì | "Hết hàng" | disabled, nhãn "HẾT HÀNG" |
 
-Lựa chọn không tạo ra variant nào (vd. Titanium × Be sừng) bị **disable ngay** dựa trên các thuộc tính đã chọn.
+Lựa chọn không còn variant còn hàng nào khớp với các thuộc tính đã chọn — gồm tổ hợp không tồn tại (vd. Titanium × Be sừng) và variant hết hàng — bị **disable ngay**, hiển thị xám mờ (nền `#f5f5f5`, viền xám nhạt, chữ `#bdbdbd`, swatch mờ), `cursor: not-allowed`; vì vậy người dùng không chọn được một tổ hợp hết hàng qua UI.
 
 ## Mockup
-`docs/design/product-detail-2026-11-30/` — `index.html` + `product-detail.css`; screenshot trong `screenshots/`: 320 / 768 / 1024 / 1440, 1440 hết hàng, 1440 tổ hợp không tồn tại, 1440 mô tả mở rộng, 1440 không còn hàng, zoom dòng "4.6/5". Style bám export đã duyệt ở `docs/design/projectsale-approved-2026-08-28/exports/`; font Arial; heading 1.5rem.
+`docs/design/product-detail-2026-11-30/` — `index.html` + `product-detail.css`; screenshot trong `screenshots/`: 320 / 768 / 1024 / 1440, 1440 hết hàng, 1440 tổ hợp không tồn tại, 1440 mô tả mở rộng, 1440 không còn hàng, zoom dòng "4.6/5", zoom variant picker với ô xám. Style bám export đã duyệt ở `docs/design/projectsale-approved-2026-08-28/exports/`; font Arial; heading 1.5rem.
 
 ## API
 Contract đề xuất `GET /api/v1/products/{slug}` và `GET /api/v1/products/{slug}/reviews` xem ở #25.
@@ -239,8 +258,9 @@ Public, không cần đăng nhập. Chỉ trả về product `status = 'ACTIVE'`
 
 Ghi chú từng field:
 - `min_price`: đề xuất **tính từ `MIN(variants.price)`** lúc đọc (loại variant `deleted_at IS NULL`) thay vì tin cột `products.min_price` — tránh lệch khi admin sửa giá variant. Nếu muốn giữ cột thì cần đồng bộ khi upsert variant. UI chỉ dùng giá trị này khi không còn variant nào `in_stock`.
+- `price` / `min_price`: **số nguyên đồng** (không decimal), đã chốt với owner; client chỉ format `1.290.000 ₫`.
 - `options`: giá trị distinct của 4 thuộc tính **kèm thứ tự hiển thị**; client dùng thứ tự này để chọn sẵn tổ hợp còn hàng đầu tiên.
-- `variants`: **chỉ chứa các tổ hợp tồn tại** (không đủ ma trận; vd. không có Titanium × Be sừng), không có `version`, `deleted_at`. Tồn kho chỉ trả `in_stock` (boolean, = `stock_qty > 0` ở backend); **không trả `stock_qty`** vì UI chỉ hiện "Còn hàng" / "Hết hàng". Client dựa vào `variants` để disable lựa chọn không tạo ra variant nào.
+- `variants`: **chỉ chứa các tổ hợp tồn tại** (không đủ ma trận; vd. không có Titanium × Be sừng), không có `version`, `deleted_at`. Tồn kho chỉ trả `in_stock` (boolean, = `stock_qty > 0` ở backend); **không trả `stock_qty`** vì UI chỉ hiện "Còn hàng" / "Hết hàng". Client dựa vào `variants` để disable (xám mờ) mọi lựa chọn không còn variant còn hàng nào khớp với các thuộc tính đã chọn — gồm cả lựa chọn dẫn tới tổ hợp không tồn tại và lựa chọn dẫn tới variant hết hàng.
 - `images`: xếp theo `sort_order` tăng dần; `url` là URL tuyệt đối.
 - `category.breadcrumb`: backend tự gỡ `categories.path` (`/1/5/12/`) thành names + slugs theo thứ tự gốc → lá; **không** trả `path` vì chứa id nội bộ.
 - `gender`: cột là VARCHAR tự do — cần chốt bộ giá trị (đề xuất `MALE` / `FEMALE` / `UNISEX`).
@@ -262,14 +282,12 @@ Tách endpoint riêng (không nhét vào Detail) để phân trang; `rating_avg`
 
 ### Đã chốt với owner (không cần hỏi lại)
 - Tồn kho: chỉ `in_stock` (boolean), không trả `stock_qty`, không hiện số, không ngưỡng "sắp hết".
+- `price` / `min_price`: **số nguyên đồng** (không decimal).
 - Tên người review: `full_name` đầy đủ.
 - Không có phân bố sao (5→1).
-- Thiếu tổ hợp: `variants` chỉ chứa tổ hợp tồn tại; client disable lựa chọn không khả dụng ngay.
+- Thiếu tổ hợp và hết hàng: `variants` chỉ chứa tổ hợp tồn tại; client disable (xám mờ, không chọn được) mọi lựa chọn không còn variant còn hàng nào khớp — phủ cả tổ hợp không tồn tại lẫn variant hết hàng.
 - Mặc định chọn sẵn tổ hợp còn hàng đầu tiên theo thứ tự `options`; "Từ {min_price}" chỉ khi không còn tổ hợp nào còn hàng.
 - Rating hiển thị `4.6/5`; v1 không có Mua ngay, không có ô số lượng.
-
-### Cần chốt trước khi code
-1. `price` / `min_price`: số nguyên đồng (không decimal) — đúng ý mọi người không?
 ```
 
 ## Câu hỏi mở cho user — tình trạng sau vòng 2
@@ -289,9 +307,9 @@ Tách endpoint riêng (không nhét vào Detail) để phân trang; `rating_avg`
 | 11 | Ảnh mẫu không đúng "gọng acetate tròn" | Còn mở, không chặn: ảnh chỉ để xem bố cục; thay bằng ảnh thật khi implement. |
 | 12 | Gỡ `/docs` khỏi `.gitignore`? | **Đã chốt (vòng 2):** không sửa `.gitignore`, tiếp tục `git add -f`. |
 
-Quyết định bổ sung của owner ở vòng 2: rating hiển thị `4.6/5` ở cả hai chỗ; khối "Chi tiết sản phẩm" chỉ còn dòng Thương hiệu (bỏ Chất liệu / Size / Loại tròng vì trùng variant picker).
+Quyết định bổ sung của owner: vòng 2 — rating hiển thị `4.6/5` ở cả hai chỗ; khối "Chi tiết sản phẩm" chỉ còn dòng Thương hiệu (bỏ Chất liệu / Size / Loại tròng vì trùng variant picker). Vòng 3 — lựa chọn hết hàng xám mờ kiểu Shopee, cùng style với lựa chọn không tồn tại; `price` / `min_price` là số nguyên đồng (đã ghi vào bản nháp (b), mục "Cần chốt" không còn câu nào).
 
-Vẫn còn mở (không thuộc mockup): (a) `price` / `min_price` là số nguyên đồng đúng chưa — câu 1 của "Cần chốt" ở bản nháp (b); (b) bộ giá trị của `products.gender`; (c) có merge `origin/main` vào nhánh trước khi mở PR không — hiện behind 4 commit và header/footer thật đã có thêm link `BRANDS` mà mockup chưa mirror.
+Vẫn còn mở (không thuộc mockup): (a) bộ giá trị của `products.gender`; (b) có merge `origin/main` vào nhánh trước khi mở PR không — hiện behind 4 commit và header/footer thật đã có thêm link `BRANDS` mà mockup chưa mirror.
 
 ## Ghi chú kỹ thuật
 
