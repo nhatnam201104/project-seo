@@ -1,6 +1,12 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const requireAdminMock = vi.hoisted(() => vi.fn());
+
+vi.mock("~/lib/auth.server", () => ({
+  requireAdmin: requireAdminMock,
+}));
 
 vi.mock("~/features/admin-dashboard/components/AdminDashboard", () => ({
   AdminDashboard: () => (
@@ -15,14 +21,35 @@ import AdminLayout, * as adminLayoutModule from "~/layouts/admin-layout";
 import AdminRoute, * as adminRouteModule from "~/routes/admin";
 
 afterEach(cleanup);
+beforeEach(() => vi.clearAllMocks());
 
-describe("admin dashboard preview route", () => {
-  it("does not expose an authentication loader in the mock-only prototype", () => {
-    expect("loader" in adminLayoutModule).toBe(false);
+describe("admin layout and dashboard route", () => {
+  it("protects admin layout via requireAdmin loader and commits refreshed session cookie", async () => {
+    requireAdminMock.mockResolvedValue({
+      user: { id: "admin-1", email: "admin@test.local", role: "ADMIN" },
+      commit: async () => "ps_session=rotated; HttpOnly",
+    });
+
+    expect(typeof adminLayoutModule.loader).toBe("function");
     expect("loader" in adminRouteModule).toBe(false);
+
+    const result = (await adminLayoutModule.loader({
+      request: new Request("http://localhost/admin"),
+      params: {},
+      context: {} as never,
+      url: new URL("http://localhost/admin"),
+      pattern: "/admin",
+    })) as unknown as {
+      data: { user: { id: string; role: string } };
+      init?: { headers?: Record<string, string> };
+    };
+
+    expect(requireAdminMock).toHaveBeenCalledOnce();
+    expect(result.data.user).toMatchObject({ id: "admin-1", role: "ADMIN" });
+    expect(result.init?.headers?.["Set-Cookie"]).toBe("ps_session=rotated; HttpOnly");
   });
 
-  it("renders the public mock dashboard inside the admin shell", async () => {
+  it("renders the dashboard inside the admin shell", async () => {
     const router = createMemoryRouter(
       [
         {

@@ -29,10 +29,11 @@ export default [
   route("auth/google/callback", "routes/auth.google.callback.tsx"),
 
   layout("layouts/admin-layout.tsx", [
-    // UI prototype công khai, chỉ dùng mock. Khôi phục guard trước khi nối API thật.
+    // admin-layout bảo vệ bằng requireAdmin; các route nối API thật cũng gọi requireAdmin trong loader/action.
     route("admin", "routes/admin.tsx"),
     route("admin/products", "routes/admin.products.tsx"),
     route("admin/orders", "routes/admin.orders.tsx"),
+    route("admin/categories", "routes/admin.categories.tsx"),
     route("admin/catalog", "routes/admin.catalog.tsx"),
     route("admin/promotions", "routes/admin.promotions.tsx"),
     route("admin/blog", "routes/admin.blog.tsx"),
