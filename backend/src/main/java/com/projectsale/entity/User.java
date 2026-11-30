@@ -9,7 +9,7 @@ import java.util.UUID;
 import com.projectsale.enums.AuthProvider;
 import com.projectsale.enums.Gender;
 import com.projectsale.enums.RolesEnum;
-import com.projectsale.enums.StatusEnum;
+import com.projectsale.enums.UserStatusEnum;
 
 import lombok.*;
 
@@ -64,7 +64,7 @@ public class User {
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 16)
-  private StatusEnum status;
+  private UserStatusEnum status;
   @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
   private Instant createdAt;
 
@@ -91,6 +91,6 @@ public class User {
   }
 
   public boolean isActive() {
-    return status == StatusEnum.ACTIVE && deletedAt == null;
+    return status == UserStatusEnum.ACTIVE && deletedAt == null;
   }
 }

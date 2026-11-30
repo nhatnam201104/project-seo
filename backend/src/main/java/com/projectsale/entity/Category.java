@@ -20,9 +20,9 @@ public class Category {
   @Column(name = "public_id", nullable = false, unique = true, updatable = false)
   private UUID publicId;
 
-  @ManyToOne(fetch = FetchType.LAZY)
-  @JoinColumn(name = "parent_id")
-  private Category parent;
+  /** Materialized path: "/gốc/…/cha/chính-nó/", tính theo id nội bộ. */
+  @Column(nullable = false, length = 255)
+  private String path;
 
   @Column(nullable = false, length = 120)
   private String name;
@@ -43,8 +43,11 @@ public class Category {
   @Column(nullable = false, length = 16)
   private StatusEnum status;
 
-  @Column(name = "created_at", insertable = false, updatable = false)
+  @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
+
+  @Column(name = "updated_at")
+  private Instant updatedAt;
 
   @Column(name = "deleted_at")
   private Instant deletedAt;
@@ -54,9 +57,27 @@ public class Category {
     if (publicId == null) {
       publicId = UUID.randomUUID();
     }
+    Instant now = Instant.now();
+    if (createdAt == null) {
+      createdAt = now;
+    }
+    if (updatedAt == null) {
+      updatedAt = now;
+    }
+  }
+
+  @PreUpdate
+  void onUpdate() {
+    updatedAt = Instant.now();
   }
 
   public boolean visible() {
     return status == StatusEnum.ACTIVE && deletedAt == null;
+  }
+
+  /** Id nội bộ của danh mục cha, lấy từ path; null nếu là danh mục gốc. */
+  public Long parentInternalId() {
+    String[] ids = path.split("/");
+    return ids.length > 2 ? Long.valueOf(ids[ids.length - 2]) : null;
   }
 }

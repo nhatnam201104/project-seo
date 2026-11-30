@@ -23,10 +23,18 @@ function renderSidebar(overrides: Partial<React.ComponentProps<typeof AdminSideb
 }
 
 describe("AdminSidebar", () => {
-  it("marks the current workspace and exposes all eight destinations", () => {
+  it("marks the current workspace and exposes all nine destinations including Danh mục and Thương hiệu", () => {
     renderSidebar();
     expect(screen.getByRole("link", { name: "Sản phẩm & kho" })).toHaveClass("is-active");
-    expect(screen.getAllByRole("link")).toHaveLength(8);
+    expect(screen.getByRole("link", { name: "Danh mục" })).toHaveAttribute(
+      "href",
+      "/admin/categories",
+    );
+    expect(screen.getByRole("link", { name: "Thương hiệu" })).toHaveAttribute(
+      "href",
+      "/admin/brands",
+    );
+    expect(screen.getAllByRole("link")).toHaveLength(9);
   });
 
   it("supports collapse and Escape-close interactions", async () => {

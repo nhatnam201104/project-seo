@@ -3,7 +3,7 @@
 Frontend cho website bán mắt kính **ProjectSale**. Stack chốt theo PRD:
 **React + Vite + SSR**, gọi REST API Spring Boot (`/api/v1`), JWT.
 
-Auth đã kết nối theo `AuthController` của backend; catalog là feature mẫu.
+Auth đã kết nối theo `AuthController` của backend; trang sản phẩm chưa triển khai.
 Các trang admin hiện vẫn là prototype dùng dữ liệu mock.
 
 ## Chạy dự án
@@ -116,7 +116,6 @@ còn quyết định chuyển nội dung sang eyewear nằm ở
   tiêu đề hero và metadata route nằm ở component/route tương ứng.
 - **Tinh chỉnh animation**: hằng số duration/easing/breakpoint ở `app/lib/animation.ts`.
 - Ảnh + font self-host ở `public/landing/` (nguồn + giấy phép: `public/landing/CREDITS.md`).
-- Danh sách sản phẩm chuyển sang route `/products`.
 - Landing **không phụ thuộc backend** (không loader) — luôn chạy được khi API tắt.
 
 ## Quyết định kiến trúc cốt lõi
@@ -178,8 +177,7 @@ app/
 ├── stores/      auth · ui · cart-token · notification · safe-storage
 ├── components/  rbac/RoleGate
 ├── features/
-│   ├── auth/     api/ (auth.api · auth.endpoints · auth.types)
-│   └── catalog/  api/ (product.*) · services/product.service
+│   └── auth/     api/ (auth.api · auth.endpoints · auth.types)
 └── routes/      home · login · logout · account · admin
 ```
 

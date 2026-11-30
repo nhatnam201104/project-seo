@@ -8,8 +8,8 @@ import java.util.stream.Stream;
  * quản lý. Mọi request không khớp whitelist đều yêu cầu xác thực.
  *
  * <p>
- * Nhóm theo miền để đọc/bảo trì thuận tiện: auth công khai, đọc catalog, tài
- * liệu API. Khi cần mở/đóng một nhóm, chỉ sửa đúng mảng tương ứng.
+ * Nhóm theo miền để đọc/bảo trì thuận tiện: auth công khai, tài liệu API,
+ * health check. Khi cần mở/đóng một nhóm, chỉ sửa đúng mảng tương ứng.
  */
 
 
@@ -29,11 +29,6 @@ public final class PublicEndpoints {
       "/api/v1/auth/oauth2/exchange"
   };
 
-  /** Đọc catalog công khai: sản phẩm, danh mục, thương hiệu. */
-  public static final String[] CATALOG = {
-      "/api/v1/products/**", "/api/v1/categories/**", "/api/v1/brands/**"
-  };
-
   /** Tài liệu OpenAPI / Swagger UI. */
   public static final String[] DOCS = {
       "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
@@ -47,8 +42,14 @@ public final class PublicEndpoints {
       "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"
   };
 
+  public static final String[] PUBLIC_GET = {
+      "/api/v1/brands",
+      "/api/v1/brands/*",
+      "/api/v1/brands/id/*"
+  };
+
   /** Gộp toàn bộ whitelist cho {@code permitAll()}. */
   public static String[] all() {
-    return Stream.of(AUTH, CATALOG, DOCS, HEALTH).flatMap(Stream::of).toArray(String[]::new);
+    return Stream.of(AUTH, DOCS, HEALTH).flatMap(Stream::of).toArray(String[]::new);
   }
 }

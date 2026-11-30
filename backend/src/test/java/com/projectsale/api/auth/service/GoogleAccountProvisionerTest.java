@@ -12,7 +12,7 @@ import com.projectsale.api.auth.service.GoogleAccountProvisioner.GoogleProfile;
 import com.projectsale.api.user.repository.UserRepository;
 import com.projectsale.entity.User;
 import com.projectsale.enums.AuthProvider;
-import com.projectsale.enums.StatusEnum;
+import com.projectsale.enums.UserStatusEnum;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +42,7 @@ class GoogleAccountProvisionerTest {
     assertThat(user.getEmail()).isEqualTo(EMAIL);
     assertThat(user.getProvider()).isEqualTo(AuthProvider.GOOGLE);
     assertThat(user.getProviderId()).isEqualTo(SUB);
-    assertThat(user.getStatus()).isEqualTo(StatusEnum.ACTIVE);
+    assertThat(user.getStatus()).isEqualTo(UserStatusEnum.ACTIVE);
     assertThat(user.getFullName()).isEqualTo("Nguyen Van A");
     assertThat(user.getPasswordHash()).isNull();
     verify(userRepository).save(user);
@@ -50,7 +50,7 @@ class GoogleAccountProvisionerTest {
 
   @Test
   void returnsUserAlreadyLinkedBySubjectWithoutOverwritingTheirName() {
-    User linked = user(StatusEnum.ACTIVE, AuthProvider.GOOGLE, SUB, "Tên tự đặt");
+    User linked = user(UserStatusEnum.ACTIVE, AuthProvider.GOOGLE, SUB, "Tên tự đặt");
     when(userRepository.findByProviderAndProviderId(AuthProvider.GOOGLE, SUB))
         .thenReturn(Optional.of(linked));
 
@@ -63,7 +63,7 @@ class GoogleAccountProvisionerTest {
 
   @Test
   void linksVerifiedLocalAccountAndKeepsItsPassword() {
-    User local = user(StatusEnum.ACTIVE, AuthProvider.LOCAL, null, null);
+    User local = user(UserStatusEnum.ACTIVE, AuthProvider.LOCAL, null, null);
     local.setPasswordHash("bcrypt-hash");
     when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(local));
 
@@ -78,20 +78,20 @@ class GoogleAccountProvisionerTest {
 
   @Test
   void pendingLocalAccountIsActivatedAndLosesThePasswordNobodyProvedOwnershipOf() {
-    User pending = user(StatusEnum.PENDING, AuthProvider.LOCAL, null, "Attacker");
+    User pending = user(UserStatusEnum.PENDING, AuthProvider.LOCAL, null, "Attacker");
     pending.setPasswordHash("attacker-chosen-hash");
     when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(pending));
 
     User user = provisioner.provision(profile(true, "Owner"));
 
-    assertThat(user.getStatus()).isEqualTo(StatusEnum.ACTIVE);
+    assertThat(user.getStatus()).isEqualTo(UserStatusEnum.ACTIVE);
     assertThat(user.getPasswordHash()).isNull();
     assertThat(user.getProviderId()).isEqualTo(SUB);
   }
 
   @Test
   void disabledAccountFoundByEmailIsRejectedAndNotLinked() {
-    User disabled = user(StatusEnum.UNACTIVE, AuthProvider.LOCAL, null, null);
+    User disabled = user(UserStatusEnum.INACTIVE, AuthProvider.LOCAL, null, null);
     when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(disabled));
 
     assertOAuthError(() -> provisioner.provision(profile(true, null)),
@@ -103,7 +103,7 @@ class GoogleAccountProvisionerTest {
 
   @Test
   void disabledAccountFoundBySubjectIsRejected() {
-    User disabled = user(StatusEnum.UNACTIVE, AuthProvider.GOOGLE, SUB, null);
+    User disabled = user(UserStatusEnum.INACTIVE, AuthProvider.GOOGLE, SUB, null);
     when(userRepository.findByProviderAndProviderId(AuthProvider.GOOGLE, SUB))
         .thenReturn(Optional.of(disabled));
 
@@ -122,7 +122,7 @@ class GoogleAccountProvisionerTest {
 
   @Test
   void emailAlreadyLinkedToAnotherGoogleSubjectIsRejected() {
-    User other = user(StatusEnum.ACTIVE, AuthProvider.GOOGLE, "another-subject", null);
+    User other = user(UserStatusEnum.ACTIVE, AuthProvider.GOOGLE, "another-subject", null);
     when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(other));
 
     assertOAuthError(() -> provisioner.provision(profile(true, null)),
@@ -143,7 +143,7 @@ class GoogleAccountProvisionerTest {
     return new GoogleProfile(SUB, EMAIL, emailVerified, fullName);
   }
 
-  private static User user(StatusEnum status, AuthProvider provider, String providerId,
+  private static User user(UserStatusEnum status, AuthProvider provider, String providerId,
       String fullName) {
     User user = new User();
     user.setEmail(EMAIL);

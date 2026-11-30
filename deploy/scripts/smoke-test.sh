@@ -88,11 +88,21 @@ check() {
         json-ok)
           jq -e 'type == "object" and (.error == null)' "$body.full" >/dev/null 2>&1 \
             || reason="không phải ApiResponse hợp lệ hoặc có error" ;;
+        json-brands-page)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.pagination != null)' "$body.full" >/dev/null 2>&1 \
+            || reason="không phải ApiResponse phân trang Brand hợp lệ" ;;
+        json-brands-active-only)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | all(.status == "ACTIVE"))' "$body.full" >/dev/null 2>&1 \
+            || reason="lộ brand không ACTIVE cho truy cập ẩn danh" ;;
         html-title)
           grep -qiE '<title>[^<[:space:]][^<]*</title>' "$body.full" || reason="thiếu <title>" ;;
         html-desc)
           grep -qiE '<meta[^>]+(name="description"[^>]+content="[^"]+"|content="[^"]+"[^>]+name="description")' "$body.full" \
             || reason="thiếu meta description" ;;
+        html-canonical)
+          grep -qiE '<link[^>]+rel="canonical"' "$body.full" || reason="thiếu link canonical" ;;
+        html-h1)
+          grep -qiE '<h1([[:space:]>])' "$body.full" || reason="thiếu thẻ h1" ;;
         contains:*)
           grep -qF -- "${a#contains:}" "$body.full" || reason="không thấy \"${a#contains:}\"" ;;
         location:*)
@@ -100,6 +110,35 @@ check() {
       esac
       [[ -n "$reason" ]] && break
     done
+  fi
+  rm -f "$body.full" "$body.err"
+
+  if [[ -z "$reason" ]]; then
+    record "$id" "$name" "$url" "$status" "$time" PASS ""
+  else
+    record "$id" "$name" "$url" "$status" "$time" FAIL "$reason"
+  fi
+}
+
+check_post_json() {
+  local id="$1" name="$2" url="$3" payload="$4" expected="$5"
+  local body="$EVIDENCE_DIR/responses/$id.body" headers="$EVIDENCE_DIR/responses/$id.headers"
+  local meta status time reason=""
+  meta=$(curl -sS --max-time 30 -X POST -H 'Content-Type: application/json' \
+    -H 'User-Agent: projectsale-smoke-test/1.0' \
+    -d "$payload" -o "$body.full" -D "$headers" \
+    -w '%{http_code} %{time_total}' "$url" 2>"$body.err") || true
+  status="${meta%% *}"
+  time="${meta##* }"
+  [[ -z "$status" ]] && status=0
+  head -c 65536 "$body.full" > "$body" 2>/dev/null || : > "$body"
+
+  if [[ "$status" == "000" || "$status" == "0" ]]; then
+    reason="không kết nối được: $(tr -d '\n' < "$body.err")"
+  elif (( status >= 500 )); then
+    reason="lỗi server ${status}"
+  elif [[ "$status" != "$expected" ]]; then
+    reason="mong đợi ${expected}, nhận ${status}"
   fi
   rm -f "$body.full" "$body.err"
 
@@ -118,21 +157,26 @@ wait_for "$FRONTEND_URL/healthz" || ready=0
 (( ready )) || log "Stack chưa sẵn sàng, vẫn chạy check để ghi lại bằng chứng lỗi."
 
 # --- Backend: health (MySQL + Redis), API công khai, security ---------------------------
+# Lưu ý: các endpoint catalog mẫu (/api/v1/products, /categories, /brands) và trang /products
+# đã gỡ bỏ ở feature/24 để xây lại theo kiến trúc mới; bổ sung lại smoke check khi API/storefront hoàn thiện.
 check be-health         "BE health (MySQL+Redis)"          "$BACKEND_URL/actuator/health" 200 json-up
 check be-readiness      "BE readiness"                     "$BACKEND_URL/actuator/health/readiness" 200 json-up
-check be-products       "BE GET /api/v1/products"          "$BACKEND_URL/api/v1/products" 200 json-ok
-check be-categories     "BE GET /api/v1/categories"        "$BACKEND_URL/api/v1/categories" 200 json-ok
-check be-brands         "BE GET /api/v1/brands"            "$BACKEND_URL/api/v1/brands" 200 json-ok
+check be-openapi        "BE OpenAPI /v3/api-docs"          "$BACKEND_URL/v3/api-docs" 200 contains:openapi contains:/api/v1/brands
+check be-brands-public  "BE GET /api/v1/brands công khai"  "$BACKEND_URL/api/v1/brands" 200 json-brands-page
+check be-brands-public-scope "BE GET /api/v1/brands?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/brands?status=INACTIVE" 200 json-brands-active-only
+check_post_json be-brands-post-anon "BE POST /api/v1/brands chặn ẩn danh" "$BACKEND_URL/api/v1/brands" '{"name":"Smoke"}' 401
 check be-me-anon        "BE /auth/me chặn khi chưa đăng nhập" "$BACKEND_URL/api/v1/auth/me" 401
 check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actuator/env" 401
 
-# --- Frontend: SSR + SEO + gọi backend ---------------------------------------------------
+# --- Frontend: SSR + SEO + bảo vệ route --------------------------------------------------
 check fe-healthz        "FE /healthz"                      "$FRONTEND_URL/healthz" 200 json-up
 check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc
-check fe-products       "FE /products (SSR gọi BE)"        "$FRONTEND_URL/products" 200 html-title html-desc contains:products-heading
+check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-h1
 check fe-login          "FE /login"                        "$FRONTEND_URL/login" 200 html-title
 check fe-register       "FE /register"                     "$FRONTEND_URL/register" 200 html-title
 check fe-account-anon   "FE /account chuyển về login"      "$FRONTEND_URL/account" 302 location:/login
+check fe-admin-brands-anon "FE /admin/brands chuyển về login" "$FRONTEND_URL/admin/brands" 302 location:/login
+check fe-admin-cat-anon "FE /admin/categories chuyển về login" "$FRONTEND_URL/admin/categories" 302 location:/login
 check fe-404            "FE trang không tồn tại trả 404"   "$FRONTEND_URL/__smoke-not-found__" 404
 
 # --- Tổng hợp -----------------------------------------------------------------------------

@@ -3,7 +3,7 @@ package com.projectsale.api.auth.service;
 import com.projectsale.api.user.repository.UserRepository;
 import com.projectsale.entity.User;
 import com.projectsale.enums.AuthProvider;
-import com.projectsale.enums.StatusEnum;
+import com.projectsale.enums.UserStatusEnum;
 
 import java.util.Optional;
 
@@ -47,7 +47,7 @@ public class GoogleAccountProvisioner {
         : userRepository.findByEmail(profile.email())
             .map(existing -> link(existing, profile.sub()))
             .orElseGet(() -> register(profile));
-    if (user.getStatus() == StatusEnum.UNACTIVE) {
+    if (user.getStatus() == UserStatusEnum.INACTIVE) {
       throw oauthError(ACCOUNT_DISABLED);
     }
     if (isBlank(user.getFullName()) && !isBlank(profile.fullName())) {
@@ -57,18 +57,18 @@ public class GoogleAccountProvisioner {
   }
 
   private User link(User user, String sub) {
-    if (user.getStatus() == StatusEnum.UNACTIVE) {
+    if (user.getStatus() == UserStatusEnum.INACTIVE) {
       throw oauthError(ACCOUNT_DISABLED);
     }
     // Không tìm thấy theo sub mà tài khoản đã gắn Google → là một tài khoản Google khác.
     if (user.getProvider() == AuthProvider.GOOGLE && user.getProviderId() != null) {
       throw oauthError(ACCOUNT_CONFLICT);
     }
-    if (user.getStatus() == StatusEnum.PENDING) {
+    if (user.getStatus() == UserStatusEnum.PENDING) {
       // Mật khẩu của tài khoản chờ xác thực chưa từng được chủ email chứng minh: có thể
       // do kẻ khác đăng ký trước bằng email này (pre-account-takeover) → huỷ.
       user.setPasswordHash(null);
-      user.setStatus(StatusEnum.ACTIVE);
+      user.setStatus(UserStatusEnum.ACTIVE);
     }
     user.setProvider(AuthProvider.GOOGLE);
     user.setProviderId(sub);
@@ -80,7 +80,7 @@ public class GoogleAccountProvisioner {
     user.setEmail(profile.email());
     user.setProvider(AuthProvider.GOOGLE);
     user.setProviderId(profile.sub());
-    user.setStatus(StatusEnum.ACTIVE);
+    user.setStatus(UserStatusEnum.ACTIVE);
     return user;
   }
 

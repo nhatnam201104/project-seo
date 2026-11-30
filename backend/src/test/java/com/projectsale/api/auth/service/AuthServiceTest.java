@@ -23,7 +23,7 @@ import com.projectsale.api.user.repository.UserRepository;
 import com.projectsale.common.mail.EmailService;
 import com.projectsale.entity.User;
 import com.projectsale.enums.RolesEnum;
-import com.projectsale.enums.StatusEnum;
+import com.projectsale.enums.UserStatusEnum;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,7 +40,7 @@ class AuthServiceTest {
     User user = mock(User.class);
     when(user.getPublicId()).thenReturn(userId);
     when(user.getRole()).thenReturn(RolesEnum.USER);
-    when(user.getStatus()).thenReturn(StatusEnum.PENDING);
+    when(user.getStatus()).thenReturn(UserStatusEnum.PENDING);
     when(user.isActive()).thenReturn(true);
 
     UserRepository userRepository = mock(UserRepository.class);
@@ -79,7 +79,7 @@ class AuthServiceTest {
     assertThat(response.refreshToken()).isEqualTo("refresh-token");
     verify(refreshTokenService).issue(user, device);
     verify(jwtService).issueAccessToken(user, sessionId);
-    verify(user).setStatus(StatusEnum.ACTIVE);
+    verify(user).setStatus(UserStatusEnum.ACTIVE);
     verify(otpService).verify("new@example.com", "123456");
   }
 

@@ -19,7 +19,7 @@ import com.projectsale.common.exception.AppException;
 import com.projectsale.common.exception.ErrorCode;
 import com.projectsale.common.mail.EmailService;
 import com.projectsale.entity.User;
-import com.projectsale.enums.StatusEnum;
+import com.projectsale.enums.UserStatusEnum;
 
 import jakarta.annotation.PostConstruct;
 
@@ -62,7 +62,7 @@ public class AuthService {
         validateRegistration(request.phone(), request.email());
         User user = mapper.toUserEntity(request);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setStatus(StatusEnum.PENDING);
+        user.setStatus(UserStatusEnum.PENDING);
         userRepo.save(user);
         String otp = otpService.issue(request.email());
         mailservice.sendVerificationEmail(request.email(), otp);
@@ -77,11 +77,11 @@ public class AuthService {
         String passwordHash = hasPassword ? user.getPasswordHash() : dummyPasswordHash;
         boolean passwordMatches = passwordEncoder.matches(request.password(), passwordHash);
         // Không tồn tại, sai mật khẩu hay bị vô hiệu hoá đều trả cùng một lỗi.
-        if (!hasPassword || !passwordMatches || user.getStatus() == StatusEnum.UNACTIVE) {
+        if (!hasPassword || !passwordMatches || user.getStatus() == UserStatusEnum.INACTIVE) {
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         }
         // Chỉ người đã chứng minh đúng mật khẩu mới biết tài khoản đang chờ xác thực.
-        if (user.getStatus() == StatusEnum.PENDING) {
+        if (user.getStatus() == UserStatusEnum.PENDING) {
             throw new AppException(ErrorCode.ACCOUNT_NOT_VERIFY);
         }
         return issueTokens(user, deviceInfo);
@@ -119,13 +119,13 @@ public class AuthService {
         otpService.verify(request.email(), request.otp());
         User user = userRepo.findByEmail(request.email())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-        if (user.getStatus() == StatusEnum.ACTIVE) {
+        if (user.getStatus() == UserStatusEnum.ACTIVE) {
             throw new AppException(ErrorCode.ACCOUNT_ALREADY_VERIFIED);
         }
-        if (user.getStatus() != StatusEnum.PENDING) {
+        if (user.getStatus() != UserStatusEnum.PENDING) {
             throw new AppException(ErrorCode.ACCOUNT_DISABLED);
         }
-        user.setStatus(StatusEnum.ACTIVE);
+        user.setStatus(UserStatusEnum.ACTIVE);
         userRepo.save(user);
         return issueTokens(user, deviceInfo);
     }
@@ -133,11 +133,11 @@ public class AuthService {
     public void resendOTP(String email) {
         User user = userRepo.findByEmail(email)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-        if (user.getStatus() == StatusEnum.ACTIVE) {
+        if (user.getStatus() == UserStatusEnum.ACTIVE) {
             throw new AppException(ErrorCode.ACCOUNT_ALREADY_VERIFIED);
         }
 
-        if (user.getStatus() == StatusEnum.UNACTIVE) {
+        if (user.getStatus() == UserStatusEnum.INACTIVE) {
             throw new AppException(ErrorCode.USER_NOT_FOUND);
         }
         String otp = otpService.issue(email);
@@ -182,7 +182,7 @@ public class AuthService {
         ErrorCode conflict = switch (user.getStatus()) {
             case ACTIVE -> ErrorCode.EMAIL_ALREADY_EXIST;
             case PENDING -> ErrorCode.ACCOUNT_NOT_VERIFY;
-            case UNACTIVE -> ErrorCode.ACCOUNT_DISABLED;
+            case INACTIVE -> ErrorCode.ACCOUNT_DISABLED;
         };
         throw new AppException(conflict);
     }

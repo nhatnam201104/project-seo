@@ -91,7 +91,7 @@ jobs:
             bash -c '
               set -e
               cd /tmp
-              for page in "home|/" "products|/products" "login|/login" "register|/register"; do
+              for page in "home|/" "login|/login" "register|/register"; do
                 name="${page%%|*}"; path="${page#*|}"
                 npx -y playwright@1.49.1 screenshot --browser chromium \
                   --viewport-size "1366,900" --wait-for-timeout 2500 \

@@ -15,6 +15,7 @@ import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -112,6 +113,11 @@ public class ApiExceptionHandler {
         .filter(Objects::nonNull)
         .collect(Collectors.joining("; "));
     return validationError(detail);
+  }
+
+  @ExceptionHandler(AccessDeniedException.class)
+  ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException exception) {
+    return build(ErrorCode.FORBIDDEN, ApiError.of(ErrorCode.FORBIDDEN.defaultMessage()));
   }
 
   /** Lưới an toàn cuối cùng — không rò rỉ chi tiết nội bộ ra client. */

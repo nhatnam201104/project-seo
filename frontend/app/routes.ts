@@ -6,10 +6,6 @@ export default [
   index("routes/landing.tsx"),
 
   layout("layouts/client-layout.tsx", [
-    // Danh sách sản phẩm (feature mẫu: read qua loader + Page<T>)
-    route("products", "routes/products.tsx"),
-    route("product/:slug", "routes/product.$slug.tsx"),
-
     // Auth — minh hoạ httpOnly session-cookie bridge
     route("login", "routes/login.tsx"),
     route("register", "routes/register.tsx"),
@@ -24,6 +20,8 @@ export default [
 
     // Trang khung chính sách (link từ footer); slug lạ → 404
     route("policies/:slug", "routes/policies.$slug.tsx"),
+    route("brands", "routes/brands.tsx"),
+    route("brands/:slug", "routes/brands.$slug.tsx"),
   ]),
 
   // Resource route: chỉ action/redirect, không cần UI shell.
@@ -33,10 +31,12 @@ export default [
   route("auth/google/callback", "routes/auth.google.callback.tsx"),
 
   layout("layouts/admin-layout.tsx", [
-    // UI prototype công khai, chỉ dùng mock. Khôi phục guard trước khi nối API thật.
+    // admin-layout bảo vệ bằng requireAdmin; các route nối API thật cũng gọi requireAdmin trong loader/action.
     route("admin", "routes/admin.tsx"),
     route("admin/products", "routes/admin.products.tsx"),
     route("admin/orders", "routes/admin.orders.tsx"),
+    route("admin/categories", "routes/admin.categories.tsx"),
+    route("admin/brands", "routes/admin.brands.tsx"),
     route("admin/catalog", "routes/admin.catalog.tsx"),
     route("admin/promotions", "routes/admin.promotions.tsx"),
     route("admin/blog", "routes/admin.blog.tsx"),
