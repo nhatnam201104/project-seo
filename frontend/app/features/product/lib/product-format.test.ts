@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatProductPrice,
+  formatProductRating,
+  formatReviewDate,
+  formatWarranty,
+  ratingFillPercent,
+} from "./product-format";
+
+describe("formatProductPrice", () => {
+  it("formats integer đồng with vi-VN grouping and the ₫ sign", () => {
+    expect(formatProductPrice(1_290_000)).toBe("1.290.000 ₫");
+    expect(formatProductPrice(0)).toBe("0 ₫");
+    expect(formatProductPrice(2_090_000)).toBe("2.090.000 ₫");
+  });
+});
+
+describe("formatProductRating", () => {
+  it("uses one decimal and the n/5 notation", () => {
+    expect(formatProductRating(4.6)).toBe("4.6/5");
+    expect(formatProductRating(4)).toBe("4.0/5");
+    expect(formatProductRating(5)).toBe("5.0/5");
+  });
+});
+
+describe("ratingFillPercent", () => {
+  it("maps the rating onto the star width", () => {
+    expect(ratingFillPercent(4.6)).toBe(92);
+    expect(ratingFillPercent(5)).toBe(100);
+    expect(ratingFillPercent(0)).toBe(0);
+  });
+
+  it("clamps out-of-range values", () => {
+    expect(ratingFillPercent(7)).toBe(100);
+    expect(ratingFillPercent(-1)).toBe(0);
+  });
+});
+
+describe("formatReviewDate", () => {
+  it("renders day/month/year from the ISO date part regardless of time zone", () => {
+    expect(formatReviewDate("2026-10-18T09:12:00Z")).toBe("18/10/2026");
+    expect(formatReviewDate("2026-10-18T23:30:00")).toBe("18/10/2026");
+    expect(formatReviewDate("2026-01-02T00:00:00+07:00")).toBe("02/01/2026");
+  });
+
+  it("returns the input untouched when it is not an ISO date", () => {
+    expect(formatReviewDate("hors-charte")).toBe("hors-charte");
+  });
+});
+
+describe("formatWarranty", () => {
+  it("renders months and a label for no warranty", () => {
+    expect(formatWarranty(12)).toBe("12 tháng");
+    expect(formatWarranty(0)).toBe("Không có");
+  });
+});

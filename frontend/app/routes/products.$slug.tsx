@@ -1,0 +1,68 @@
+import { data, isRouteErrorResponse, Link } from "react-router";
+import type { Route } from "./+types/products.$slug";
+import { ProductDetailPage } from "~/components/storefront/product/ProductDetailPage";
+import { getProductDetail, getProductReviews } from "~/features/product/api/product.api";
+import type { ProductVariant } from "~/features/product/api/product.types";
+import {
+  buildProductMeta,
+  buildProductNotFoundMeta,
+} from "~/features/product/lib/product-meta";
+import { resolveRequestOrigin } from "~/features/storefront-brands/lib/storefront-brand-query";
+import "~/components/storefront/product/product.css";
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  if (!loaderData?.product) {
+    return buildProductNotFoundMeta();
+  }
+  return buildProductMeta({
+    origin: loaderData.origin,
+    product: loaderData.product,
+  });
+}
+
+export async function loader({ params, request }: Route.LoaderArgs) {
+  const slug = params.slug?.trim() ?? "";
+  const product = await getProductDetail(slug);
+  if (!product) {
+    throw data(null, { status: 404 });
+  }
+  const reviews = await getProductReviews(slug);
+  return { product, reviews, origin: resolveRequestOrigin(request) };
+}
+
+export default function ProductDetailRoute({
+  loaderData,
+}: Route.ComponentProps) {
+  const handleAddToCart = (_variant: ProductVariant) => undefined;
+  const { product, reviews } = loaderData;
+  return (
+    <ProductDetailPage
+      product={product}
+      reviews={reviews}
+      onAddToCart={handleAddToCart}
+    />
+  );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const isNotFound = isRouteErrorResponse(error) && error.status === 404;
+
+  return (
+    <section className="sf-product" aria-labelledby="product-error-title">
+      <div className="sf-product__state">
+        <p className="sf-buybox__brand">
+          {isNotFound ? "SẢN PHẨM / 404" : "SẢN PHẨM / LỖI TẠM THỜI"}
+        </p>
+        <h1 id="product-error-title">
+          {isNotFound ? "Không tìm thấy sản phẩm" : "Không thể tải trang sản phẩm"}
+        </h1>
+        <p>
+          {isNotFound
+            ? "Sản phẩm bạn đang tìm không tồn tại hoặc đã bị gỡ khỏi cửa hàng."
+            : "Hệ thống đang bận. Vui lòng thử lại sau."}
+        </p>
+        <Link to="/">Về trang chủ</Link>
+      </div>
+    </section>
+  );
+}
