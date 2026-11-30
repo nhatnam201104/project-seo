@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CATEGORY_ENDPOINTS } from "~/features/admin-categories/api/category.endpoints";
 import {
   categoryFormSchema,
   categoryIdSchema,
@@ -44,14 +45,14 @@ describe("categoryFormSchema & categoryInputSchema", () => {
         meta_title: " Kính cận chính hãng ",
         meta_description: " Bộ sưu tập kính cận nhẹ ",
         sort_order: "",
-        status: "UNACTIVE",
+        status: "INACTIVE",
       });
       expect(parsed.parent_id).toBe(VALID_UUID);
       expect(parsed.image_url).toBe(imageUrl);
       expect(parsed.meta_title).toBe("Kính cận chính hãng");
       expect(parsed.meta_description).toBe("Bộ sưu tập kính cận nhẹ");
       expect(parsed.sort_order).toBe(0);
-      expect(parsed.status).toBe("UNACTIVE");
+      expect(parsed.status).toBe("INACTIVE");
     }
   });
 
@@ -105,13 +106,20 @@ describe("categoryFormSchema & categoryInputSchema", () => {
     }
   });
 
-  it("chỉ chấp nhận status ACTIVE, UNACTIVE, PENDING", () => {
-    expect(categoryFormSchema.safeParse({ ...validForm, status: "PENDING" }).success).toBe(true);
-    expect(categoryFormSchema.safeParse({ ...validForm, status: "INACTIVE" }).success).toBe(false);
+  it("chỉ chấp nhận status ACTIVE và INACTIVE", () => {
+    expect(categoryFormSchema.safeParse({ ...validForm, status: "INACTIVE" }).success).toBe(true);
+    expect(categoryFormSchema.safeParse({ ...validForm, status: "UNACTIVE" }).success).toBe(false);
+    expect(categoryFormSchema.safeParse({ ...validForm, status: "PENDING" }).success).toBe(false);
   });
 
   it("categoryIdSchema xác thực UUID", () => {
     expect(categoryIdSchema.safeParse(VALID_UUID).success).toBe(true);
     expect(categoryIdSchema.safeParse("123").success).toBe(false);
+  });
+
+  it("chuẩn hóa toàn bộ CATEGORY_ENDPOINTS về /categories không có prefix /admin", () => {
+    expect(CATEGORY_ENDPOINTS.adminCollection).toBe("/categories");
+    expect(CATEGORY_ENDPOINTS.adminTree).toBe("/categories/tree");
+    expect(CATEGORY_ENDPOINTS.adminItem(VALID_UUID)).toBe(`/categories/${VALID_UUID}`);
   });
 });

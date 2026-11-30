@@ -111,13 +111,11 @@ export function CategoryManagement({
   const stats = useMemo(() => {
     let active = 0;
     let hidden = 0;
-    let pending = 0;
     for (const row of flatRows) {
       if (row.node.status === "ACTIVE") active += 1;
-      else if (row.node.status === "UNACTIVE") hidden += 1;
-      else pending += 1;
+      else hidden += 1;
     }
-    return { active, hidden, pending };
+    return { active, hidden };
   }, [flatRows]);
 
   const closeDrawer = useCallback(() => {
@@ -171,10 +169,7 @@ export function CategoryManagement({
             Đang hiển thị <strong>{stats.active}</strong>
           </span>
           <span className="adm-cat-stat">
-            Đã ẩn <strong>{stats.hidden}</strong>
-          </span>
-          <span className="adm-cat-stat">
-            Chờ duyệt <strong>{stats.pending}</strong>
+            Đang ẩn <strong>{stats.hidden}</strong>
           </span>
         </div>
         <button

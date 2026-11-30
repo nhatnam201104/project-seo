@@ -5,14 +5,12 @@ export const CATEGORY_STATUS_OPTIONS: ReadonlyArray<
   AdminStatusOption & { readonly value: CategoryStatus }
 > = [
   { value: "ACTIVE", label: "Đang hiển thị", tone: "positive" },
-  { value: "UNACTIVE", label: "Đã ẩn", tone: "neutral" },
-  { value: "PENDING", label: "Chờ duyệt", tone: "warning" },
+  { value: "INACTIVE", label: "Đang ẩn", tone: "neutral" },
 ];
 
 export const CATEGORY_STATUS_MAP: Record<CategoryStatus, AdminStatusOption> = {
   ACTIVE: { value: "ACTIVE", label: "Đang hiển thị", tone: "positive" },
-  UNACTIVE: { value: "UNACTIVE", label: "Đã ẩn", tone: "neutral" },
-  PENDING: { value: "PENDING", label: "Chờ duyệt", tone: "warning" },
+  INACTIVE: { value: "INACTIVE", label: "Đang ẩn", tone: "neutral" },
 };
 
 export type CategoryNotice = "created" | "updated" | "deleted";

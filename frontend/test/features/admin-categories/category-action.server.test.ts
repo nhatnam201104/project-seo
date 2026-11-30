@@ -103,7 +103,7 @@ describe("handleCategoryAction", () => {
         meta_title: "",
         meta_description: "",
         sort_order: "5",
-        status: "UNACTIVE",
+        status: "INACTIVE",
       }),
       mockAuth(),
     )) as Response;
@@ -118,7 +118,7 @@ describe("handleCategoryAction", () => {
         meta_title: null,
         meta_description: null,
         sort_order: 5,
-        status: "UNACTIVE",
+        status: "INACTIVE",
       },
       expect.anything(),
     );

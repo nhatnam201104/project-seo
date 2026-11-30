@@ -63,6 +63,7 @@ export function StorefrontHeader({ user, overlay = false }: StorefrontHeaderProp
 
         <nav className={`sf-header__nav${mobileOpen ? " is-open" : ""}`} aria-label="Điều hướng chính">
           <Link to="/products" onClick={() => setMobileOpen(false)}>PRODUCT</Link>
+          <Link to="/brands" onClick={() => setMobileOpen(false)}>BRANDS</Link>
           <button
             type="button"
             className="sf-header__text-button"

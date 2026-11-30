@@ -1,5 +1,6 @@
-/** Trạng thái danh mục — khớp StatusEnum của backend (CHECK ở DB từ V7). */
-export type CategoryStatus = "ACTIVE" | "UNACTIVE" | "PENDING";
+import type { EntityStatus } from "~/core/domain/enums";
+
+export type CategoryStatus = EntityStatus;
 
 export type CategorySummary = {
   id: string;

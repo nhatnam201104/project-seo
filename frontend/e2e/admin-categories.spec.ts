@@ -87,7 +87,7 @@ test.describe("Admin categories CRUD (issue #24)", () => {
     await dialog.getByLabel("Thứ tự hiển thị", { exact: true }).fill("5");
     await dialog
       .getByLabel("Trạng thái", { exact: true })
-      .selectOption({ label: "Đã ẩn" });
+      .selectOption({ label: "Đang ẩn" });
     await dialog.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
 
     await expect(dialog).toBeHidden();
@@ -95,7 +95,7 @@ test.describe("Admin categories CRUD (issue #24)", () => {
       name: rowPattern(updatedChildName),
     });
     await expect(updatedChildRow).toBeVisible();
-    await expect(updatedChildRow).toContainText("Đã ẩn");
+    await expect(updatedChildRow).toContainText("Đang ẩn");
     await expect(updatedChildRow).toContainText("5");
     await pauseForVideo(page);
 
