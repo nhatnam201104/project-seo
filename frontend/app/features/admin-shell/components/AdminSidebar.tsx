@@ -5,7 +5,8 @@ const NAV_ITEMS = [
   { to: "/admin", label: "Tổng quan", icon: "⌁", end: true },
   { to: "/admin/products", label: "Sản phẩm & kho", icon: "◇" },
   { to: "/admin/orders", label: "Đơn hàng", icon: "↗" },
-  { to: "/admin/catalog", label: "Danh mục & thương hiệu", icon: "⊞" },
+  { to: "/admin/categories", label: "Danh mục", icon: "◫" },
+  { to: "/admin/catalog", label: "Thương hiệu", icon: "⊞" },
   { to: "/admin/promotions", label: "Khuyến mãi", icon: "%" },
   { to: "/admin/blog", label: "Bài viết", icon: "¶" },
   { to: "/admin/reviews", label: "Đánh giá", icon: "✦" },
@@ -67,7 +68,7 @@ export function AdminSidebar({
           <span className="admin-sidebar__pulse" aria-hidden="true" />
           <div>
             <strong>Operations</strong>
-            <span>8 workspace</span>
+            <span>{NAV_ITEMS.length} workspace</span>
           </div>
           <button
             className="admin-sidebar__mobile-close"

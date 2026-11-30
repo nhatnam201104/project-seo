@@ -5,21 +5,19 @@ import { ADMIN_CATALOG_MOCK } from "../data/catalog.mock";
 
 const service = createMockAdminResourceService(ADMIN_CATALOG_MOCK);
 const definition: AdminResourceDefinition = {
-  eyebrow: "Taxonomy / Merchandising",
-  title: "Danh mục & thương hiệu",
-  entityLabel: "Mục catalog",
-  countLabel: "nhóm phân loại",
+  eyebrow: "Brands / Merchandising",
+  title: "Thương hiệu",
+  entityLabel: "Thương hiệu",
+  countLabel: "thương hiệu",
   description:
-    "Quản lý cây danh mục và thương hiệu trong cùng một nhịp làm việc, bao gồm slug và trạng thái hiển thị.",
-  searchPlaceholder: "Tìm danh mục, thương hiệu hoặc slug…",
-  createLabel: "Thêm mục catalog",
+    "Quản lý danh sách thương hiệu mắt kính (dữ liệu minh họa), bao gồm slug và trạng thái hiển thị.",
+  searchPlaceholder: "Tìm thương hiệu hoặc slug…",
+  createLabel: "Thêm thương hiệu",
   columns: [
-    { key: "type", label: "Loại" },
     { key: "slug", label: "Slug" },
     { key: "items", label: "Sản phẩm", format: (value) => `${value} mục` },
   ],
   formFields: [
-    { key: "type", label: "Loại", placeholder: "Danh mục / Thương hiệu" },
     { key: "slug", label: "Slug", placeholder: "slug" },
     { key: "items", label: "Số sản phẩm", placeholder: "0", type: "number" },
   ],
