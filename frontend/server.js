@@ -39,6 +39,12 @@ const app = express();
 app.disable("x-powered-by");
 // Chỉ tin đúng số hop đã khai báo: đặt cao hơn thực tế sẽ cho client tự chọn IP của mình.
 app.set("trust proxy", trustProxyHops);
+// Liveness cho Docker HEALTHCHECK / smoke test: chỉ xác nhận tiến trình Node phục vụ được
+// HTTP, không gọi backend (sức khoẻ backend kiểm tra riêng qua /actuator/health).
+// Đặt trước morgan để healthcheck mỗi 15s không làm đầy log.
+app.get("/healthz", (_req, res) => {
+  res.set("Cache-Control", "no-store").json({ status: "UP" });
+});
 app.use(compression());
 app.use(
   path.posix.join(build.publicPath, "assets"),

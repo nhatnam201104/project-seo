@@ -1,0 +1,103 @@
+# ProjectSale — full stack dùng cho smoke test (CI nhánh dev, PR vào main) và kiểm tra tại máy.
+# Build backend + frontend từ mã nguồn hiện tại, chạy MySQL 8.4 + Redis 8.8 thật, Flyway chạy thật.
+#
+#   export JWT_SECRET_BASE64="$(openssl rand -base64 48)"
+#   export SESSION_SECRET="$(openssl rand -hex 32)" INTERNAL_PROXY_SECRET="$(openssl rand -hex 32)"
+#   docker compose -f deploy/docker-compose.ci.yml up -d --build --wait
+#   bash deploy/scripts/smoke-test.sh
+#   docker compose -f deploy/docker-compose.ci.yml down -v
+#
+# KHÔNG dùng cho production: không có Caddy/TLS, mail và Google OAuth là giá trị giả,
+# cổng backend/frontend mở ra 127.0.0.1 để smoke test gọi trực tiếp.
+
+name: projectsale-ci
+
+services:
+  mysql:
+    image: mysql:8.4.10
+    environment:
+      MYSQL_DATABASE: projectsale
+      MYSQL_USER: projectsale
+      MYSQL_PASSWORD: projectsale-ci
+      MYSQL_ROOT_PASSWORD: projectsale-ci-root
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mysql --protocol=TCP --host=127.0.0.1
+          --user="$$MYSQL_USER" --password="$$MYSQL_PASSWORD"
+          "$$MYSQL_DATABASE" --execute="SELECT 1" >/dev/null 2>&1
+      start_period: 30s
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:8.8.0-alpine
+    environment:
+      REDIS_USERNAME: projectsale
+      REDIS_PASSWORD: projectsale-ci
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server
+        --user "$$REDIS_USERNAME" on ">$$REDIS_PASSWORD" allcommands allkeys
+        --user default off
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli --user "$$REDIS_USERNAME" ping | grep -q PONG
+      start_period: 5s
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+    image: projectsale-ci/backend:local
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/projectsale
+      DB_USERNAME: projectsale
+      DB_PASSWORD: projectsale-ci
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_USERNAME: projectsale
+      REDIS_PASSWORD: projectsale-ci
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?JWT_SECRET_BASE64 is required}
+      INTERNAL_PROXY_SECRET: ${INTERNAL_PROXY_SECRET:?INTERNAL_PROXY_SECRET is required}
+      MAIL_HOST: localhost
+      MAIL_PORT: 2525
+      MAIL_FROM: smoke-test@example.com
+      GOOGLE_CLIENT_ID: smoke-test-client-id
+      GOOGLE_CLIENT_SECRET: smoke-test-client-secret
+      FRONTEND_BASE_URL: http://localhost:3000
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8081}:8081"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        VITE_SITE_URL: http://localhost:3000
+    image: projectsale-ci/frontend:local
+    environment:
+      API_BASE_URL: http://backend:8081/api/v1
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required}
+      INTERNAL_PROXY_SECRET: ${INTERNAL_PROXY_SECRET:?INTERNAL_PROXY_SECRET is required}
+      COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
