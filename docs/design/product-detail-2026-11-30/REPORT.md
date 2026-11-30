@@ -1,13 +1,34 @@
-# Báo cáo task #22 — mockup trang chi tiết sản phẩm (bước S1)
+# Báo cáo task #22 — mockup trang chi tiết sản phẩm
 
-## Restate
+Phần "Restate" … "Câu hỏi mở" là báo cáo bước S1 (vòng 0). Mục **"Vòng 1 — sửa theo phản hồi của owner"** ngay dưới đây là báo cáo cho vòng sửa đầu tiên; hai bản nháp (a), (b) giữ nguyên.
+
+## Vòng 1 — sửa theo phản hồi của owner
+
+Chỉ sửa trong `docs/design/product-detail-2026-11-30/` (`index.html`, `product-detail.css`, `screenshots/`, file này). Commit: `docs: restack description and reviews in #22 mockup` — **chưa push**, chờ owner duyệt lại.
+
+| # | Owner yêu cầu | Đã làm gì | Nhìn thấy ở screenshot nào |
+| --- | --- | --- | --- |
+| 1 | Bỏ khung (border/box) quanh Mô tả và Đánh giá | Bỏ `border` 1px ink, nền ink và ô nền trắng của `.pdp-sections` / `.pdp-section`; hai phần nay nằm thẳng trên nền giấy của trang, chỉ giữ gạch chân dưới tiêu đề mục | `1440.png`, `1024.png`, `768.png`, `320.png` (toàn trang), `1440-description-expanded.png` |
+| 2 | Mô tả và Đánh giá thành hai hàng riêng xếp chồng dọc, mỗi hàng full chiều rộng | `.pdp-sections` thành một cột (`display: grid; gap: 48px`), gỡ rule hai cột ở ≥768px; Mô tả ở trên, Đánh giá ở dưới, cả hai rộng đúng bằng chiều rộng nội dung (1184px ở 1440) | `1440.png`, `1024.png`, `768.png`, `320.png`; `1440-description-expanded.png` thấy rõ hai hàng |
+| 3 | Mô tả dài thì thu gọn, có nút "Xem thêm" / "Thu gọn", HTML/CSS thuần, không JS | Dùng checkbox ẩn + `label` + `-webkit-line-clamp: 3`: đoạn mở đầu bị cắt sau 3 dòng có dấu "…"; tick checkbox thì bỏ clamp và hiện phần còn lại (đoạn 2, gạch đầu dòng, bảng "Chi tiết sản phẩm"); nhãn đổi chữ "XEM THÊM" ↔ "THU GỌN" chỉ bằng CSS `:checked`. Không đụng vào đoạn script có sẵn của trang | Thu gọn: `1440.png`, `1024.png`, `768.png`, `320.png` (đoạn cắt 3 dòng + "XEM THÊM"). Mở: `1440-description-expanded.png` (đủ 4 dòng mở đầu, đoạn 2, 4 gạch đầu dòng, bảng chi tiết, "THU GỌN") |
+| 4 | Các review tách bạch, có khoảng cách dọc rõ và một đường kẻ giữa từng review | Mỗi `.pdp-review` có `padding: 24px 0` + `border-top: 1px solid rule` (đường kẻ giữa tóm tắt và review đầu, và giữa mọi cặp review); tên + sao xếp sát nhau bên trái, ngày sang phải bằng `margin-left: auto` | `1440.png`, `1440-description-expanded.png` (rõ nhất), `1024.png`, `768.png`, `320.png` |
+
+Kiểm tra tự động (Playwright, cả 4 viewport + 3 trạng thái): `.pdp-sections` không có border, nền trong suốt; hai phần không giao nhau theo chiều ngang (`sectionsSideBySide = false`); thu gọn → nhãn "Xem thêm", lead bị clamp, phần "more" `display: none`; mở → nhãn "Thu gọn", lead không clamp, phần "more" hiển thị; 5/5 review có `border-top 1px` + `padding-top 24px`; không lỗi JS, không tràn ngang; 6 screenshot cũ đã ghi đè, thêm `1440-description-expanded.png`.
+
+Finish condition vòng 1 (chạy nguyên văn sau commit): `[1] scope OK` · `[2] comment grep OK (no matches)` · `[3] font-family grep OK (only Arial)` · `ls` liệt kê đủ 6 file 320 / 768 / 1024 / 1440 / 1440-selected / 1440-sold-out · **exit 0**. `git diff --name-only origin/main...HEAD` chỉ có file trong thư mục mockup.
+
+Lưu ý về nhánh: `git fetch` lúc bắt đầu vòng này cho thấy `origin/main` đã tiến 4 commit (`5c0fcb6` → `1879fbf`: brand API, migration `V7__unify_status_and_audit_timestamps.sql`, trang `/brands`, thêm link `BRANDS` vào header và footer). Tôi **không** merge/rebase vì task yêu cầu giữ nguyên nhánh và finish condition dùng diff từ merge-base nên vẫn đúng. Hai hệ quả khi merge main: (1) header/footer thật có thêm `BRANDS` / "Thương hiệu" — mockup chưa mirror vì nằm ngoài yêu cầu vòng này; (2) V7 chỉ thêm cột audit timestamp và chuẩn hoá `users.status`, không đổi field nào của product / variant / review, nên contract mock vẫn đúng.
+
+Screenshot mới của vòng 1: `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-description-expanded.png`
+
+## Restate (vòng 0)
 
 Mục tiêu: trang chi tiết sản phẩm storefront `/products/:slug` cho ProjectSale (cửa hàng kính) — người xem chọn variant (màu / size / chất liệu / tròng), thấy đúng **giá và tồn kho theo variant**, và thêm vào giỏ. Vấn đề cần giải ở bước này: chốt bố cục + các trạng thái UI (chưa chọn, còn hàng, sắp hết, hết hàng) bằng mockup tĩnh để user duyệt giao diện **trước khi** đụng `frontend/app`. Bước này chỉ có mockup, chưa implement, chưa push.
 
 ## Kết quả
 
-- Nhánh `feature/22-product-detail-page`, base `origin/main` (`git rev-list --count HEAD..origin/main` = 0).
-- Commit: `docs: add product detail mockup for #22` — **chưa push**.
+- Nhánh `feature/22-product-detail-page`, base `origin/main` (lúc bắt đầu vòng 0 `git rev-list --count HEAD..origin/main` = 0; sang vòng 1 `origin/main` đã tiến 4 commit — xem mục Vòng 1).
+- Commit vòng 0: `docs: add product detail mockup for #22`; commit vòng 1: `docs: restack description and reviews in #22 mockup` — **chưa push**.
 - Mockup: `docs/design/product-detail-2026-11-30/index.html` (mở thẳng bằng trình duyệt, không cần build server).
 
 ### Đường dẫn mockup
@@ -20,7 +41,7 @@ Mục tiêu: trang chi tiết sản phẩm storefront `/products/:slug` cho Proj
 | `product-detail.css` | Toàn bộ style; font khai báo duy nhất là Arial cho cả trang |
 | `images/*.webp` | 5 ảnh mẫu sao chép từ `frontend/public/landing` (Unsplash License) |
 | `CREDITS.md` | Nguồn ảnh |
-| `screenshots/` | 6 ảnh chụp full-page |
+| `screenshots/` | 7 ảnh chụp full-page (6 ảnh vòng 0 đã chụp lại ở vòng 1 + `1440-description-expanded.png`) |
 
 ### Screenshot (đường dẫn tuyệt đối)
 
@@ -32,6 +53,7 @@ Mục tiêu: trang chi tiết sản phẩm storefront `/products/:slug` cho Proj
 | 1440 | Mặc định | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440.png` |
 | 1440 | **Variant hết hàng** — nút thêm vào giỏ bị disable, nhãn "HẾT HÀNG" | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-sold-out.png` |
 | 1440 | Đã chọn đủ, còn hàng (thêm) | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-selected.png` |
+| 1440 | Mô tả đã bấm "Xem thêm" (vòng 1) | `C:\Users\Nhat Nam\orca\workspaces\ProjectSale\feature-22-product-detail-page\docs\design\product-detail-2026-11-30\screenshots\1440-description-expanded.png` |
 
 Chụp bằng Playwright 1.65.1 (chromium headless, deviceScaleFactor 1, `fullPage: true`). Kiểm tra tự động: không lỗi JS, không tràn ngang ở 4 viewport (`scrollWidth == clientWidth`); trạng thái đã chọn → `disabled=false`, "Còn 14 sản phẩm", `1.790.000 ₫`; trạng thái hết hàng → `disabled=true`, "Hết hàng", `1.590.000 ₫`.
 
@@ -93,8 +115,9 @@ Mockup dùng **giá trị đã implement** trong `frontend/app/components/storef
 | Swatch màu | không có trong export — cùng ngôn ngữ vuông, viền 1px, chọn = outline 2px ink | `.pdp-swatch` |
 | Nhãn field | `font-body-sm font-semibold` → implement `.auth-field label` (.7rem/650, uppercase .04em, muted) | `.pdp-option legend` (kèm giá trị đang chọn) |
 | Tiêu đề mục / nav label | `font-navigation` 14px/700/0.05em uppercase; `font-label-mono` 12px/500/0.02em cho metadata | `.pdp-section__title`, `.pdp-breadcrumb`, `.pdp-brand`, `.pdp-specs dt`, `.pdp-review__date` |
-| Bento hairline | account-overview: `grid gap-1px bg-primary border-1px`, ô nền surface | `.pdp-sections` (Mô tả │ Đánh giá) |
-| Danh sách chia hairline | account recent orders `divide-y divide-outline-variant` | `.pdp-review`, `.pdp-specs > div` |
+| Bento hairline | account-overview: `grid gap-1px bg-primary border-1px`, ô nền surface | **Đã gỡ ở vòng 1** theo yêu cầu owner: `.pdp-sections` nay là một cột không viền, không nền |
+| Danh sách chia hairline | account recent orders `divide-y divide-outline-variant` | `.pdp-review` (vòng 1: `border-top` 1px + `padding 24px 0` cho từng review), `.pdp-specs > div` |
+| Nút chữ "Xem thêm / Thu gọn" | account: `font-label-mono underline` (VIEW ALL) | `.pdp-expand__label` (vòng 1): 0.72rem/700 uppercase tracking .1em, gạch chân ink, min-height 44px |
 | Spacing | stack-xs 4 / sm 8 / md 16 / lg 32 / xl 64; margin-mobile 20 / desktop 40 | gap 8 / 20 / 24 / 32; padding ngang `clamp(20px,3vw,48px)` |
 | Footer | `border-t border-primary`, nhãn mono | `.sf-footer*` — mirror `StorefrontFooter` (nền ink, 4 cột, breakpoint 1100/680/400) |
 

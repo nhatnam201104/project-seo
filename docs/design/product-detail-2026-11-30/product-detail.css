@@ -693,17 +693,14 @@ button {
 
 .pdp-sections {
   display: grid;
-  gap: 1px;
-  border: 1px solid var(--sf-ink);
-  background: var(--sf-ink);
+  gap: 48px;
 }
 
 .pdp-section {
+  position: relative;
   display: grid;
   align-content: start;
   gap: 20px;
-  padding: clamp(20px, 3vw, 40px);
-  background: var(--sf-white);
   min-width: 0;
 }
 
@@ -720,6 +717,71 @@ button {
   margin: 0;
   font-size: 0.9375rem;
   line-height: 1.7;
+}
+
+.pdp-expand {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pdp-description__lead {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.pdp-expand:checked ~ .pdp-description__body .pdp-description__lead {
+  -webkit-line-clamp: none;
+}
+
+.pdp-description__more {
+  display: none;
+}
+
+.pdp-expand:checked ~ .pdp-description__body .pdp-description__more {
+  display: grid;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.pdp-expand__label {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--sf-ink);
+  color: var(--sf-ink);
+  font: 700 0.72rem/1 var(--font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: opacity 160ms;
+}
+
+.pdp-expand__label:hover {
+  opacity: 0.6;
+}
+
+.pdp-expand:focus-visible ~ .pdp-expand__label {
+  outline: 2px solid var(--sf-ink);
+  outline-offset: 3px;
+}
+
+.pdp-expand__less {
+  display: none;
+}
+
+.pdp-expand:checked ~ .pdp-expand__label .pdp-expand__more {
+  display: none;
+}
+
+.pdp-expand:checked ~ .pdp-expand__label .pdp-expand__less {
+  display: inline;
 }
 
 .pdp-description ul {
@@ -784,10 +846,11 @@ button {
 
 .pdp-reviews__list {
   display: grid;
+  margin-top: 4px;
 }
 
 .pdp-review {
-  padding: 16px 0;
+  padding: 24px 0;
   border-top: 1px solid var(--sf-rule);
 }
 
@@ -795,8 +858,8 @@ button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
+  justify-content: flex-start;
+  gap: 6px 12px;
 }
 
 .pdp-review__author {
@@ -805,13 +868,14 @@ button {
 }
 
 .pdp-review__date {
+  margin-left: auto;
   color: var(--sf-muted);
   font: 500 0.68rem/1.4 var(--font);
   letter-spacing: 0.08em;
 }
 
 .pdp-review__body {
-  margin: 6px 0 0;
+  margin: 10px 0 0;
   line-height: 1.65;
 }
 
@@ -829,10 +893,6 @@ button {
   .pdp-gallery {
     position: sticky;
     top: calc(var(--sf-header-height) + 24px);
-  }
-
-  .pdp-sections {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
