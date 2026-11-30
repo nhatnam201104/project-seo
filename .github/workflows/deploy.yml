@@ -65,9 +65,22 @@ jobs:
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # Chạy lại test backend/frontend trên đúng commit sẽ lên production (image build với -DskipTests).
+  verify-backend:
+    name: Verify backend
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/backend-ci.yml
+
+  verify-frontend:
+    name: Verify frontend
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/frontend-ci.yml
+
   build:
     name: Build ${{ matrix.service }}
-    needs: prepare
+    needs: [prepare, verify-backend, verify-frontend]
     if: needs.prepare.outputs.build == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -117,11 +130,13 @@ jobs:
 
   deploy:
     name: Deploy to VPS
-    needs: [prepare, build]
-    # Chạy cả khi build bị bỏ qua (rollback bằng tag có sẵn), nhưng không chạy nếu build lỗi.
+    needs: [prepare, verify-backend, verify-frontend, build]
+    # Chạy cả khi build bị bỏ qua (rollback bằng tag có sẵn), nhưng không chạy nếu test hoặc build lỗi.
     if: >-
       always() &&
       needs.prepare.result == 'success' &&
+      (needs.verify-backend.result == 'success' || needs.verify-backend.result == 'skipped') &&
+      (needs.verify-frontend.result == 'success' || needs.verify-frontend.result == 'skipped') &&
       (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -196,10 +211,23 @@ jobs:
 
       - name: Smoke test
         run: |
-          curl --fail --silent --show-error --output /dev/null \
-            --retry 10 --retry-delay 6 --retry-all-errors \
-            "https://$DOMAIN/"
-          echo "https://$DOMAIN/ OK — đang chạy $TAG" >> "$GITHUB_STEP_SUMMARY"
+          # "/" là landing tĩnh (không gọi backend) nên phải kiểm tra thêm /products (SSR gọi API)
+          # để phát hiện backend chết hoặc kết nối frontend ↔ backend gãy.
+          echo "### Smoke test production — $TAG" >> "$GITHUB_STEP_SUMMARY"
+          for path in /healthz / /products /login; do
+            code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+              --retry 10 --retry-delay 6 --retry-all-errors --max-time 30 \
+              "https://$DOMAIN$path") || code=000
+            echo "- \`$path\` → HTTP $code" >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$code" != "200" ]]; then
+              echo "::error::https://$DOMAIN$path trả HTTP $code"
+              exit 1
+            fi
+          done
+          curl --fail --silent --show-error --max-time 30 "https://$DOMAIN/products" \
+            | grep -q 'products-heading' \
+            || { echo "::error::/products không render danh sách sản phẩm (SSR → backend lỗi?)"; exit 1; }
+          echo "https://$DOMAIN OK — đang chạy $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up SSH key
         if: always()

@@ -1,0 +1,106 @@
+name: CI
+
+# Cổng CI duy nhất cho flow: feature → PR vào dev → push dev → PR dev → main.
+#   - Chỉ chạy Backend/Frontend CI cho phần code bị đổi (paths filter ở job `changes`).
+#   - Smoke test full stack (MySQL + Redis + backend + frontend) luôn chạy khi push vào dev
+#     và khi có PR vào main; PR vào dev chỉ chạy khi đổi code/deploy.
+#   - Job `CI Gate` luôn báo trạng thái, kể cả khi job khác bị bỏ qua → đặt nó làm
+#     required status check của branch protection mà PR chỉ sửa một phía không bị treo.
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# PR: commit mới huỷ run cũ. Push dev: không huỷ, để mỗi lần merge đều có bằng chứng smoke test.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      stack: ${{ steps.filter.outputs.stack }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/backend-ci.yml'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/frontend-ci.yml'
+              - '.github/workflows/ci.yml'
+            stack:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'deploy/**'
+              - 'docker-compose*.yml'
+              - '.github/workflows/**'
+
+  backend:
+    name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/backend-ci.yml
+
+  frontend:
+    name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/frontend-ci.yml
+
+  smoke:
+    name: Smoke
+    needs: [changes, backend, frontend]
+    if: >-
+      !cancelled() &&
+      needs.changes.result == 'success' &&
+      (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
+      (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') &&
+      (
+        github.event_name != 'pull_request' ||
+        github.base_ref == 'main' ||
+        needs.changes.outputs.stack == 'true'
+      )
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/dev-smoke.yml
+
+  ci-gate:
+    name: CI Gate
+    needs: [changes, backend, frontend, smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # skipped = không liên quan tới thay đổi → chấp nhận; failure/cancelled → chặn merge.
+          bad=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")')
+          if [[ -n "$bad" ]]; then
+            echo "::error::CI Gate FAIL: $bad"
+            exit 1
+          fi
+          echo "CI Gate PASS"

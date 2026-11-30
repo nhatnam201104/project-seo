@@ -39,8 +39,16 @@ public final class PublicEndpoints {
       "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
   };
 
+  /**
+   * Health check cho Docker/deploy/smoke test. Chỉ đúng các đường health, KHÔNG mở
+   * {@code /actuator/**}: endpoint actuator khác (nếu sau này bật) vẫn phải xác thực.
+   */
+  public static final String[] HEALTH = {
+      "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"
+  };
+
   /** Gộp toàn bộ whitelist cho {@code permitAll()}. */
   public static String[] all() {
-    return Stream.of(AUTH, CATALOG, DOCS).flatMap(Stream::of).toArray(String[]::new);
+    return Stream.of(AUTH, CATALOG, DOCS, HEALTH).flatMap(Stream::of).toArray(String[]::new);
   }
 }

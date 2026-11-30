@@ -87,3 +87,22 @@ app:
     # Bí mật dùng chung với frontend SSR (>= 32 ký tự). Để trống: không tin IP/User-Agent
     # chuyển tiếp — mọi người dùng đi qua SSR sẽ dùng chung một khoá rate limit.
     shared-secret: ${INTERNAL_PROXY_SECRET:}
+
+# Health check cho Docker HEALTHCHECK, deploy và smoke test CI (.github/workflows/dev-smoke.yml).
+# Chỉ mở endpoint health, không trả chi tiết (tên DB, phiên bản, lỗi). Caddy không chuyển
+# /actuator/* ra Internet, nên endpoint này chỉ gọi được trong mạng nội bộ của compose.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+  health:
+    # SMTP ngoài (Gmail) chập chờn không được làm container bị coi là hỏng.
+    mail:
+      enabled: false
