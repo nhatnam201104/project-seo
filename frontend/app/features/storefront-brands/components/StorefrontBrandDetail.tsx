@@ -62,7 +62,13 @@ export function StorefrontBrandDetail({ brand }: StorefrontBrandDetailProps) {
               ProjectSale để khám phá các bộ sưu tập mới nhất.
             </p>
             <div className="sf-brand-detail__actions">
-              <Link className="sf-brands__btn" to="/brands">
+              <Link
+                className="sf-brands__btn"
+                to={`/products?brand=${encodeURIComponent(brand.slug)}`}
+              >
+                Xem sản phẩm {brand.name}
+              </Link>
+              <Link className="sf-brands__btn sf-brands__btn--ghost" to="/brands">
                 Tất cả thương hiệu
               </Link>
               <Link className="sf-brands__btn sf-brands__btn--ghost" to="/">

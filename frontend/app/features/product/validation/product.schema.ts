@@ -75,11 +75,17 @@ export const productDetailSchema = z.object({
   review_count: z.number().int().nonnegative(),
   thumbnail_url: z.string().nullable(),
   face_tags: z.array(nameSchema),
+  meta_title: z.string().nullable().optional(),
+  meta_description: z.string().nullable().optional(),
+  og_image: z.string().nullable().optional(),
+  status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
   brand: productBrandSchema,
   category: productCategorySchema,
   options: productOptionsSchema,
   images: z.array(productImageSchema),
   variants: z.array(productVariantSchema).min(1),
+  created_at: z.string().nullable().optional(),
+  updated_at: z.string().nullable().optional(),
 });
 
 export const reviewUserSchema = z.object({

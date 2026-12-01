@@ -50,6 +50,9 @@ public enum ErrorCode {
       "Không thể chọn chính danh mục này hoặc danh mục con của nó làm danh mục cha"),
   CATEGORY_HAS_CHILDREN(HttpStatus.CONFLICT, "Không thể xóa danh mục vì vẫn còn danh mục con"),
   CATEGORY_IN_USE(HttpStatus.CONFLICT, "Không thể xóa danh mục vì vẫn còn sản phẩm đang liên kết"),
+  PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm"),
+  PRODUCT_SKU_CONFLICT(HttpStatus.CONFLICT, "Mã SKU đã tồn tại trong hệ thống"),
+  PRODUCT_VARIANT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể sản phẩm"),
 
   ;
 
