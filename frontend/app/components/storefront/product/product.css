@@ -471,15 +471,24 @@
   letter-spacing: 0.08em;
 }
 
+.sf-buybox__purchase {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
 .sf-buybox__add {
   width: 100%;
   min-height: 52px;
+  padding: 0 20px;
   border: 1px solid var(--sf-ink);
   background: var(--sf-ink);
   color: var(--sf-white);
   font: 750 0.74rem/1 var(--sf-font-display);
   letter-spacing: 0.1em;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 160ms, color 160ms;
 }

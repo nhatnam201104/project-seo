@@ -13,6 +13,8 @@ vi.hoisted(() => {
 import AccountRoute from "./account";
 import { StorefrontHeader } from "~/components/storefront/StorefrontHeader";
 import type { AuthUser } from "~/features/auth/api/auth.types";
+import type { SavedItem } from "~/features/cart/api/cart.types";
+import { CartProvider } from "~/features/cart/context/CartProvider";
 
 type AccountProps = ComponentProps<typeof AccountRoute>;
 type AccountLoaderData = AccountProps["loaderData"];
@@ -25,13 +27,37 @@ const SAMPLE_USER: AuthUser = {
   role: "USER",
 };
 
+const SAMPLE_SAVED_ITEM: SavedItem = {
+  id: "saved-1",
+  product_id: "prod-1",
+  product_slug: "gong-kinh-tron-acetate-titanium",
+  product_name: "Gọng kính tròn Acetate Titanium",
+  brand_name: "ProjectSale Studio",
+  thumbnail_url: "/landing/panel-shell-800.webp",
+  variant_id: "var-1",
+  sku: "PS-AT-BLK-4820",
+  color: "Đen bóng",
+  size: "48–20",
+  lens_option: "Tròng lọc ánh sáng xanh",
+  variant_label: "Đen bóng / 48–20 / Tròng lọc ánh sáng xanh",
+  unit_price: 1290000,
+  in_stock: true,
+  available_stock: 10,
+  status: "AVAILABLE",
+  saved_at: "2026-12-01T10:36:00Z",
+};
+
 const SAMPLE_LOADER_DATA: AccountLoaderData = {
   me: SAMPLE_USER,
   defaultAddress: null,
   addressCount: 2,
+  savedItems: [],
 };
 
-function renderAccount(initialEntry = "/account") {
+function renderAccount(
+  initialEntry = "/account",
+  loaderData: AccountLoaderData = SAMPLE_LOADER_DATA,
+) {
   const router = createMemoryRouter(
     [
       {
@@ -43,9 +69,11 @@ function renderAccount(initialEntry = "/account") {
           {
             path: "account",
             element: (
-              <AccountRoute
-                {...({ loaderData: SAMPLE_LOADER_DATA } as unknown as AccountProps)}
-              />
+              <CartProvider isAuthenticated initialSavedItems={loaderData.savedItems}>
+                <AccountRoute
+                  {...({ loaderData } as unknown as AccountProps)}
+                />
+              </CartProvider>
             ),
           },
           {
@@ -225,5 +253,34 @@ describe("Account route navigation and saved tab behavior", () => {
     expect(shellSource).toContain("preventScrollReset");
     expect(shellSource).not.toContain("/account#saved");
     expect(shellSource).not.toContain("/account#orders");
+  });
+
+  it("displays live saved items count on Overview and renders saved cards on /account?tab=saved", async () => {
+    renderAccount("/account", {
+      ...SAMPLE_LOADER_DATA,
+      savedItems: [SAMPLE_SAVED_ITEM],
+    });
+
+    const savedStatLink = await screen.findByRole("link", {
+      name: /1\s*Đã lưu/i,
+    });
+    expect(savedStatLink).toBeInTheDocument();
+
+    fireEvent.click(savedStatLink);
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 3,
+        name: "Gọng kính tròn Acetate Titanium",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Chuyển vào giỏ" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", {
+        name: "Xóa Gọng kính tròn Acetate Titanium khỏi danh sách đã lưu",
+      }),
+    ).toBeInTheDocument();
   });
 });

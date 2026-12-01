@@ -151,6 +151,14 @@ check() {
         html-single-h1)
           h1_count=$(grep -oiE '<h1([[:space:]>])' "$body.full" | wc -l | tr -d '[:space:]')
           [[ "$h1_count" == "1" ]] || reason="số thẻ h1 phải là 1, thực tế ${h1_count}" ;;
+        html-noindex)
+          grep -qiE '<meta[^>]+(name="robots"[^>]+content="noindex,\s*nofollow"|content="noindex,\s*nofollow"[^>]+name="robots")' "$body.full" \
+            || reason="thiếu meta robots noindex, nofollow" ;;
+        header-contains:*)
+          local hspec="${a#header-contains:}"
+          local hname="${hspec%%:*}"
+          local hval="${hspec#*:}"
+          grep -qiE "^${hname}:.*${hval}" "$headers" || reason="header ${hname} không chứa ${hval}" ;;
         contains:*)
           grep -qF -- "${a#contains:}" "$body.full" || reason="không thấy \"${a#contains:}\"" ;;
         location:*)
@@ -233,7 +241,8 @@ check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actua
 
 # --- Frontend: SSR + SEO + bảo vệ route --------------------------------------------------
 check fe-healthz        "FE /healthz"                      "$FRONTEND_URL/healthz" 200 json-up
-check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc
+check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc "contains:CART (0)"
+check fe-cart           "FE /cart (SSR + noindex + no-store)" "$FRONTEND_URL/cart" 200 html-title html-desc html-noindex html-single-h1 header-contains:cache-control:no-store
 check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-h1
 check fe-categories     "FE /categories (SSR + SEO)"       "$FRONTEND_URL/categories" 200 html-title html-desc html-canonical html-og-title html-single-h1
 check fe-categories-404 "FE /categories/:slug không tồn tại trả 404" "$FRONTEND_URL/categories/non-existent-slug-smoke" 404

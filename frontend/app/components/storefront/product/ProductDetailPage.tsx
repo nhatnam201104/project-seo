@@ -13,13 +13,15 @@ import "./product.css";
 type ProductDetailPageProps = {
   product: ProductDetail;
   reviews: ProductReviewsPage;
-  onAddToCart: (variant: ProductVariant) => void;
+  onAddToCart: (variant: ProductVariant, quantity: number) => void;
+  adding?: boolean;
 };
 
 export function ProductDetailPage({
   product,
   reviews,
   onAddToCart,
+  adding = false,
 }: ProductDetailPageProps) {
   return (
     <div className="sf-product">
@@ -27,7 +29,11 @@ export function ProductDetailPage({
         <ProductBreadcrumb category={product.category} />
         <div className="sf-product__layout">
           <ProductGallery images={product.images} productName={product.name} />
-          <ProductBuyBox product={product} onAddToCart={onAddToCart} />
+          <ProductBuyBox
+            product={product}
+            onAddToCart={onAddToCart}
+            adding={adding}
+          />
         </div>
         <div className="sf-product__sections">
           <ProductDescription product={product} />

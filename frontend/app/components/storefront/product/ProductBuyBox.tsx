@@ -16,20 +16,27 @@ import {
   resolveSelection,
   type VariantChoice,
 } from "~/features/product/lib/product-variant";
+import { QuantityStepper } from "~/features/cart/components/QuantityStepper";
 import { ProductOptionGroups } from "./ProductOptionGroups";
 import { ProductStars } from "./ProductStars";
 
 type ProductBuyBoxProps = {
   product: ProductDetail;
-  onAddToCart: (variant: ProductVariant) => void;
+  onAddToCart: (variant: ProductVariant, quantity: number) => void;
+  adding?: boolean;
 };
 
 const UNSET = "—";
 
-export function ProductBuyBox({ product, onAddToCart }: ProductBuyBoxProps) {
+export function ProductBuyBox({
+  product,
+  onAddToCart,
+  adding = false,
+}: ProductBuyBoxProps) {
   const [choice, setChoice] = useState<VariantChoice>(() =>
     initialChoice(product),
   );
+  const [quantity, setQuantity] = useState(1);
   const selection = resolveSelection(product, choice);
   const ratingLabel = formatProductRating(product.rating_avg);
   const hasReviews = product.review_count > 0;
@@ -39,8 +46,8 @@ export function ProductBuyBox({ product, onAddToCart }: ProductBuyBoxProps) {
   };
 
   const addCurrentVariant = () => {
-    if (selection.variant && selection.inStock) {
-      onAddToCart(selection.variant);
+    if (selection.variant && selection.inStock && !adding) {
+      onAddToCart(selection.variant, quantity);
     }
   };
 
@@ -140,14 +147,26 @@ export function ProductBuyBox({ product, onAddToCart }: ProductBuyBoxProps) {
           Mã sản phẩm: {selection.variant.sku}
         </p>
       ) : null}
-      <button
-        type="button"
-        className="sf-buybox__add"
-        disabled={!selection.inStock}
-        onClick={addCurrentVariant}
-      >
-        {buttonLabel}
-      </button>
+      <div className="sf-buybox__purchase">
+        <QuantityStepper
+          value={quantity}
+          min={1}
+          max={99}
+          disabled={!selection.inStock || adding}
+          variant="buybox"
+          ariaLabel="Số lượng"
+          onChange={setQuantity}
+        />
+        <button
+          type="button"
+          className="sf-buybox__add"
+          disabled={!selection.inStock || adding}
+          aria-disabled={!selection.inStock || adding}
+          onClick={addCurrentVariant}
+        >
+          {adding ? "Đang thêm..." : buttonLabel}
+        </button>
+      </div>
       <p className="sf-buybox__hint" aria-live="polite">
         {hint}
       </p>

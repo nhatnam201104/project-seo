@@ -2,11 +2,13 @@ import { Form, Link } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
 import type { AuthUser } from "~/features/auth/api/auth.types";
+import { useOptionalCart } from "~/features/cart/context/CartProvider";
 
 type StorefrontHeaderProps = {
   user: AuthUser | null;
   categories?: ReadonlyArray<CategoryTreeNode>;
   overlay?: boolean;
+  cartCount?: number;
 };
 
 function Icon({ name }: { name: "search" | "cart" | "menu" | "close" | "user" }) {
@@ -24,7 +26,10 @@ export function StorefrontHeader({
   user,
   categories = [],
   overlay = false,
+  cartCount,
 }: StorefrontHeaderProps) {
+  const cart = useOptionalCart();
+  const resolvedCartCount = cartCount ?? cart?.summary.total_quantity ?? 0;
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -110,7 +115,39 @@ export function StorefrontHeader({
               ) : null}
             </div>
           ) : <Link className="sf-header__login" to="/login">LOGIN</Link>}
-          <Link className="sf-header__cart" to="/products" aria-label="Giỏ hàng, 0 sản phẩm"><Icon name="cart" /><span>CART (0)</span></Link>
+          <Link
+            className="sf-header__cart"
+            to="/cart"
+            aria-label={`Giỏ hàng, ${resolvedCartCount} sản phẩm`}
+            onClick={(event) => {
+              if (
+                !cart ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey ||
+                event.button !== 0
+              ) {
+                return;
+              }
+              event.preventDefault();
+              setCategoryOpen(false);
+              setAccountOpen(false);
+              setMobileOpen(false);
+              cart.openDrawer();
+            }}
+          >
+            <Icon name="cart" />
+            <span className="sf-header__cart-label">
+              CART ({resolvedCartCount})
+            </span>
+            <span
+              className="sf-header__cart-mobile-count"
+              aria-hidden="true"
+            >
+              ({resolvedCartCount})
+            </span>
+          </Link>
           <button className="sf-header__mobile" type="button" aria-label={mobileOpen ? "Đóng điều hướng" : "Mở điều hướng"} aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}><Icon name={mobileOpen ? "close" : "menu"} /></button>
         </div>
       </div>

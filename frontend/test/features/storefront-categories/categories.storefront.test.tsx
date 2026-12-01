@@ -396,17 +396,17 @@ describe("routes/categories, routes/categories.$slug & root.tsx SSR loaders", ()
   it("root loader nạp navCategories trên storefront, bỏ qua trên /admin/* và fallback [] khi API lỗi", async () => {
     categoryApi.getCategoryTree.mockResolvedValueOnce(sampleTree);
 
-    const homeData = await rootLoader({
+    const homeRes = await rootLoader({
       request: new Request("https://projectsale.vn/"),
       params: {},
       context: {} as never,
       url: new URL("https://projectsale.vn/"),
       pattern: "/",
     });
-    expect(homeData.navCategories).toEqual(sampleTree);
+    expect(homeRes.data.navCategories).toEqual(sampleTree);
 
     vi.clearAllMocks();
-    const adminData = await rootLoader({
+    const adminRes = await rootLoader({
       request: new Request("https://projectsale.vn/admin/categories"),
       params: {},
       context: {} as never,
@@ -414,18 +414,18 @@ describe("routes/categories, routes/categories.$slug & root.tsx SSR loaders", ()
       pattern: "/admin/categories",
     });
     expect(categoryApi.getCategoryTree).not.toHaveBeenCalled();
-    expect(adminData.navCategories).toEqual([]);
+    expect(adminRes.data.navCategories).toEqual([]);
 
     vi.clearAllMocks();
     categoryApi.getCategoryTree.mockRejectedValueOnce(new Error("ETIMEDOUT"));
-    const fallbackData = await rootLoader({
+    const fallbackRes = await rootLoader({
       request: new Request("https://projectsale.vn/"),
       params: {},
       context: {} as never,
       url: new URL("https://projectsale.vn/"),
       pattern: "/",
     });
-    expect(fallbackData.navCategories).toEqual([]);
+    expect(fallbackRes.data.navCategories).toEqual([]);
   });
 });
 

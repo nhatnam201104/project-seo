@@ -151,6 +151,8 @@ export async function action({ request, context }: Route.ActionArgs) {
       headers,
       redirectTo: safeRedirect(pending.redirectTo),
       remember: pending.remember,
+      request,
+      context,
     });
   } catch (error) {
     return authFormError(error, headers);

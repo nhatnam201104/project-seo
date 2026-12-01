@@ -43,6 +43,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       remember: false,
       headers,
       redirectTo: state.redirectTo,
+      request,
+      context,
     });
   } catch (error) {
     const disabled = isApiError(error) && error.status === 403;
