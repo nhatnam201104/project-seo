@@ -76,6 +76,9 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 
   List<ProductVariant> findAllByProductIdOrderByIdAsc(Long productId);
 
+  List<ProductVariant> findAllByProductIdInAndDeletedAtIsNullOrderByProductIdAscIdAsc(
+      Collection<Long> productIds);
+
   Optional<ProductVariant> findByPublicId(UUID publicId);
 
   @Query(value = """

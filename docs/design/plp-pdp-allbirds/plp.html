@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Bộ sưu tập kính mắt PROJECTSALE Eyewear — thiết kế tối giản, êm nhẹ cả ngày." />
+  <title>Sản phẩm — PROJECTSALE Eyewear</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="proto-bar" role="region" aria-label="Chuyển đổi nguyên mẫu">
+    <span class="proto-bar__title">PROJECTSALE Warm Lifestyle Prototype — PLP (/products)</span>
+    <nav class="proto-bar__nav" aria-label="Trang nguyên mẫu">
+      <a class="proto-bar__link is-active" href="./plp.html">PLP (/products)</a>
+      <a class="proto-bar__link" href="./pdp.html">PDP (/products/:slug)</a>
+      <button type="button" class="proto-bar__btn" id="toggle-empty-btn">Xem Empty State</button>
+    </nav>
+  </div>
+
+  <header class="sf-header">
+    <div class="sf-header__bar">
+      <a class="sf-header__brand" href="./plp.html">PROJECTSALE</a>
+      <nav class="sf-header__nav" aria-label="Điều hướng chính">
+        <a href="./plp.html" aria-current="page">PRODUCT</a>
+        <a href="./plp.html?category=gong-kinh">CATEGORY +</a>
+        <a href="./pdp.html">FEATURED</a>
+        <a href="#footer">ABOUT</a>
+      </nav>
+      <div class="sf-header__actions">
+        <a href="#account">NAM / ACCOUNT</a>
+        <button type="button" class="sf-header__cart" id="header-cart-btn" aria-label="Giỏ hàng">
+          CART (<span id="cart-count">2</span>)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="plp-page">
+    <div class="wl-container">
+      <nav class="wl-breadcrumb" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="./plp.html">Trang chủ</a></li>
+          <li><span aria-current="page">Sản phẩm</span></li>
+        </ol>
+      </nav>
+
+      <header class="plp-hero">
+        <p class="plp-hero__eyebrow">PROJECTSALE EYEWEAR COLLECTION</p>
+        <h1 class="plp-hero__title">Kính mắt cho nhịp sống mỗi ngày</h1>
+        <p class="plp-hero__lead">Phom gọng tinh gọn, chất liệu Acetate và Beta-Titanium siêu nhẹ — lọc tức thì theo dáng mặt, màu sắc và chất liệu phù hợp với bạn.</p>
+      </header>
+    </div>
+
+    <section class="plp-toolbar" aria-label="Thanh công cụ lọc và sắp xếp">
+      <div class="wl-container plp-toolbar__inner">
+        <div class="plp-toolbar__left">
+          <button type="button" class="plp-filter-btn" id="open-drawer-btn" aria-expanded="false" aria-controls="filter-drawer">
+            <span>Bộ lọc</span>
+            <span class="plp-filter-btn__badge" id="active-filter-count">2</span>
+          </button>
+          <p class="plp-toolbar__count" id="result-count">18 sản phẩm</p>
+        </div>
+
+        <div class="plp-toolbar__right">
+          <div class="plp-search">
+            <svg class="plp-search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <label class="sr-only" for="plp-search-input">Tìm sản phẩm</label>
+            <input id="plp-search-input" class="plp-search__input" type="search" placeholder="Tìm gọng kính, mã SKU, thương hiệu..." />
+          </div>
+
+          <div class="plp-sort">
+            <label class="plp-sort__label" for="plp-sort-select">Sắp xếp</label>
+            <select id="plp-sort-select" class="plp-sort__select">
+              <option value="createdAt,desc">Mới nhất</option>
+              <option value="minPrice,asc">Giá thấp đến cao</option>
+              <option value="minPrice,desc">Giá cao đến thấp</option>
+              <option value="ratingAvg,desc">Đánh giá cao nhất</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="wl-container">
+      <div class="plp-chips" id="active-chips" aria-label="Bộ lọc đang áp dụng">
+        <button type="button" class="plp-chip" data-chip="material:Acetate">Chất liệu: Acetate <span class="plp-chip__x" aria-hidden="true">×</span></button>
+        <button type="button" class="plp-chip" data-chip="faceTag:Mặt tròn">Dáng mặt: Mặt tròn <span class="plp-chip__x" aria-hidden="true">×</span></button>
+        <button type="button" class="plp-chips__clear" id="clear-all-chips">Xóa tất cả</button>
+      </div>
+    </div>
+
+    <section class="wl-container plp-catalog" aria-label="Danh sách sản phẩm">
+      <div class="plp-grid" id="plp-grid">
+        <article class="plp-card" data-product-id="p1">
+          <div class="plp-card__media-wrap">
+            <a class="plp-card__media-link" href="./pdp.html" aria-label="Gọng kính tròn Acetate – Titanium">
+              <img class="plp-card__img plp-card__img--primary" src="../product-detail-2026-11-30/images/round-frame-flatlay.webp" alt="Gọng kính tròn Acetate – Titanium" width="800" height="600" />
+              <img class="plp-card__img plp-card__img--secondary" src="../product-detail-2026-11-30/images/round-frame-worn.webp" alt="" aria-hidden="true" width="800" height="600" />
+            </a>
+            <span class="plp-card__badge">Còn hàng</span>
+            <button type="button" class="plp-card__wish" aria-pressed="true" aria-label="Bỏ lưu yêu thích">♥</button>
+          </div>
+          <div class="plp-card__body">
+            <div class="plp-card__swatches" role="group" aria-label="Màu sắc">
+              <button type="button" class="plp-swatch" aria-pressed="true" aria-label="Đen hổ phách" data-img="../product-detail-2026-11-30/images/round-frame-flatlay.webp">
+                <span class="plp-swatch__dot" style="background:#2b2320"></span>
+              </button>
+              <button type="button" class="plp-swatch" aria-pressed="false" aria-label="Xám khói" data-img="../product-detail-2026-11-30/images/round-frame-angled.webp">
+                <span class="plp-swatch__dot" style="background:#8a8d8f"></span>
+              </button>
+              <button type="button" class="plp-swatch" aria-pressed="false" aria-label="Be sừng" data-img="../product-detail-2026-11-30/images/round-frame-profile.webp">
+                <span class="plp-swatch__dot" style="background:#d8c6a4"></span>
+              </button>
+            </div>
+            <p class="plp-card__brand">Atelier Mira · Gọng kính tròn</p>
+            <h2 class="plp-card__title"><a href="./pdp.html">Gọng kính tròn Acetate – Titanium siêu nhẹ</a></h2>
+            <div class="plp-card__meta-row">
+              <p class="plp-card__price">1.290.000 ₫</p>
+              <span class="plp-card__rating"><span class="plp-card__star" aria-hidden="true">★</span> 4.8 (5)</span>
+            </div>
+            <div class="plp-card__quick-wrap">
+              <button type="button" class="plp-card__quick-btn" data-quick-toggle>
+                + Thêm nhanh
+              </button>
+              <div class="plp-quick-panel" hidden>
+                <div class="plp-quick-panel__head">
+                  <span>Chọn kích cỡ gọng</span>
+                  <button type="button" class="plp-quick-panel__close" data-quick-close aria-label="Đóng chọn nhanh">×</button>
+                </div>
+                <div class="plp-quick-panel__sizes">
+                  <button type="button" class="plp-quick-size" data-quick-add="Gọng kính tròn Acetate – Titanium (48–20)">48–20</button>
+                  <button type="button" class="plp-quick-size" data-quick-add="Gọng kính tròn Acetate – Titanium (50–20)">50–20</button>
+                  <button type="button" class="plp-quick-size" disabled>52–21</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="plp-card" data-product-id="p2">
+          <div class="plp-card__media-wrap">
+            <a class="plp-card__media-link" href="./pdp.html" aria-label="Gọng kính vuông Titanium tối giản">
+              <img class="plp-card__img plp-card__img--primary" src="../product-detail-2026-11-30/images/round-frame-angled.webp" alt="Gọng kính vuông Titanium tối giản" width="800" height="600" />
+              <img class="plp-card__img plp-card__img--secondary" src="../product-detail-2026-11-30/images/round-frame-lifestyle.webp" alt="" aria-hidden="true" width="800" height="600" />
+            </a>
+            <span class="plp-card__badge">Còn hàng</span>
+            <button type="button" class="plp-card__wish" aria-pressed="false" aria-label="Lưu vào yêu thích">♡</button>
+          </div>
+          <div class="plp-card__body">
+            <div class="plp-card__swatches" role="group" aria-label="Màu sắc">
+              <button type="button" class="plp-swatch" aria-pressed="true" aria-label="Bạc mờ" data-img="../product-detail-2026-11-30/images/round-frame-angled.webp">
+                <span class="plp-swatch__dot" style="background:#c3c7cb"></span>
+              </button>
+              <button type="button" class="plp-swatch" aria-pressed="false" aria-label="Đen nhám" data-img="../product-detail-2026-11-30/images/round-frame-profile.webp">
+                <span class="plp-swatch__dot" style="background:#2b2320"></span>
+              </button>
+            </div>
+            <p class="plp-card__brand">Sora Optical · Gọng vuông</p>
+            <h2 class="plp-card__title"><a href="./pdp.html">Gọng kính vuông Beta-Titanium siêu mảnh chống mỏi</a></h2>
+            <div class="plp-card__meta-row">
+              <p class="plp-card__price">1.590.000 ₫</p>
+              <span class="plp-card__rating"><span class="plp-card__star" aria-hidden="true">★</span> 4.0 (3)</span>
+            </div>
+            <div class="plp-card__quick-wrap">
+              <button type="button" class="plp-card__quick-btn" data-quick-add="Gọng kính vuông Beta-Titanium (50–19)">
+                + Thêm nhanh
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <article class="plp-card" data-product-id="p3">
+          <div class="plp-card__media-wrap">
+            <a class="plp-card__media-link" href="./pdp.html" aria-label="Kính râm UV400 Polarized cổ điển">
+              <img class="plp-card__img plp-card__img--primary" src="../product-detail-2026-11-30/images/round-frame-lifestyle.webp" alt="Kính râm UV400 Polarized cổ điển" width="800" height="600" />
+              <img class="plp-card__img plp-card__img--secondary" src="../product-detail-2026-11-30/images/round-frame-worn.webp" alt="" aria-hidden="true" width="800" height="600" />
+            </a>
+            <span class="plp-card__badge">Còn hàng</span>
+            <button type="button" class="plp-card__wish" aria-pressed="false" aria-label="Lưu vào yêu thích">♡</button>
+          </div>
+          <div class="plp-card__body">
+            <div class="plp-card__swatches" role="group" aria-label="Màu sắc">
+              <button type="button" class="plp-swatch" aria-pressed="true" aria-label="Nâu hổ phách" data-img="../product-detail-2026-11-30/images/round-frame-lifestyle.webp">
+                <span class="plp-swatch__dot" style="background:#6b4a2f"></span>
+              </button>
+              <button type="button" class="plp-swatch" aria-pressed="false" aria-label="Xanh rêu" data-img="../product-detail-2026-11-30/images/round-frame-flatlay.webp">
+                <span class="plp-swatch__dot" style="background:#4f8a5b"></span>
+              </button>
+            </div>
+            <p class="plp-card__brand">Atelier Mira · Kính râm</p>
+            <h2 class="plp-card__title"><a href="./pdp.html">Kính râm UV400 Polarized Acetate thủ công</a></h2>
+            <div class="plp-card__meta-row">
+              <p class="plp-card__price">1.890.000 ₫</p>
+              <span class="plp-card__rating"><span class="plp-card__star" aria-hidden="true">★</span> 5.0 (2)</span>
+            </div>
+            <div class="plp-card__quick-wrap">
+              <button type="button" class="plp-card__quick-btn" data-quick-toggle>
+                + Thêm nhanh
+              </button>
+              <div class="plp-quick-panel" hidden>
+                <div class="plp-quick-panel__head">
+                  <span>Chọn kích cỡ gọng</span>
+                  <button type="button" class="plp-quick-panel__close" data-quick-close aria-label="Đóng chọn nhanh">×</button>
+                </div>
+                <div class="plp-quick-panel__sizes">
+                  <button type="button" class="plp-quick-size" data-quick-add="Kính râm UV400 Polarized (51–20)">51–20</button>
+                  <button type="button" class="plp-quick-size" data-quick-add="Kính râm UV400 Polarized (53–21)">53–21</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="plp-card" data-product-id="p4">
+          <div class="plp-card__media-wrap">
+            <a class="plp-card__media-link" href="./pdp.html" aria-label="Gọng kính mắt mèo Acetate trong suốt">
+              <img class="plp-card__img plp-card__img--primary" src="../product-detail-2026-11-30/images/round-frame-profile.webp" alt="Gọng kính mắt mèo Acetate trong suốt" width="800" height="600" />
+            </a>
+            <span class="plp-card__badge plp-card__badge--out">Hết hàng</span>
+            <button type="button" class="plp-card__wish" aria-pressed="false" aria-label="Lưu vào yêu thích">♡</button>
+          </div>
+          <div class="plp-card__body">
+            <div class="plp-card__swatches" role="group" aria-label="Màu sắc">
+              <button type="button" class="plp-swatch" aria-pressed="true" aria-label="Trắng trong" data-img="../product-detail-2026-11-30/images/round-frame-profile.webp">
+                <span class="plp-swatch__dot" style="background:#f2f2f0"></span>
+              </button>
+            </div>
+            <p class="plp-card__brand">Kuro Studio · Gọng mắt mèo</p>
+            <h2 class="plp-card__title"><a href="./pdp.html">Gọng kính mắt mèo Acetate trong suốt bản giới hạn</a></h2>
+            <div class="plp-card__meta-row">
+              <p class="plp-card__price">1.450.000 ₫</p>
+              <span class="plp-card__rating">Chưa có đánh giá</span>
+            </div>
+            <div class="plp-card__quick-wrap">
+              <button type="button" class="plp-card__quick-btn" disabled>Hết hàng</button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="plp-empty" id="plp-empty" hidden>
+        <h2>Không tìm thấy mẫu kính phù hợp</h2>
+        <p>Thử nới lỏng khoảng giá hoặc bỏ bớt tiêu chí dáng mặt, màu sắc để khám phá thêm nhiều mẫu gọng mới.</p>
+        <button type="button" class="wl-btn-primary" id="empty-reset-btn">Xóa toàn bộ bộ lọc</button>
+      </div>
+
+      <nav class="plp-pagination" aria-label="Phân trang sản phẩm">
+        <a class="plp-page-link" href="#page-1" aria-current="page">1</a>
+        <a class="plp-page-link" href="#page-2">2</a>
+        <a class="plp-page-link" href="#page-next" aria-label="Trang tiếp theo">Tiếp →</a>
+      </nav>
+    </section>
+
+    <div class="plp-drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="plp-drawer" id="filter-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-heading" hidden>
+      <div class="plp-drawer__head">
+        <h2 class="plp-drawer__title" id="drawer-heading">Bộ lọc sản phẩm</h2>
+        <button type="button" class="plp-drawer__close" id="close-drawer-btn" aria-label="Đóng bộ lọc">×</button>
+      </div>
+
+      <div class="plp-drawer__body">
+        <div class="plp-acc">
+          <button type="button" class="plp-acc__trigger" aria-expanded="true"><span>1. Danh mục</span><span aria-hidden="true">−</span></button>
+          <div class="plp-acc__panel">
+            <ul class="plp-opt-list">
+              <li><label class="plp-check"><span class="plp-check__left"><input type="radio" name="category" value="" checked /> Tất cả danh mục</span><span class="plp-check__count">18</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="radio" name="category" value="gong-kinh" /> Gọng kính</span><span class="plp-check__count">10</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="radio" name="category" value="kinh-ram" /> Kính râm</span><span class="plp-check__count">5</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="radio" name="category" value="trong-kinh" /> Tròng kính</span><span class="plp-check__count">3</span></label></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="plp-acc">
+          <button type="button" class="plp-acc__trigger" aria-expanded="true"><span>2. Màu sắc</span><span aria-hidden="true">−</span></button>
+          <div class="plp-acc__panel">
+            <ul class="plp-opt-list">
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="Đen hổ phách" /><span class="plp-check__swatch" style="background:#2b2320"></span> Đen hổ phách</span><span class="plp-check__count">6</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="Xám khói" /><span class="plp-check__swatch" style="background:#8a8d8f"></span> Xám khói</span><span class="plp-check__count">4</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="Be sừng" /><span class="plp-check__swatch" style="background:#d8c6a4"></span> Be sừng</span><span class="plp-check__count">3</span></label></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="plp-acc">
+          <button type="button" class="plp-acc__trigger" aria-expanded="true"><span>3. Chất liệu gọng</span><span aria-hidden="true">−</span></button>
+          <div class="plp-acc__panel">
+            <ul class="plp-opt-list">
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="Acetate" checked /> Acetate</span><span class="plp-check__count">7</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="Titanium" /> Titanium</span><span class="plp-check__count">6</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="Kim loại" /> Kim loại</span><span class="plp-check__count">5</span></label></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="plp-acc">
+          <button type="button" class="plp-acc__trigger" aria-expanded="false"><span>4. Phù hợp dáng mặt</span><span aria-hidden="true">+</span></button>
+          <div class="plp-acc__panel" hidden>
+            <ul class="plp-opt-list">
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="Mặt tròn" checked /> Mặt tròn</span><span class="plp-check__count">8</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="Mặt trái xoan" /> Mặt trái xoan</span><span class="plp-check__count">9</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="Mặt vuông" /> Mặt vuông</span><span class="plp-check__count">5</span></label></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="plp-acc">
+          <button type="button" class="plp-acc__trigger" aria-expanded="false"><span>5. Thương hiệu</span><span aria-hidden="true">+</span></button>
+          <div class="plp-acc__panel" hidden>
+            <ul class="plp-opt-list">
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="atelier-mira" /> Atelier Mira</span><span class="plp-check__count">6</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="sora-optical" /> Sora Optical</span><span class="plp-check__count">5</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="kuro-studio" /> Kuro Studio</span><span class="plp-check__count">4</span></label></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="plp-acc">
+          <button type="button" class="plp-acc__trigger" aria-expanded="false"><span>6. Giới tính</span><span aria-hidden="true">+</span></button>
+          <div class="plp-acc__panel" hidden>
+            <ul class="plp-opt-list">
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="UNISEX" /> Unisex</span><span class="plp-check__count">12</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="FEMALE" /> Nữ</span><span class="plp-check__count">4</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="checkbox" value="MALE" /> Nam</span><span class="plp-check__count">2</span></label></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="plp-acc">
+          <button type="button" class="plp-acc__trigger" aria-expanded="false"><span>7. Khoảng giá (VND)</span><span aria-hidden="true">+</span></button>
+          <div class="plp-acc__panel" hidden>
+            <div class="plp-price-grid">
+              <input class="plp-price-input" type="number" min="0" step="50000" placeholder="Từ 490.000" aria-label="Giá tối thiểu" />
+              <input class="plp-price-input" type="number" min="0" step="50000" placeholder="Đến 3.290.000" aria-label="Giá tối đa" />
+            </div>
+          </div>
+        </div>
+
+        <div class="plp-acc">
+          <button type="button" class="plp-acc__trigger" aria-expanded="false"><span>8. Tình trạng kho</span><span aria-hidden="true">+</span></button>
+          <div class="plp-acc__panel" hidden>
+            <ul class="plp-opt-list">
+              <li><label class="plp-check"><span class="plp-check__left"><input type="radio" name="inStock" value="" checked /> Tất cả</span><span class="plp-check__count">18</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="radio" name="inStock" value="true" /> Còn hàng</span><span class="plp-check__count">17</span></label></li>
+              <li><label class="plp-check"><span class="plp-check__left"><input type="radio" name="inStock" value="false" /> Tạm hết hàng</span><span class="plp-check__count">1</span></label></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="plp-drawer__foot">
+        <button type="button" class="wl-btn-ghost" id="drawer-reset-btn">Đặt lại</button>
+        <button type="button" class="wl-btn-primary" id="drawer-done-btn">Xem 18 sản phẩm</button>
+      </div>
+    </aside>
+
+    <div class="wl-toast" id="wl-toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <footer class="sf-footer" id="footer">
+    <div class="sf-footer__inner">
+      <span>PROJECTSALE Eyewear — Nhìn rõ. Đúng gu.</span>
+      <span>Bảo hành chính hãng · Miễn phí vận chuyển toàn quốc</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var drawer = document.getElementById("filter-drawer");
+      var backdrop = document.getElementById("drawer-backdrop");
+      var openBtn = document.getElementById("open-drawer-btn");
+      var closeBtn = document.getElementById("close-drawer-btn");
+      var doneBtn = document.getElementById("drawer-done-btn");
+      var toast = document.getElementById("wl-toast");
+      var cartCountEl = document.getElementById("cart-count");
+      var cartCount = 2;
+      var toastTimer = null;
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toast.hidden = true;
+        }, 2800);
+      }
+
+      function setDrawer(open) {
+        drawer.hidden = !open;
+        backdrop.hidden = !open;
+        openBtn.setAttribute("aria-expanded", String(open));
+      }
+
+      openBtn.addEventListener("click", function () { setDrawer(true); });
+      closeBtn.addEventListener("click", function () { setDrawer(false); });
+      doneBtn.addEventListener("click", function () { setDrawer(false); });
+      backdrop.addEventListener("click", function () { setDrawer(false); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !drawer.hidden) { setDrawer(false); }
+      });
+
+      document.querySelectorAll(".plp-acc__trigger").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var expanded = btn.getAttribute("aria-expanded") === "true";
+          btn.setAttribute("aria-expanded", String(!expanded));
+          btn.nextElementSibling.hidden = expanded;
+          btn.lastElementChild.textContent = expanded ? "+" : "−";
+        });
+      });
+
+      document.querySelectorAll(".plp-swatch").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var group = btn.parentElement;
+          group.querySelectorAll(".plp-swatch").forEach(function (s) {
+            s.setAttribute("aria-pressed", "false");
+          });
+          btn.setAttribute("aria-pressed", "true");
+          var card = btn.closest(".plp-card");
+          var img = card.querySelector(".plp-card__img--primary");
+          if (img && btn.dataset.img) {
+            img.src = btn.dataset.img;
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-quick-toggle]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var panel = btn.nextElementSibling;
+          panel.hidden = !panel.hidden;
+        });
+      });
+
+      document.querySelectorAll("[data-quick-close]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          btn.closest(".plp-quick-panel").hidden = true;
+        });
+      });
+
+      document.querySelectorAll("[data-quick-add]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          cartCount += 1;
+          cartCountEl.textContent = String(cartCount);
+          var panel = btn.closest(".plp-quick-panel");
+          if (panel) { panel.hidden = true; }
+          showToast("Đã thêm " + btn.dataset.quickAdd + " vào giỏ hàng.");
+        });
+      });
+
+      document.querySelectorAll(".plp-card__wish").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var saved = btn.getAttribute("aria-pressed") === "true";
+          btn.setAttribute("aria-pressed", String(!saved));
+          btn.textContent = saved ? "♡" : "♥";
+          showToast(saved ? "Đã bỏ khỏi danh sách yêu thích." : "Đã lưu vào danh sách yêu thích.");
+        });
+      });
+
+      var toggleEmptyBtn = document.getElementById("toggle-empty-btn");
+      var grid = document.getElementById("plp-grid");
+      var emptyEl = document.getElementById("plp-empty");
+      toggleEmptyBtn.addEventListener("click", function () {
+        var showingEmpty = !emptyEl.hidden;
+        emptyEl.hidden = showingEmpty;
+        grid.hidden = !showingEmpty;
+        toggleEmptyBtn.classList.toggle("is-active", !showingEmpty);
+      });
+
+      document.getElementById("empty-reset-btn").addEventListener("click", function () {
+        emptyEl.hidden = true;
+        grid.hidden = false;
+        toggleEmptyBtn.classList.remove("is-active");
+      });
+    })();
+  </script>
+</body>
+</html>

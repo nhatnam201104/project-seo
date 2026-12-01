@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties } from "react";
+import { Fragment } from "react";
 import type {
   ProductDetail,
   VariantAttribute,
@@ -13,9 +13,9 @@ import {
 
 const GROUP_LABELS: Record<VariantAttribute, string> = {
   color: "Màu sắc",
-  size: "Size",
+  size: "Kích cỡ gọng",
   material: "Chất liệu",
-  lens_option: "Tròng",
+  lens_option: "Tùy chọn tròng",
 };
 
 function formatOptionValue(attr: VariantAttribute, value: string): string {
@@ -43,44 +43,72 @@ export function ProductOptionGroups({
           ? formatOptionValue(attr, selectedValue)
           : "Chưa chọn";
         return (
-          <fieldset className="sf-option" key={attr}>
-            <legend>
-              {GROUP_LABELS[attr]}: <b>{selectedLabel}</b>
+          <fieldset className="pdp-axis" key={attr}>
+            <legend className="pdp-axis__label">
+              {GROUP_LABELS[attr]}: <strong>{selectedLabel}</strong>
             </legend>
-            <div className="sf-option__choices">
+            <div
+              className={
+                attr === "color" ? "pdp-axis__swatches" : "pdp-axis__pills"
+              }
+            >
               {product.options[attr].map((value, index) => {
                 const inputId = `${product.id}-${attr}-${index}`;
                 const disabled = unselectable[attr].includes(value);
+                const checked = choice[attr] === value;
                 const displayValue = formatOptionValue(attr, value);
                 const input = (
                   <input
+                    className="pdp-axis__radio"
                     type="radio"
                     id={inputId}
                     name={`${product.id}-${attr}`}
                     value={value}
-                    checked={choice[attr] === value}
+                    checked={checked}
                     disabled={disabled}
                     onChange={() => onPick(attr, value)}
                   />
                 );
+
                 if (attr === "color") {
-                  const swatchStyle = {
-                    "--swatch": swatchColorFor(value),
-                  } as CSSProperties;
                   return (
                     <Fragment key={value}>
                       {input}
-                      <label className="sf-option__swatch" htmlFor={inputId}>
-                        <span className="sf-option__chip" style={swatchStyle} />
-                        <span className="sf-option__name">{displayValue}</span>
+                      <label
+                        className={
+                          disabled
+                            ? "pdp-color-btn pdp-color-btn--disabled"
+                            : checked
+                              ? "pdp-color-btn pdp-color-btn--active"
+                              : "pdp-color-btn"
+                        }
+                        htmlFor={inputId}
+                        title={displayValue}
+                      >
+                        <span
+                          className="pdp-color-btn__dot"
+                          style={{ backgroundColor: swatchColorFor(value) }}
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">{displayValue}</span>
                       </label>
                     </Fragment>
                   );
                 }
+
                 return (
                   <Fragment key={value}>
                     {input}
-                    <label className="sf-option__pill" htmlFor={inputId}>
+                    <label
+                      className={
+                        disabled
+                          ? "pdp-opt-pill pdp-opt-pill--disabled"
+                          : checked
+                            ? "pdp-opt-pill pdp-opt-pill--active"
+                            : "pdp-opt-pill"
+                      }
+                      htmlFor={inputId}
+                    >
                       {displayValue}
                     </label>
                   </Fragment>

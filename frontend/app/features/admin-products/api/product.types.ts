@@ -64,11 +64,31 @@ export type AdminProductVariant = {
   stock_qty?: number;
 };
 
+export type ProductColorSwatch = {
+  color: string;
+  image_url: string | null;
+  in_stock: boolean;
+};
+
+export type ProductQuickVariant = {
+  id: string;
+  sku: string;
+  color: string | null;
+  size: string | null;
+  material: string | null;
+  lens_option: string | null;
+  price: number;
+  in_stock: boolean;
+};
+
 export type ProductListItem = {
   id: string;
   slug: string;
   name: string;
   thumbnail_url: string | null;
+  secondary_image_url?: string | null;
+  color_swatches?: ProductColorSwatch[];
+  quick_variants?: ProductQuickVariant[];
   min_price: number;
   gender: string | null;
   has_lens: boolean;
@@ -83,6 +103,59 @@ export type ProductListItem = {
   category: ProductCategorySummary;
   created_at: string | null;
   updated_at: string | null;
+};
+
+export type CategoryFacet = {
+  id: string;
+  slug: string;
+  name: string;
+  path: string;
+  depth: number;
+  count: number;
+};
+
+export type BrandFacet = {
+  id: string;
+  slug: string;
+  name: string;
+  count: number;
+};
+
+export type ValueFacet = {
+  value: string;
+  count: number;
+};
+
+export type PriceRangeFacet = {
+  min: number;
+  max: number;
+};
+
+export type StockFacet = {
+  in_stock_count: number;
+  out_of_stock_count: number;
+};
+
+export type ProductFacets = {
+  categories: CategoryFacet[];
+  brands: BrandFacet[];
+  colors: ValueFacet[];
+  materials: ValueFacet[];
+  face_tags: ValueFacet[];
+  genders: ValueFacet[];
+  price_range: PriceRangeFacet;
+  stock: StockFacet;
+};
+
+export const EMPTY_PRODUCT_FACETS: ProductFacets = {
+  categories: [],
+  brands: [],
+  colors: [],
+  materials: [],
+  face_tags: [],
+  genders: [],
+  price_range: { min: 0, max: 0 },
+  stock: { in_stock_count: 0, out_of_stock_count: 0 },
 };
 
 export type AdminProductDetail = {
@@ -152,6 +225,10 @@ export type ProductListParams = PageParams & {
   brand?: string;
   minPrice?: number;
   maxPrice?: number;
-  gender?: ProductGender;
+  gender?: string;
+  color?: string;
+  material?: string;
+  faceTag?: string;
+  inStock?: boolean;
   status?: ProductStatus;
 };

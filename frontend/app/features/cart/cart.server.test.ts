@@ -546,4 +546,58 @@ describe("/cart SSR route meta, headers, and loader", () => {
     expect(res.data.savedItems).toHaveLength(1);
     expect(res.data.isAuthenticated).toBe(true);
   });
+
+  it("handles save-product intent: returns 401 for guest and upserts savedItem for member", async () => {
+    vi.spyOn(authServer, "getAuth").mockResolvedValue(makeAuth(false));
+    const guestForm = new FormData();
+    guestForm.set("intent", "save-product");
+    guestForm.set("productId", "prod-1");
+    guestForm.set("redirectTo", "/products?inStock=true");
+
+    const guestRes = await apiCartAction({
+      request: new Request("http://localhost:3000/api/cart", {
+        method: "POST",
+        body: guestForm,
+      }),
+      params: {},
+      context: {} as never,
+    } as never);
+
+    expect(guestRes.init?.status).toBe(401);
+    expect(guestRes.data).toMatchObject({
+      ok: false,
+      status: 401,
+      requiresAuth: true,
+      redirectTo: "/login?redirectTo=%2Fproducts%3FinStock%3Dtrue",
+    });
+
+    vi.spyOn(authServer, "getAuth").mockResolvedValue(makeAuth(true));
+    const saveSpy = vi
+      .spyOn(cartApi, "saveProduct")
+      .mockResolvedValue(SAMPLE_SAVED);
+
+    const memberForm = new FormData();
+    memberForm.set("intent", "save-product");
+    memberForm.set("productId", "prod-1");
+    memberForm.set("variantId", "var-1");
+
+    const memberRes = await apiCartAction({
+      request: new Request("http://localhost:3000/api/cart", {
+        method: "POST",
+        body: memberForm,
+      }),
+      params: {},
+      context: {} as never,
+    } as never);
+
+    expect(saveSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      { product_id: "prod-1", variant_id: "var-1" },
+      expect.any(AbortSignal),
+    );
+    expect(memberRes.data).toMatchObject({
+      ok: true,
+      savedItem: SAMPLE_SAVED,
+    });
+  });
 });

@@ -26,6 +26,8 @@ class ProductSlugGeneratorTest {
     assertThat(generator.normalize("!!!@@@###")).isEqualTo("product");
     assertThat(generator.normalize("id")).isEqualTo("id-product");
     assertThat(generator.normalize("  ID  ")).isEqualTo("id-product");
+    assertThat(generator.normalize("facets")).isEqualTo("facets-product");
+    assertThat(generator.normalize("  FACETS  ")).isEqualTo("facets-product");
   }
 
   @Test

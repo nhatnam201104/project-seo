@@ -100,9 +100,21 @@ class ProductControllerSecurityTest {
   @Test
   void publicEndpointsWhitelistOnlyProductGetRoutesAndNeverAll() {
     assertThat(PublicEndpoints.PUBLIC_GET)
-        .contains("/api/v1/products", "/api/v1/products/*", "/api/v1/products/id/*");
+        .contains(
+            "/api/v1/products",
+            "/api/v1/products/facets",
+            "/api/v1/products/*",
+            "/api/v1/products/*/related",
+            "/api/v1/products/*/reviews",
+            "/api/v1/products/id/*");
     assertThat(PublicEndpoints.all())
-        .doesNotContain("/api/v1/products", "/api/v1/products/*", "/api/v1/products/id/*");
+        .doesNotContain(
+            "/api/v1/products",
+            "/api/v1/products/facets",
+            "/api/v1/products/*",
+            "/api/v1/products/*/related",
+            "/api/v1/products/*/reviews",
+            "/api/v1/products/id/*");
   }
 
   @Test
@@ -111,7 +123,8 @@ class ProductControllerSecurityTest {
     ProductResponse.Item publicItem = sampleItem(id, null);
     ProductResponse.Detail publicDetail = sampleDetail(id, null);
 
-    when(productService.list(null, null, null, null, null, null, null, null, 0, 20))
+    when(productService.list(
+        null, null, null, null, null, null, null, null, null, null, null, null, 0, 20))
         .thenReturn(new PageImpl<>(List.of(publicItem), PageRequest.of(0, 20), 1));
     when(productService.getBySlug("gong-kinh-tron-acetate-titanium")).thenReturn(publicDetail);
     when(productService.getById(id)).thenReturn(publicDetail);
@@ -120,17 +133,25 @@ class ProductControllerSecurityTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.error").doesNotExist())
         .andExpect(jsonPath("$.data[0].id").value(id.toString()))
+        .andExpect(jsonPath("$.data[0].secondary_image_url").value("/landing/panel-boot-800.webp"))
         .andExpect(jsonPath("$.data[0].min_price").value(1290000))
         .andExpect(jsonPath("$.data[0].has_lens").value(false))
         .andExpect(jsonPath("$.data[0].warranty_months").value(12))
         .andExpect(jsonPath("$.data[0].in_stock").value(true))
         .andExpect(jsonPath("$.data[0].variant_count").value(2))
         .andExpect(jsonPath("$.data[0].total_stock").doesNotExist())
+        .andExpect(jsonPath("$.data[0].color_swatches[0].color").value("Đen hổ phách"))
+        .andExpect(jsonPath("$.data[0].color_swatches[0].image_url").value("/landing/panel-shell-800.webp"))
+        .andExpect(jsonPath("$.data[0].color_swatches[0].in_stock").value(true))
+        .andExpect(jsonPath("$.data[0].quick_variants[0].sku").value("PS-TEST-001"))
+        .andExpect(jsonPath("$.data[0].quick_variants[0].in_stock").value(true))
+        .andExpect(jsonPath("$.data[0].quick_variants[0].stock_qty").doesNotExist())
         .andExpect(jsonPath("$.pagination.totalElements").value(1))
         .andReturn()
         .getResponse()
         .getContentAsString();
     assertThat(listJson).doesNotContain("\"total_stock\"");
+    assertThat(listJson).doesNotContain("\"stock_qty\"");
 
     String detailJson = mvc.perform(get("/api/v1/products/gong-kinh-tron-acetate-titanium"))
         .andExpect(status().isOk())
@@ -151,6 +172,134 @@ class ProductControllerSecurityTest {
         .getResponse()
         .getContentAsString();
     assertThat(byIdJson).doesNotContain("\"stock_qty\"");
+  }
+
+  @Test
+  void anonymousCanReadFacetsRelatedReviewsAndExtendedFilterParams() throws Exception {
+    UUID productId = UUID.randomUUID();
+    ProductResponse.Item relatedItem = sampleItem(productId, null);
+
+    when(productService.list(
+        "tron",
+        "gong-kinh",
+        "atelier-mira,kuro-optics",
+        500000L,
+        2000000L,
+        "UNISEX,MALE",
+        "Đen hổ phách",
+        "Acetate",
+        "Mặt tròn",
+        Boolean.TRUE,
+        null,
+        "minPrice,asc",
+        1,
+        12))
+        .thenReturn(new PageImpl<>(List.of(relatedItem), PageRequest.of(1, 12), 13));
+
+    mvc.perform(get("/api/v1/products")
+            .param("q", "tron")
+            .param("category", "gong-kinh")
+            .param("brand", "atelier-mira,kuro-optics")
+            .param("minPrice", "500000")
+            .param("maxPrice", "2000000")
+            .param("gender", "UNISEX,MALE")
+            .param("color", "Đen hổ phách")
+            .param("material", "Acetate")
+            .param("faceTag", "Mặt tròn")
+            .param("inStock", "true")
+            .param("sort", "minPrice,asc")
+            .param("page", "1")
+            .param("size", "12"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].id").value(productId.toString()))
+        .andExpect(jsonPath("$.pagination.page").value(1));
+
+    ProductResponse.Facets facets = new ProductResponse.Facets(
+        List.of(new ProductResponse.CategoryFacet(
+            CATEGORY_ID, "gong-kinh", "Gọng kính", "/1/", 0, 10L)),
+        List.of(new ProductResponse.BrandFacet(
+            BRAND_ID, "atelier-mira", "Atelier Mira", 4L)),
+        List.of(new ProductResponse.ValueFacet("Đen hổ phách", 2L)),
+        List.of(new ProductResponse.ValueFacet("Acetate", 7L)),
+        List.of(new ProductResponse.ValueFacet("Mặt tròn", 8L)),
+        List.of(new ProductResponse.ValueFacet("UNISEX", 12L)),
+        new ProductResponse.PriceRangeFacet(490000L, 3290000L),
+        new ProductResponse.StockFacet(17L, 1L));
+    when(productService.getFacets()).thenReturn(facets);
+
+    mvc.perform(get("/api/v1/products/facets"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.error").doesNotExist())
+        .andExpect(jsonPath("$.data.categories[0].depth").value(0))
+        .andExpect(jsonPath("$.data.brands[0].slug").value("atelier-mira"))
+        .andExpect(jsonPath("$.data.colors[0].value").value("Đen hổ phách"))
+        .andExpect(jsonPath("$.data.materials[0].value").value("Acetate"))
+        .andExpect(jsonPath("$.data.face_tags[0].value").value("Mặt tròn"))
+        .andExpect(jsonPath("$.data.genders[0].value").value("UNISEX"))
+        .andExpect(jsonPath("$.data.price_range.min").value(490000))
+        .andExpect(jsonPath("$.data.stock.in_stock_count").value(17))
+        .andExpect(jsonPath("$.data.stock.out_of_stock_count").value(1));
+
+    when(productService.getRelated("gong-kinh-tron-acetate-titanium", 4))
+        .thenReturn(List.of(relatedItem));
+    String relatedJson = mvc.perform(
+            get("/api/v1/products/gong-kinh-tron-acetate-titanium/related").param("limit", "4"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].slug").value("gong-kinh-tron-acetate-titanium"))
+        .andExpect(jsonPath("$.pagination").doesNotExist())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    assertThat(relatedJson).doesNotContain("\"total_stock\"");
+    assertThat(relatedJson).doesNotContain("\"stock_qty\"");
+
+    UUID reviewId = UUID.randomUUID();
+    UUID authorId = UUID.randomUUID();
+    java.util.Map<String, Long> starCounts = new java.util.LinkedHashMap<>();
+    starCounts.put("5", 4L);
+    starCounts.put("4", 1L);
+    starCounts.put("3", 0L);
+    starCounts.put("2", 0L);
+    starCounts.put("1", 0L);
+    ProductResponse.ReviewsPayload reviewsPayload = new ProductResponse.ReviewsPayload(
+        BigDecimal.valueOf(4.8),
+        5L,
+        starCounts,
+        List.of(new ProductResponse.ReviewItem(
+            reviewId,
+            5,
+            "Gọng kính rất nhẹ.",
+            Instant.parse("2026-11-25T09:30:00Z"),
+            new ProductResponse.ReviewAuthor(authorId, "Nguyễn Minh Anh"))));
+    when(productService.getReviews("gong-kinh-tron-acetate-titanium", null, 0, 5))
+        .thenReturn(new ProductService.ReviewsPageResult(
+            reviewsPayload, new com.projectsale.common.response.Pagination(0, 5, 5L, 1)));
+
+    String reviewsJson = mvc.perform(get("/api/v1/products/gong-kinh-tron-acetate-titanium/reviews"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.rating_avg").value(4.8))
+        .andExpect(jsonPath("$.data.total_reviews").value(5))
+        .andExpect(jsonPath("$.data.star_counts['5']").value(4))
+        .andExpect(jsonPath("$.data.items[0].id").value(reviewId.toString()))
+        .andExpect(jsonPath("$.data.items[0].user.full_name").value("Nguyễn Minh Anh"))
+        .andExpect(jsonPath("$.pagination.totalElements").value(5))
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    assertThat(reviewsJson).doesNotContain("\"email\"");
+    assertThat(reviewsJson).doesNotContain("\"phone\"");
+
+    when(productService.getReviews("gong-kinh-tron-acetate-titanium", 6, 0, 5))
+        .thenThrow(AppException.validation("Mức đánh giá lọc phải từ 1 đến 5 sao"));
+    mvc.perform(get("/api/v1/products/gong-kinh-tron-acetate-titanium/reviews").param("rating", "6"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.message").isNotEmpty());
+
+    when(productService.getRelated("san-pham-nhap-noi-bo-01", 8))
+        .thenThrow(new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+    mvc.perform(get("/api/v1/products/san-pham-nhap-noi-bo-01/related"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.message").value(ErrorCode.PRODUCT_NOT_FOUND.defaultMessage()));
   }
 
   @Test
@@ -310,6 +459,7 @@ class ProductControllerSecurityTest {
         "gong-kinh-tron-acetate-titanium",
         "Gọng kính tròn Acetate – Titanium",
         "/landing/panel-shell-800.webp",
+        "/landing/panel-boot-800.webp",
         1290000L,
         "UNISEX",
         false,
@@ -322,6 +472,17 @@ class ProductControllerSecurityTest {
         StatusEnum.ACTIVE,
         new ProductResponse.BrandSummary(BRAND_ID, "Atelier Mira", "atelier-mira"),
         new ProductResponse.CategorySummary(CATEGORY_ID, "Gọng kính tròn", "gong-kinh-tron"),
+        List.of(new ProductResponse.ColorSwatch(
+            "Đen hổ phách", "/landing/panel-shell-800.webp", true)),
+        List.of(new ProductResponse.QuickVariant(
+            UUID.randomUUID(),
+            "PS-TEST-001",
+            "Đen hổ phách",
+            "48□20",
+            "Acetate",
+            "Chỉ gọng",
+            1290000L,
+            true)),
         Instant.parse("2026-11-20T12:00:00Z"),
         Instant.parse("2026-11-20T12:00:00Z"));
   }

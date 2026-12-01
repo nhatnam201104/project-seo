@@ -6,6 +6,7 @@ import com.projectsale.enums.StatusEnum;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public final class ProductResponse {
@@ -64,11 +65,29 @@ public final class ProductResponse {
       @JsonProperty("stock_qty") @JsonInclude(JsonInclude.Include.NON_NULL) Integer stockQty) {
   }
 
+  public record ColorSwatch(
+      String color,
+      @JsonProperty("image_url") String imageUrl,
+      @JsonProperty("in_stock") boolean inStock) {
+  }
+
+  public record QuickVariant(
+      UUID id,
+      String sku,
+      String color,
+      String size,
+      String material,
+      @JsonProperty("lens_option") String lensOption,
+      long price,
+      @JsonProperty("in_stock") boolean inStock) {
+  }
+
   public record Item(
       UUID id,
       String slug,
       String name,
       @JsonProperty("thumbnail_url") String thumbnailUrl,
+      @JsonProperty("secondary_image_url") String secondaryImageUrl,
       @JsonProperty("min_price") long minPrice,
       String gender,
       @JsonProperty("has_lens") boolean hasLens,
@@ -81,6 +100,8 @@ public final class ProductResponse {
       StatusEnum status,
       BrandSummary brand,
       CategorySummary category,
+      @JsonProperty("color_swatches") List<ColorSwatch> colorSwatches,
+      @JsonProperty("quick_variants") List<QuickVariant> quickVariants,
       @JsonProperty("created_at") Instant createdAt,
       @JsonProperty("updated_at") Instant updatedAt) {
   }
@@ -109,5 +130,67 @@ public final class ProductResponse {
       List<VariantItem> variants,
       @JsonProperty("created_at") Instant createdAt,
       @JsonProperty("updated_at") Instant updatedAt) {
+  }
+
+  public record CategoryFacet(
+      UUID id,
+      String slug,
+      String name,
+      String path,
+      int depth,
+      long count) {
+  }
+
+  public record BrandFacet(
+      UUID id,
+      String slug,
+      String name,
+      long count) {
+  }
+
+  public record ValueFacet(
+      String value,
+      long count) {
+  }
+
+  public record PriceRangeFacet(
+      long min,
+      long max) {
+  }
+
+  public record StockFacet(
+      @JsonProperty("in_stock_count") long inStockCount,
+      @JsonProperty("out_of_stock_count") long outOfStockCount) {
+  }
+
+  public record Facets(
+      List<CategoryFacet> categories,
+      List<BrandFacet> brands,
+      List<ValueFacet> colors,
+      List<ValueFacet> materials,
+      @JsonProperty("face_tags") List<ValueFacet> faceTags,
+      List<ValueFacet> genders,
+      @JsonProperty("price_range") PriceRangeFacet priceRange,
+      StockFacet stock) {
+  }
+
+  public record ReviewAuthor(
+      UUID id,
+      @JsonProperty("full_name") String fullName) {
+  }
+
+  public record ReviewItem(
+      UUID id,
+      int rating,
+      String content,
+      @JsonProperty("created_at") Instant createdAt,
+      ReviewAuthor user) {
+  }
+
+  public record ReviewsPayload(
+      @JsonProperty("rating_avg") BigDecimal ratingAvg,
+      @JsonProperty("total_reviews") long totalReviews,
+      @JsonProperty("star_counts") Map<String, Long> starCounts,
+      List<ReviewItem> items) {
   }
 }

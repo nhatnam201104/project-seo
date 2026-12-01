@@ -140,6 +140,14 @@ public interface WishlistRepository extends JpaRepository<Wishlist, Long> {
       @Param("updatedAt") Instant updatedAt);
 
   @Modifying(flushAutomatically = true)
+  @Query(
+      value = "UPDATE wishlists SET updated_at = :updatedAt WHERE id = :id",
+      nativeQuery = true)
+  int touchUpdatedAtById(
+      @Param("id") Long id,
+      @Param("updatedAt") Instant updatedAt);
+
+  @Modifying(flushAutomatically = true)
   @Query("delete from Wishlist w where w.id = :id")
   int deleteWishlistById(@Param("id") Long id);
 }

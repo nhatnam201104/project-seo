@@ -5,10 +5,19 @@ import {
   type AxiosInstance,
 } from "~/core/api";
 import { PRODUCT_ENDPOINTS } from "~/features/admin-products/api/product.endpoints";
-import { productDetailSchema } from "../validation/product.schema";
-import type { ProductDetail, ProductReviewsPage } from "./product.types";
+import {
+  productDetailSchema,
+  productReviewsPayloadSchema,
+} from "../validation/product.schema";
+import {
+  emptyProductReviewsPage,
+  type ProductDetail,
+  type ProductReviewsPage,
+  type ProductStarCounts,
+} from "./product.types";
 
 export type ReviewPageParams = {
+  rating?: number;
   page?: number;
   size?: number;
 };
@@ -37,6 +46,18 @@ function sortImages<T extends { sort_order: number }>(
   return [...images].sort(bySortOrder);
 }
 
+function normalizeStarCounts(
+  raw: Record<string, number>,
+): ProductStarCounts {
+  return {
+    "5": raw["5"] ?? 0,
+    "4": raw["4"] ?? 0,
+    "3": raw["3"] ?? 0,
+    "2": raw["2"] ?? 0,
+    "1": raw["1"] ?? 0,
+  };
+}
+
 export async function getProductDetail(
   client: AxiosInstance,
   slug: string,
@@ -62,21 +83,52 @@ export async function getProductDetail(
 }
 
 export async function getProductReviews(
-  _slug: string,
+  client: AxiosInstance,
+  slug: string,
   params: ReviewPageParams = {},
+  signal?: AbortSignal,
 ): Promise<ProductReviewsPage> {
+  const normalized = normalizeSlug(slug);
   const size = clamp(
     Math.trunc(params.size ?? DEFAULT_REVIEW_PAGE_SIZE),
     1,
     MAX_REVIEW_PAGE_SIZE,
   );
   const page = Math.max(Math.trunc(params.page ?? 0), 0);
+  const rating =
+    typeof params.rating === "number" &&
+    Number.isInteger(params.rating) &&
+    params.rating >= 1 &&
+    params.rating <= 5
+      ? params.rating
+      : undefined;
+
+  if (!normalized) {
+    return { ...emptyProductReviewsPage(size), page };
+  }
+
+  const res = await client.get<ApiEnvelope<unknown>>(
+    PRODUCT_ENDPOINTS.reviews(normalized),
+    {
+      params: {
+        ...(rating !== undefined ? { rating } : {}),
+        page,
+        size,
+      },
+      signal,
+    },
+  );
+  const payload = productReviewsPayloadSchema.parse(unwrapData(res.data));
+  const pagination = res.data.pagination;
 
   return {
-    content: [],
-    page,
-    size,
-    totalElements: 0,
-    totalPages: 0,
+    rating_avg: payload.rating_avg,
+    total_reviews: payload.total_reviews,
+    star_counts: normalizeStarCounts(payload.star_counts),
+    content: payload.items,
+    page: pagination?.page ?? page,
+    size: pagination?.size ?? size,
+    totalElements: pagination?.totalElements ?? payload.items.length,
+    totalPages: pagination?.totalPages ?? (payload.items.length > 0 ? 1 : 0),
   };
 }

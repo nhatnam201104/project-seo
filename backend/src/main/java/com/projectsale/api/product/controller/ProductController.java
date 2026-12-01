@@ -36,17 +36,56 @@ public class ProductController {
       @RequestParam(name = "minPrice", required = false) Long minPrice,
       @RequestParam(name = "maxPrice", required = false) Long maxPrice,
       @RequestParam(name = "gender", required = false) String gender,
+      @RequestParam(name = "color", required = false) String color,
+      @RequestParam(name = "material", required = false) String material,
+      @RequestParam(name = "faceTag", required = false) String faceTag,
+      @RequestParam(name = "inStock", required = false) Boolean inStock,
       @RequestParam(name = "status", required = false) String status,
       @RequestParam(name = "sort", required = false) String sort,
       @RequestParam(name = "page", defaultValue = "0") int page,
       @RequestParam(name = "size", defaultValue = "20") int size) {
     return ApiResponse.page(productService.list(
-        query, category, brand, minPrice, maxPrice, gender, status, sort, page, size));
+        query,
+        category,
+        brand,
+        minPrice,
+        maxPrice,
+        gender,
+        color,
+        material,
+        faceTag,
+        inStock,
+        status,
+        sort,
+        page,
+        size));
+  }
+
+  @GetMapping("/facets")
+  public ApiResponse<ProductResponse.Facets> facets() {
+    return ApiResponse.ok(productService.getFacets());
   }
 
   @GetMapping("/id/{id}")
   public ApiResponse<ProductResponse.Detail> getById(@PathVariable UUID id) {
     return ApiResponse.ok(productService.getById(id));
+  }
+
+  @GetMapping("/{slug}/related")
+  public ApiResponse<List<ProductResponse.Item>> related(
+      @PathVariable String slug,
+      @RequestParam(name = "limit", defaultValue = "8") int limit) {
+    return ApiResponse.ok(productService.getRelated(slug, limit));
+  }
+
+  @GetMapping("/{slug}/reviews")
+  public ApiResponse<ProductResponse.ReviewsPayload> reviews(
+      @PathVariable String slug,
+      @RequestParam(name = "rating", required = false) Integer rating,
+      @RequestParam(name = "page", defaultValue = "0") int page,
+      @RequestParam(name = "size", defaultValue = "5") int size) {
+    ProductService.ReviewsPageResult result = productService.getReviews(slug, rating, page, size);
+    return new ApiResponse<>(null, result.payload(), result.pagination());
   }
 
   @GetMapping("/{slug}")

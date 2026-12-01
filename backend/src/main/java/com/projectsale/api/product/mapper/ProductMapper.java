@@ -6,10 +6,17 @@ import com.projectsale.entity.Category;
 import com.projectsale.entity.Product;
 import com.projectsale.entity.ProductImage;
 import com.projectsale.entity.ProductVariant;
+import com.projectsale.entity.Review;
+import com.projectsale.entity.User;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
@@ -20,16 +27,41 @@ public class ProductMapper {
 
   public ProductResponse.Item toItem(
       Product product,
-      long variantCount,
-      long totalStock,
+      List<ProductVariant> variants,
+      List<ProductImage> images,
       boolean admin) {
     Brand brand = product.getBrand();
     Category category = product.getCategory();
+    List<ProductVariant> safeVariants = variants == null ? List.of() : variants;
+    List<ProductImage> safeImages = images == null ? List.of() : images;
+
+    long variantCount = safeVariants.size();
+    long totalStock = 0L;
+    for (ProductVariant variant : safeVariants) {
+      totalStock += Math.max(0, variant.getStockQty());
+    }
+
+    String secondaryImageUrl = resolveSecondaryImageUrl(product.getThumbnailUrl(), safeImages);
+    List<ProductResponse.ColorSwatch> colorSwatches =
+        buildColorSwatches(product.getThumbnailUrl(), safeVariants, safeImages);
+    List<ProductResponse.QuickVariant> quickVariants = safeVariants.stream()
+        .map(variant -> new ProductResponse.QuickVariant(
+            variant.getPublicId(),
+            variant.getSku(),
+            variant.getColor(),
+            variant.getSize(),
+            variant.getMaterial(),
+            variant.getLensOption(),
+            toPriceLong(variant.getPrice()),
+            variant.getStockQty() > 0))
+        .toList();
+
     return new ProductResponse.Item(
         product.getPublicId(),
         product.getSlug(),
         product.getName(),
         product.getThumbnailUrl(),
+        secondaryImageUrl,
         toPriceLong(product.getMinPrice()),
         product.getGender(),
         product.isHasLens(),
@@ -43,8 +75,23 @@ public class ProductMapper {
         new ProductResponse.BrandSummary(brand.getPublicId(), brand.getName(), brand.getSlug()),
         new ProductResponse.CategorySummary(
             category.getPublicId(), category.getName(), category.getSlug()),
+        colorSwatches,
+        quickVariants,
         product.getCreatedAt(),
         product.getUpdatedAt());
+  }
+
+  public ProductResponse.ReviewItem toReviewItem(Review review) {
+    User user = review.getUser();
+    ProductResponse.ReviewAuthor author = user == null
+        ? null
+        : new ProductResponse.ReviewAuthor(user.getPublicId(), user.getFullName());
+    return new ProductResponse.ReviewItem(
+        review.getPublicId(),
+        review.getRating(),
+        review.getContent(),
+        review.getCreatedAt(),
+        author);
   }
 
   public ProductResponse.CategoryCrumb toCategoryCrumb(Category category) {
@@ -113,6 +160,77 @@ public class ProductMapper {
         variantItems,
         product.getCreatedAt(),
         product.getUpdatedAt());
+  }
+
+  private static String resolveSecondaryImageUrl(
+      String rawThumbnailUrl, List<ProductImage> images) {
+    String normalizedThumb = rawThumbnailUrl == null ? "" : rawThumbnailUrl.trim();
+    for (ProductImage image : images) {
+      if (image.getUrl() == null) {
+        continue;
+      }
+      String candidate = image.getUrl().trim();
+      if (!candidate.isEmpty() && !candidate.equals(normalizedThumb)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  private static List<ProductResponse.ColorSwatch> buildColorSwatches(
+      String thumbnailUrl,
+      List<ProductVariant> variants,
+      List<ProductImage> images) {
+    Map<String, Boolean> inStockByColor = new LinkedHashMap<>();
+    for (ProductVariant variant : variants) {
+      String rawColor = variant.getColor();
+      if (rawColor == null || rawColor.isBlank()) {
+        continue;
+      }
+      String trimmedColor = rawColor.trim();
+      boolean variantInStock = variant.getStockQty() > 0;
+      inStockByColor.merge(trimmedColor, variantInStock, (existing, current) -> existing || current);
+    }
+    if (inStockByColor.isEmpty()) {
+      return List.of();
+    }
+
+    List<ProductResponse.ColorSwatch> swatches = new ArrayList<>(inStockByColor.size());
+    int idx = 0;
+    for (Map.Entry<String, Boolean> entry : inStockByColor.entrySet()) {
+      String color = entry.getKey();
+      String imageUrl = resolveSwatchImageUrl(color, idx, thumbnailUrl, images);
+      swatches.add(new ProductResponse.ColorSwatch(color, imageUrl, entry.getValue()));
+      idx++;
+    }
+    return List.copyOf(swatches);
+  }
+
+  private static String resolveSwatchImageUrl(
+      String color,
+      int index,
+      String thumbnailUrl,
+      List<ProductImage> images) {
+    String normalizedColor = normalizeNfcLower(color);
+    for (ProductImage image : images) {
+      if (image.getAlt() != null && image.getUrl() != null && !image.getUrl().isBlank()) {
+        String normalizedAlt = normalizeNfcLower(image.getAlt());
+        if (normalizedAlt.contains(normalizedColor)) {
+          return image.getUrl().trim();
+        }
+      }
+    }
+    if (!images.isEmpty()) {
+      ProductImage fallback = images.get(index % images.size());
+      if (fallback.getUrl() != null && !fallback.getUrl().isBlank()) {
+        return fallback.getUrl().trim();
+      }
+    }
+    return thumbnailUrl;
+  }
+
+  private static String normalizeNfcLower(String value) {
+    return Normalizer.normalize(value, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
   }
 
   private static ProductResponse.Options extractOptions(List<ProductVariant> variants) {

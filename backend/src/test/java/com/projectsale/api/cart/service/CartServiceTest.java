@@ -33,8 +33,10 @@ import com.projectsale.api.wishlist.repository.WishlistRepository;
 import com.projectsale.api.wishlist.repository.WishlistRepository.SavedItemHydrationRow;
 import com.projectsale.common.exception.AppException;
 import com.projectsale.common.exception.ErrorCode;
+import com.projectsale.entity.Brand;
 import com.projectsale.entity.Cart;
 import com.projectsale.entity.CartItem;
+import com.projectsale.entity.Category;
 import com.projectsale.entity.Product;
 import com.projectsale.entity.ProductVariant;
 import com.projectsale.entity.Promotion;
@@ -631,6 +633,91 @@ class CartServiceTest {
     when(row.getVariantDeleted()).thenReturn(variantDeleted);
     when(row.getProductDeleted()).thenReturn(productDeleted);
     return row;
+  }
+
+  @Test
+  void saveProductCreatesAndUpsertsWishlistIdempotentlyAndValidatesProductAndVariant() {
+    UUID userPublicId = UUID.randomUUID();
+    User user = new User();
+    user.setId(50L);
+    user.setPublicId(userPublicId);
+    when(userRepository.findByPublicIdForUpdate(userPublicId)).thenReturn(Optional.of(user));
+
+    Brand activeBrand = new Brand();
+    activeBrand.setId(1L);
+    activeBrand.setStatus(StatusEnum.ACTIVE);
+    Category activeCategory = new Category();
+    activeCategory.setId(2L);
+    activeCategory.setPath("/1/2/");
+    activeCategory.setStatus(StatusEnum.ACTIVE);
+
+    UUID productPublicId = UUID.randomUUID();
+    Product activeProduct = new Product();
+    activeProduct.setId(100L);
+    activeProduct.setPublicId(productPublicId);
+    activeProduct.setStatus(StatusEnum.ACTIVE);
+    activeProduct.setBrand(activeBrand);
+    activeProduct.setCategory(activeCategory);
+
+    UUID variantPublicId = UUID.randomUUID();
+    ProductVariant matchingVariant = new ProductVariant();
+    matchingVariant.setId(300L);
+    matchingVariant.setPublicId(variantPublicId);
+    matchingVariant.setProduct(activeProduct);
+
+    when(productRepository.findByPublicIdAndDeletedAtIsNull(productPublicId))
+        .thenReturn(Optional.of(activeProduct));
+    when(productRepository.hasHiddenCategoryAncestor(2L, "/1/2/")).thenReturn(false);
+    when(productVariantRepository.findByPublicId(variantPublicId))
+        .thenReturn(Optional.of(matchingVariant));
+
+    UUID wishlistPublicId = UUID.randomUUID();
+    SavedItemHydrationRow hydrated = stubSavedRow(
+        900L, wishlistPublicId, 100L, productPublicId, "gong-kinh-tron", "Gọng kính tròn",
+        "Atelier Mira", "/landing/a.webp", BigDecimal.valueOf(1290000L), "ACTIVE", 0,
+        300L, variantPublicId, "PS-1", "Đen", "48\u25A120", "Chỉ gọng",
+        BigDecimal.valueOf(1290000L), 8, 0, NOW);
+    when(wishlistRepository.findIdByUserIdAndProductId(50L, 100L)).thenReturn(Optional.empty());
+    when(wishlistRepository.findHydratedByUserIdAndProductPublicId(50L, productPublicId.toString()))
+        .thenReturn(Optional.of(hydrated));
+
+    CartResponse.SavedItem created = cartService.saveProduct(
+        userPublicId, new CartRequest.SaveProduct(productPublicId, variantPublicId));
+    assertThat(created.id()).isEqualTo(wishlistPublicId);
+    assertThat(created.productId()).isEqualTo(productPublicId);
+    assertThat(created.variantId()).isEqualTo(variantPublicId);
+    assertThat(created.status()).isEqualTo(SavedItemStatus.AVAILABLE);
+    verify(wishlistRepository).saveAndFlush(any(Wishlist.class));
+
+    when(wishlistRepository.findIdByUserIdAndProductId(50L, 100L)).thenReturn(Optional.of(900L));
+    cartService.saveProduct(userPublicId, new CartRequest.SaveProduct(productPublicId, variantPublicId));
+    verify(wishlistRepository).updateVariantById(eq(900L), eq(300L), any(Instant.class));
+
+    cartService.saveProduct(userPublicId, new CartRequest.SaveProduct(productPublicId, null));
+    verify(wishlistRepository).touchUpdatedAtById(eq(900L), any(Instant.class));
+
+    Product otherProduct = new Product();
+    otherProduct.setId(999L);
+    UUID foreignVariantId = UUID.randomUUID();
+    ProductVariant foreignVariant = new ProductVariant();
+    foreignVariant.setId(301L);
+    foreignVariant.setPublicId(foreignVariantId);
+    foreignVariant.setProduct(otherProduct);
+    when(productVariantRepository.findByPublicId(foreignVariantId))
+        .thenReturn(Optional.of(foreignVariant));
+
+    assertThatThrownBy(() -> cartService.saveProduct(
+        userPublicId, new CartRequest.SaveProduct(productPublicId, foreignVariantId)))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.PRODUCT_VARIANT_NOT_FOUND);
+
+    activeProduct.setStatus(StatusEnum.INACTIVE);
+    assertThatThrownBy(() -> cartService.saveProduct(
+        userPublicId, new CartRequest.SaveProduct(productPublicId, null)))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
   }
 
   private static SavedItemHydrationRow stubSavedRow(

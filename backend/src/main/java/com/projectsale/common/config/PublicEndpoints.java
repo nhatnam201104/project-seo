@@ -51,7 +51,10 @@ public final class PublicEndpoints {
       "/api/v1/categories/*",
       "/api/v1/categories/id/*",
       "/api/v1/products",
+      "/api/v1/products/facets",
       "/api/v1/products/*",
+      "/api/v1/products/*/related",
+      "/api/v1/products/*/reviews",
       "/api/v1/products/id/*"
   };
 

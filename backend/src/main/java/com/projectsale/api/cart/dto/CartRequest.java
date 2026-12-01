@@ -32,4 +32,9 @@ public final class CartRequest {
   public record MergeCart(
       @JsonProperty("cart_token") String cartToken) {
   }
+
+  public record SaveProduct(
+      @JsonProperty("product_id") @NotNull UUID productId,
+      @JsonProperty("variant_id") UUID variantId) {
+  }
 }

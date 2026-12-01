@@ -28,8 +28,16 @@ type CartPayload = {
   itemId: string;
   productId: string;
   code: string;
+  redirectTo: string;
   quantity: number | null;
 };
+
+function sanitizeRedirectTarget(raw: string): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+    return "/products";
+  }
+  return raw;
+}
 
 async function parsePayload(request: Request): Promise<CartPayload> {
   const contentType = request.headers.get("Content-Type") ?? "";
@@ -51,6 +59,8 @@ async function parsePayload(request: Request): Promise<CartPayload> {
       itemId: typeof raw.itemId === "string" ? raw.itemId.trim() : "",
       productId: typeof raw.productId === "string" ? raw.productId.trim() : "",
       code: typeof raw.code === "string" ? raw.code.trim() : "",
+      redirectTo:
+        typeof raw.redirectTo === "string" ? raw.redirectTo.trim() : "",
       quantity:
         parsedQty !== null && Number.isInteger(parsedQty) ? parsedQty : null,
     };
@@ -69,6 +79,7 @@ async function parsePayload(request: Request): Promise<CartPayload> {
     itemId: str("itemId"),
     productId: str("productId"),
     code: str("code"),
+    redirectTo: str("redirectTo"),
     quantity:
       parsedQty !== null && Number.isInteger(parsedQty) ? parsedQty : null,
   };
@@ -361,6 +372,46 @@ export async function action({ request, context }: Route.ActionArgs) {
             cart: res.data,
             summary: cartSummaryFromDetail(res.data),
           },
+          { headers },
+        );
+      }
+
+      case "save-product": {
+        if (!auth.isAuthenticated) {
+          const headers = await finalizeHeaders({
+            auth,
+            clearGuestCookie: guestCookie.invalid,
+          });
+          const safeTarget = sanitizeRedirectTarget(payload.redirectTo);
+          return data<CartActionResponse>(
+            {
+              ok: false,
+              status: 401,
+              error: "Bạn cần đăng nhập để lưu sản phẩm yêu thích.",
+              requiresAuth: true,
+              redirectTo: `/login?redirectTo=${encodeURIComponent(safeTarget)}`,
+            },
+            { status: 401, headers },
+          );
+        }
+        if (!payload.productId) {
+          const headers = await finalizeHeaders({ auth });
+          return data<CartActionResponse>(
+            { ok: false, status: 400, error: "Thiếu mã sản phẩm cần lưu." },
+            { status: 400, headers },
+          );
+        }
+        const savedItem = await cartApi.saveProduct(
+          auth.client,
+          {
+            product_id: payload.productId,
+            variant_id: payload.variantId || undefined,
+          },
+          request.signal,
+        );
+        const headers = await finalizeHeaders({ auth });
+        return data<CartActionResponse>(
+          { ok: true, savedItem },
           { headers },
         );
       }
