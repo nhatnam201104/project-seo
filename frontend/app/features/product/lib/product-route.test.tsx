@@ -1,31 +1,43 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  process.env.API_BASE_URL = "http://localhost:8081/api/v1";
+  process.env.SESSION_SECRET = "test-session-secret-at-least-32-characters";
+});
+
+import type { ApiError } from "~/core/api";
+import * as httpServer from "~/lib/http.server";
 import ProductDetailRoute, {
   ErrorBoundary,
   loader as productLoader,
   meta as productMeta,
 } from "~/routes/products.$slug";
-import { getProductDetail, getProductReviews } from "../api/product.api";
+import { PRODUCT_FIXTURES } from "../api/product.fixture";
 
-const ROUND_FRAME_SLUG = "gong-kinh-tron-acetate-titanium";
-const SOLD_OUT_SLUG = "gong-kinh-vuong-titanium";
+const ROUND_FRAME = PRODUCT_FIXTURES[0]!;
+const SOLD_OUT = PRODUCT_FIXTURES[1]!;
 
 type RouteProps = ComponentProps<typeof ProductDetailRoute>;
-
 type RouteData = RouteProps["loaderData"];
 
 const routeProps = (data: RouteData): RouteProps =>
   ({ loaderData: data }) as unknown as RouteProps;
 
-async function routeData(slug: string): Promise<RouteData> {
-  const [product, reviews] = await Promise.all([
-    getProductDetail(slug),
-    getProductReviews(slug),
-  ]);
-  if (!product) throw new Error(`fixture ${slug} is missing`);
-  return { product, reviews, origin: "http://localhost:5180" };
+function routeData(product: typeof ROUND_FRAME): RouteData {
+  return {
+    product,
+    reviews: {
+      content: [],
+      page: 0,
+      size: 5,
+      totalElements: 0,
+      totalPages: 0,
+    },
+    origin: "http://localhost:5180",
+  };
 }
 
 function loaderArgs(slug: string) {
@@ -37,7 +49,8 @@ function loaderArgs(slug: string) {
 }
 
 const radio = (name: string) => screen.getByRole("radio", { name });
-const cartButton = () => screen.getByRole("button", { name: /thêm vào giỏ|hết hàng/i });
+const cartButton = () =>
+  screen.getByRole("button", { name: /thêm vào giỏ|hết hàng/i });
 const descriptionToggle = () => screen.getByLabelText(/xem thêm|thu gọn/i);
 const stockLabel = () =>
   document.querySelector("p.sf-buybox__stock")?.textContent ?? "";
@@ -53,29 +66,54 @@ function renderRoute(data: RouteData) {
   );
 }
 
+beforeEach(() => {
+  vi.restoreAllMocks();
+});
+
 afterEach(() => {
   cleanup();
 });
 
 describe("product detail loader", () => {
-  it("loads the product, its first reviews page and the request origin", async () => {
-    const loaded = await productLoader(loaderArgs(ROUND_FRAME_SLUG));
-    expect(loaded.product.slug).toBe(ROUND_FRAME_SLUG);
+  it("loads the product from the public backend API and preserves origin", async () => {
+    const mockGet = vi.fn().mockResolvedValue({
+      data: { error: null, data: ROUND_FRAME, pagination: null },
+    });
+    vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({
+      get: mockGet,
+    } as never);
+
+    const loaded = await productLoader(loaderArgs(ROUND_FRAME.slug));
+    expect(mockGet).toHaveBeenCalledWith(
+      `/products/${encodeURIComponent(ROUND_FRAME.slug)}`,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(loaded.product.slug).toBe(ROUND_FRAME.slug);
     expect(loaded.product.name).toBe("Gọng kính tròn Acetate – Titanium");
-    expect(loaded.reviews.content).toHaveLength(5);
-    expect(loaded.reviews.totalElements).toBe(128);
+    expect(loaded.reviews.content).toEqual([]);
     expect(loaded.origin).toBe("http://localhost:5180");
   });
 
   it("trusts the forwarded host and protocol behind a proxy", async () => {
-    const args = loaderArgs(ROUND_FRAME_SLUG);
+    vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({
+      get: vi.fn().mockResolvedValue({
+        data: { error: null, data: ROUND_FRAME, pagination: null },
+      }),
+    } as never);
+
+    const args = loaderArgs(ROUND_FRAME.slug);
     args.request.headers.set("X-Forwarded-Host", "projectsale.vn");
     args.request.headers.set("X-Forwarded-Proto", "https");
     const loaded = await productLoader(args);
     expect(loaded.origin).toBe("https://projectsale.vn");
   });
 
-  it("throws a 404 for an unknown slug", async () => {
+  it("throws a 404 when the API returns 404 or slug is blank", async () => {
+    const notFoundError: ApiError = { status: 404, message: "Not found" };
+    vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({
+      get: vi.fn().mockRejectedValue(notFoundError),
+    } as never);
+
     await expect(productLoader(loaderArgs("khong-ton-tai"))).rejects.toMatchObject(
       { init: { status: 404 } },
     );
@@ -83,13 +121,23 @@ describe("product detail loader", () => {
       init: { status: 404 },
     });
   });
+
+  it("throws a 503 when the backend fails unexpectedly", async () => {
+    const serverError: ApiError = { status: 500, message: "Server error" };
+    vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({
+      get: vi.fn().mockRejectedValue(serverError),
+    } as never);
+
+    await expect(productLoader(loaderArgs(ROUND_FRAME.slug))).rejects.toMatchObject(
+      { init: { status: 503 } },
+    );
+  });
 });
 
 describe("product detail meta", () => {
-  it("uses the product name and canonical URL", async () => {
-    const loaded = await productLoader(loaderArgs(ROUND_FRAME_SLUG));
+  it("uses the product name, canonical URL and og:image", () => {
     const descriptors = productMeta({
-      loaderData: loaded,
+      loaderData: routeData(ROUND_FRAME),
       location: new URL("http://localhost:5180/").href,
       params: {},
       matches: [],
@@ -102,6 +150,10 @@ describe("product detail meta", () => {
       rel: "canonical",
       href: "http://localhost:5180/products/gong-kinh-tron-acetate-titanium",
     });
+    expect(descriptors).toContainEqual({
+      property: "og:image",
+      content: "http://localhost:5180/landing/panel-shell-800.webp",
+    });
   });
 
   it("asks for noindex when there is no product", () => {
@@ -111,20 +163,22 @@ describe("product detail meta", () => {
       params: {},
       matches: [],
     } as unknown as Parameters<typeof productMeta>[0]);
-    expect(descriptors).toContainEqual({ name: "robots", content: "noindex, follow" });
+    expect(descriptors).toContainEqual({
+      name: "robots",
+      content: "noindex, follow",
+    });
   });
 });
 
 describe("product detail route across client-side navigation", () => {
-  it("resets to the new product's preselection when coming from a sold-out product", async () => {
-    const { rerender } = renderRoute(await routeData(SOLD_OUT_SLUG));
+  it("resets to the new product's preselection when coming from a sold-out product", () => {
+    const { rerender } = renderRoute(routeData(SOLD_OUT));
     expect(cartButton()).toBeDisabled();
     expect(stockLabel()).toBe("Hết hàng");
 
-    const inStock = await routeData(ROUND_FRAME_SLUG);
     rerender(
       <MemoryRouter initialEntries={["/products/x"]}>
-        <ProductDetailRoute {...routeProps(inStock)} />
+        <ProductDetailRoute {...routeProps(routeData(ROUND_FRAME))} />
       </MemoryRouter>,
     );
 
@@ -142,17 +196,16 @@ describe("product detail route across client-side navigation", () => {
     expect(cartButton()).toBeEnabled();
   });
 
-  it("resets to the new product's exhausted state when coming from an in-stock product", async () => {
-    const { rerender } = renderRoute(await routeData(ROUND_FRAME_SLUG));
+  it("resets to the new product's exhausted state when coming from an in-stock product", () => {
+    const { rerender } = renderRoute(routeData(ROUND_FRAME));
     fireEvent.click(radio("Titanium"));
     fireEvent.click(descriptionToggle());
     expect(descriptionToggle()).toBeChecked();
     expect(price()).toBe("1.590.000 ₫");
 
-    const soldOut = await routeData(SOLD_OUT_SLUG);
     rerender(
       <MemoryRouter initialEntries={["/products/x"]}>
-        <ProductDetailRoute {...routeProps(soldOut)} />
+        <ProductDetailRoute {...routeProps(routeData(SOLD_OUT))} />
       </MemoryRouter>,
     );
 
@@ -175,18 +228,26 @@ describe("product detail route across client-side navigation", () => {
 });
 
 describe("product detail error boundary", () => {
-  it("renders a not-found state for a 404", () => {
+  it("renders a not-found state with links to /products and /", () => {
     render(
       <MemoryRouter>
         <ErrorBoundary
           params={{ slug: "khong-ton-tai" }}
-          error={{ status: 404, statusText: "Not Found", data: null, internal: false }}
+          error={{
+            status: 404,
+            statusText: "Not Found",
+            data: null,
+            internal: false,
+          }}
         />
       </MemoryRouter>,
     );
     expect(
       screen.getByRole("heading", { name: "Không tìm thấy sản phẩm" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Xem tất cả sản phẩm" }),
+    ).toHaveAttribute("href", "/products");
     expect(screen.getByRole("link", { name: "Về trang chủ" })).toHaveAttribute(
       "href",
       "/",
@@ -197,7 +258,7 @@ describe("product detail error boundary", () => {
     render(
       <MemoryRouter>
         <ErrorBoundary
-          params={{ slug: ROUND_FRAME_SLUG }}
+          params={{ slug: ROUND_FRAME.slug }}
           error={new Error("boom")}
         />
       </MemoryRouter>,

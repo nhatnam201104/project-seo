@@ -2,6 +2,7 @@ package com.projectsale.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +15,8 @@ import lombok.*;
 @Entity
 @Table(name = "products")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 public class Product {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -80,7 +82,7 @@ public class Product {
   @Column(nullable = false, length = 16)
   private StatusEnum status;
 
-  @Column(name = "created_at", insertable = false, updatable = false)
+  @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
   @Column(name = "updated_at")
@@ -97,10 +99,31 @@ public class Product {
   private List<ProductVariant> variants = new ArrayList<>();
 
   @PrePersist
-  void assignPublicId() {
+  void onCreate() {
     if (publicId == null) {
       publicId = UUID.randomUUID();
     }
+    if (status == null) {
+      status = StatusEnum.ACTIVE;
+    }
+    if (ratingAvg == null) {
+      ratingAvg = BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
+    }
+    if (warrantyMonths == null) {
+      warrantyMonths = 0;
+    }
+    Instant now = Instant.now();
+    if (createdAt == null) {
+      createdAt = now;
+    }
+    if (updatedAt == null) {
+      updatedAt = now;
+    }
+  }
+
+  @PreUpdate
+  void onUpdate() {
+    updatedAt = Instant.now();
   }
 
   public boolean visible() {

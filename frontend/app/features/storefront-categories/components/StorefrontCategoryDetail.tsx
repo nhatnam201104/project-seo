@@ -149,16 +149,22 @@ export function StorefrontCategoryDetail({
               để mở rộng lựa chọn.
             </p>
             <div className="sf-cat-detail__actions">
+              <Link
+                className="sf-cats__btn"
+                to={`/products?category=${encodeURIComponent(category.slug)}`}
+              >
+                Xem sản phẩm {category.name}
+              </Link>
               {parentCrumb ? (
                 <Link
-                  className="sf-cats__btn"
+                  className="sf-cats__btn sf-cats__btn--ghost"
                   to={`/categories/${encodeURIComponent(parentCrumb.slug)}`}
                 >
                   Lên {parentCrumb.name}
                 </Link>
               ) : null}
               <Link
-                className={`sf-cats__btn${parentCrumb ? " sf-cats__btn--ghost" : ""}`}
+                className="sf-cats__btn sf-cats__btn--ghost"
                 to="/categories"
               >
                 Tất cả danh mục

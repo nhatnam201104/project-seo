@@ -103,6 +103,21 @@ check() {
         json-categories-active-only)
           jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | all(.status == "ACTIVE"))' "$body.full" >/dev/null 2>&1 \
             || reason="lộ category không ACTIVE cho truy cập ẩn danh" ;;
+        json-products-page)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | length == 12) and (.pagination.totalElements >= 12) and (.pagination.totalPages >= 2) and (.data | all(.status == "ACTIVE" and (has("total_stock") | not)))' "$body.full" >/dev/null 2>&1 \
+            || reason="không phải ApiResponse phân trang Product công khai hợp lệ hoặc lộ total_stock" ;;
+        json-products-page2)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | length >= 1) and (.pagination.page == 1)' "$body.full" >/dev/null 2>&1 \
+            || reason="phân trang Product trang 2 không hợp lệ" ;;
+        json-products-active-only)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | all(.status == "ACTIVE" and (has("total_stock") | not)))' "$body.full" >/dev/null 2>&1 \
+            || reason="lộ product không ACTIVE hoặc total_stock cho truy cập ẩn danh" ;;
+        json-product-detail)
+          jq -e 'type == "object" and (.error == null) and (.data.slug == "gong-kinh-tron-acetate-titanium") and (.data.variants | type == "array" and length >= 1) and (.data.variants | all(has("stock_qty") | not))' "$body.full" >/dev/null 2>&1 \
+            || reason="chi tiết Product công khai không hợp lệ hoặc lộ stock_qty" ;;
+        json-error)
+          jq -e 'type == "object" and (.error != null)' "$body.full" >/dev/null 2>&1 \
+            || reason="thiếu envelope error chuẩn" ;;
         html-title)
           grep -qiE '<title>[^<[:space:]][^<]*</title>' "$body.full" || reason="thiếu <title>" ;;
         html-desc)
@@ -176,7 +191,7 @@ wait_for "$FRONTEND_URL/healthz" || ready=0
 # đã gỡ bỏ ở feature/24 để xây lại theo kiến trúc mới; bổ sung lại smoke check khi API/storefront hoàn thiện.
 check be-health         "BE health (MySQL+Redis)"          "$BACKEND_URL/actuator/health" 200 json-up
 check be-readiness      "BE readiness"                     "$BACKEND_URL/actuator/health/readiness" 200 json-up
-check be-openapi        "BE OpenAPI /v3/api-docs"          "$BACKEND_URL/v3/api-docs" 200 contains:openapi contains:/api/v1/brands contains:/api/v1/categories
+check be-openapi        "BE OpenAPI /v3/api-docs"          "$BACKEND_URL/v3/api-docs" 200 contains:openapi contains:/api/v1/brands contains:/api/v1/categories contains:/api/v1/products
 check be-brands-public  "BE GET /api/v1/brands công khai"  "$BACKEND_URL/api/v1/brands" 200 json-brands-page
 check be-brands-public-scope "BE GET /api/v1/brands?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/brands?status=INACTIVE" 200 json-brands-active-only
 check_post_json be-brands-post-anon "BE POST /api/v1/brands chặn ẩn danh" "$BACKEND_URL/api/v1/brands" '{"name":"Smoke"}' 401
@@ -184,6 +199,12 @@ check be-categories-public "BE GET /api/v1/categories công khai" "$BACKEND_URL/
 check be-categories-tree "BE GET /api/v1/categories/tree công khai" "$BACKEND_URL/api/v1/categories/tree" 200 json-categories-tree
 check be-categories-public-scope "BE GET /api/v1/categories?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/categories?status=INACTIVE" 200 json-categories-active-only
 check_post_json be-categories-post-anon "BE POST /api/v1/categories chặn ẩn danh" "$BACKEND_URL/api/v1/categories" '{"name":"Smoke"}' 401
+check be-products-public "BE GET /api/v1/products công khai (trang 1)" "$BACKEND_URL/api/v1/products?size=12" 200 json-products-page
+check be-products-page2 "BE GET /api/v1/products phân trang trang 2" "$BACKEND_URL/api/v1/products?page=1&size=12" 200 json-products-page2
+check be-products-public-scope "BE GET /api/v1/products?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/products?status=INACTIVE" 200 json-products-active-only
+check be-products-detail "BE GET /api/v1/products/{slug} công khai" "$BACKEND_URL/api/v1/products/gong-kinh-tron-acetate-titanium" 200 json-product-detail
+check be-products-inactive-404 "BE GET /api/v1/products/{inactive-slug} chặn ẩn danh" "$BACKEND_URL/api/v1/products/san-pham-nhap-noi-bo-01" 404 json-error
+check_post_json be-products-post-anon "BE POST /api/v1/products chặn ẩn danh" "$BACKEND_URL/api/v1/products" '{"name":"Smoke"}' 401
 check be-me-anon        "BE /auth/me chặn khi chưa đăng nhập" "$BACKEND_URL/api/v1/auth/me" 401
 check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actuator/env" 401
 
@@ -193,11 +214,16 @@ check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 
 check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-h1
 check fe-categories     "FE /categories (SSR + SEO)"       "$FRONTEND_URL/categories" 200 html-title html-desc html-canonical html-og-title html-single-h1
 check fe-categories-404 "FE /categories/:slug không tồn tại trả 404" "$FRONTEND_URL/categories/non-existent-slug-smoke" 404
+check fe-products       "FE /products (SSR + SEO)"         "$FRONTEND_URL/products" 200 html-title html-desc html-canonical html-og-title html-single-h1 contains:gong-kinh-tron-acetate-titanium
+check fe-products-detail "FE /products/:slug (SSR + SEO)"  "$FRONTEND_URL/products/gong-kinh-tron-acetate-titanium" 200 html-title html-desc html-canonical html-og-title html-single-h1
+check fe-products-404   "FE /products/:slug không tồn tại trả 404" "$FRONTEND_URL/products/non-existent-slug-smoke" 404
+check fe-products-inactive-404 "FE /products/:slug INACTIVE trả 404" "$FRONTEND_URL/products/san-pham-nhap-noi-bo-01" 404
 check fe-login          "FE /login"                        "$FRONTEND_URL/login" 200 html-title
 check fe-register       "FE /register"                     "$FRONTEND_URL/register" 200 html-title
 check fe-account-anon   "FE /account chuyển về login"      "$FRONTEND_URL/account" 302 location:/login
 check fe-admin-brands-anon "FE /admin/brands chuyển về login" "$FRONTEND_URL/admin/brands" 302 location:/login
 check fe-admin-cat-anon "FE /admin/categories chuyển về login" "$FRONTEND_URL/admin/categories" 302 location:/login
+check fe-admin-products-anon "FE /admin/products chuyển về login" "$FRONTEND_URL/admin/products" 302 location:/login
 check fe-404            "FE trang không tồn tại trả 404"   "$FRONTEND_URL/__smoke-not-found__" 404
 
 # --- Tổng hợp -----------------------------------------------------------------------------
