@@ -127,7 +127,6 @@ export async function handleCategoryAction(
     image_url: String(form.get("image_url") ?? ""),
     meta_title: String(form.get("meta_title") ?? ""),
     meta_description: String(form.get("meta_description") ?? ""),
-    sort_order: String(form.get("sort_order") ?? ""),
     status: String(form.get("status") ?? ""),
   });
 

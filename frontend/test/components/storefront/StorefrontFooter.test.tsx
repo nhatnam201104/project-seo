@@ -4,12 +4,49 @@ import { afterEach, describe, expect, it } from "vitest";
 import { StorefrontFooter } from "~/components/storefront/StorefrontFooter";
 import {
   POLICY_PAGES,
-  STORE_CATEGORIES,
   STORE_CONTACT,
 } from "~/components/storefront/storefront-content";
+import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
 
-function renderFooter() {
-  const router = createMemoryRouter([{ path: "*", element: <StorefrontFooter /> }]);
+const sampleCategories: CategoryTreeNode[] = [
+  {
+    id: "11111111-1111-4111-8111-111111111111",
+    name: "Kính cận",
+    slug: "kinh-can",
+    parent_id: null,
+    path: "/1/",
+    depth: 1,
+    image_url: null,
+    meta_title: null,
+    meta_description: null,
+    status: "ACTIVE",
+    product_count: 10,
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z",
+    children: [],
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222222",
+    name: "Kính râm",
+    slug: "kinh-ram",
+    parent_id: null,
+    path: "/2/",
+    depth: 1,
+    image_url: null,
+    meta_title: null,
+    meta_description: null,
+    status: "ACTIVE",
+    product_count: 6,
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z",
+    children: [],
+  },
+];
+
+function renderFooter(categories: ReadonlyArray<CategoryTreeNode> = sampleCategories) {
+  const router = createMemoryRouter([
+    { path: "*", element: <StorefrontFooter categories={categories} /> },
+  ]);
   return render(<RouterProvider router={router} />);
 }
 
@@ -42,18 +79,36 @@ describe("StorefrontFooter", () => {
     }
   });
 
-  it("links product categories to the filtered product list", () => {
+  it("links dynamic categories to /categories/:slug and includes /categories without dead /products?category links", () => {
     renderFooter();
 
     const column = screen.getByRole("region", { name: /Danh mục/ });
-    const productGroups = STORE_CATEGORIES.filter((group) => group.slug);
-    expect(productGroups).toHaveLength(3);
-    for (const group of productGroups) {
-      expect(within(column).getByRole("link", { name: group.title })).toHaveAttribute(
-        "href",
-        `/products?category=${group.slug}`,
-      );
-    }
+    expect(within(column).getByRole("link", { name: "Kính cận" })).toHaveAttribute(
+      "href",
+      "/categories/kinh-can",
+    );
+    expect(within(column).getByRole("link", { name: "Kính râm" })).toHaveAttribute(
+      "href",
+      "/categories/kinh-ram",
+    );
+    expect(within(column).getByRole("link", { name: "Tất cả danh mục" })).toHaveAttribute(
+      "href",
+      "/categories",
+    );
+    const allLinks = within(column).getAllByRole("link");
+    expect(
+      allLinks.some((link) => (link.getAttribute("href") ?? "").includes("/products?")),
+    ).toBe(false);
+  });
+
+  it("falls back cleanly to /categories when no active categories are available", () => {
+    renderFooter([]);
+
+    const column = screen.getByRole("region", { name: /Danh mục/ });
+    const links = within(column).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveTextContent("Tất cả danh mục");
+    expect(links[0]).toHaveAttribute("href", "/categories");
   });
 
   it("exposes email, phone and store address as contact details", () => {

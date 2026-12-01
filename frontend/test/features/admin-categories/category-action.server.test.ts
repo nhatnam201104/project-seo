@@ -27,6 +27,7 @@ import {
 import {
   action as routeAction,
   loader as routeLoader,
+  meta as routeMeta,
 } from "~/routes/admin.categories";
 
 const ROOT_ID = "11111111-1111-4111-8111-111111111111";
@@ -54,7 +55,7 @@ beforeEach(() => {
 });
 
 describe("handleCategoryAction", () => {
-  it("tạo mới thành công với payload snake_case và redirect ?notice=created kèm Set-Cookie", async () => {
+  it("tạo mới thành công với payload snake_case không có sort_order và redirect ?notice=created kèm Set-Cookie", async () => {
     categoryApi.createAdminCategory.mockResolvedValue({ id: ROOT_ID });
     const auth = mockAuth("ps_session=fresh; HttpOnly");
 
@@ -66,7 +67,6 @@ describe("handleCategoryAction", () => {
         image_url: "",
         meta_title: " Kính cận SEO ",
         meta_description: "",
-        sort_order: "10",
         status: "ACTIVE",
       }),
       auth,
@@ -80,7 +80,6 @@ describe("handleCategoryAction", () => {
         image_url: null,
         meta_title: "Kính cận SEO",
         meta_description: null,
-        sort_order: 10,
         status: "ACTIVE",
       },
       expect.anything(),
@@ -102,7 +101,6 @@ describe("handleCategoryAction", () => {
         image_url: "/images/titan.jpg",
         meta_title: "",
         meta_description: "",
-        sort_order: "5",
         status: "INACTIVE",
       }),
       mockAuth(),
@@ -117,7 +115,6 @@ describe("handleCategoryAction", () => {
         image_url: "/images/titan.jpg",
         meta_title: null,
         meta_description: null,
-        sort_order: 5,
         status: "INACTIVE",
       },
       expect.anything(),
@@ -150,7 +147,6 @@ describe("handleCategoryAction", () => {
         image_url: "javascript:alert(1)",
         meta_title: "",
         meta_description: "",
-        sort_order: "10000",
         status: "ACTIVE",
       }),
       mockAuth(),
@@ -161,7 +157,6 @@ describe("handleCategoryAction", () => {
     expect(res.data.fieldErrors.name).toBeTruthy();
     expect(res.data.fieldErrors.parent_id).toBeTruthy();
     expect(res.data.fieldErrors.image_url).toBeTruthy();
-    expect(res.data.fieldErrors.sort_order).toBeTruthy();
     expect(categoryApi.createAdminCategory).not.toHaveBeenCalled();
   });
 
@@ -184,10 +179,10 @@ describe("handleCategoryAction", () => {
     );
   });
 
-  it("trả về 422 khi backend từ chối độ sâu vượt 3 cấp", async () => {
+  it("trả về 409 khi backend từ chối độ sâu vượt 3 cấp", async () => {
     categoryApi.updateAdminCategory.mockRejectedValue({
-      status: 422,
-      message: "Danh mục chỉ được tối đa 3 cấp",
+      status: 409,
+      message: "Cây danh mục chỉ hỗ trợ tối đa 3 cấp",
     });
 
     const res = (await handleCategoryAction(
@@ -199,14 +194,13 @@ describe("handleCategoryAction", () => {
         image_url: "",
         meta_title: "",
         meta_description: "",
-        sort_order: "0",
         status: "ACTIVE",
       }),
       mockAuth(),
     )) as unknown as { data: CategoryActionData; init: { status: number } };
 
-    expect(res.init.status).toBe(422);
-    expect(res.data.error).toBe("Danh mục chỉ được tối đa 3 cấp");
+    expect(res.init.status).toBe(409);
+    expect(res.data.error).toBe("Cây danh mục chỉ hỗ trợ tối đa 3 cấp");
   });
 
   it("từ chối intent không hợp lệ hoặc thiếu id UUID khi update/delete", async () => {
@@ -241,6 +235,13 @@ describe("routes/admin.categories loader & action", () => {
     expect(requireAdminMock).toHaveBeenCalledOnce();
     expect(categoryApi.getAdminCategoryTree).toHaveBeenCalledOnce();
     expect(res.data).toEqual({ tree, loadError: null });
+  });
+
+  it("meta trả đầy đủ title và robots noindex, nofollow đồng nhất admin.brands", () => {
+    expect(routeMeta({} as never)).toEqual([
+      { title: "Quản lý danh mục — ProjectSale Admin" },
+      { name: "robots", content: "noindex, nofollow" },
+    ]);
   });
 
   it("action gọi requireAdmin trước khi xử lý intent", async () => {

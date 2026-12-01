@@ -12,8 +12,13 @@ export default function ClientLayout() {
   return (
     <MainLayout
       variant="client"
-      header={<ClientHeader user={rootData?.user ?? null} />}
-      footer={<ClientFooter />}
+      header={
+        <ClientHeader
+          user={rootData?.user ?? null}
+          categories={rootData?.navCategories ?? []}
+        />
+      }
+      footer={<ClientFooter categories={rootData?.navCategories ?? []} />}
     >
       <Outlet />
       <Toaster />
