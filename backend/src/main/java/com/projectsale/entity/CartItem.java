@@ -52,4 +52,17 @@ public class CartItem {
   void onUpdate() {
     updatedAt = Instant.now();
   }
+
+  public static CartItem create(Cart cart, ProductVariant variant, int quantity) {
+    CartItem item = new CartItem();
+    item.cart = cart;
+    item.variant = variant;
+    item.quantity = quantity;
+    return item;
+  }
+
+  public void updateQuantity(int quantity) {
+    this.quantity = quantity;
+    this.updatedAt = Instant.now();
+  }
 }

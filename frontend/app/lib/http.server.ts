@@ -40,28 +40,33 @@ function forwardedClient(
 export function createPublicServerApi(
   request: Request,
   context: AppLoadContext,
-): AxiosInstance {
-  return createApiClient({
-    baseURL: serverEnv.apiBaseUrl,
-    timeoutMs: serverEnv.apiTimeoutMs,
-    request: { forwarded: forwardedClient(request, context) },
-  });
-}
-
-/**
- * Client gắn sẵn một access token cụ thể, không kèm refresh — dùng cho thao tác
- * one-off (vd: thu hồi refresh token khi đăng xuất).
- */
-export function createAuthedServerApi(
-  accessToken: string,
-  request: Request,
-  context: AppLoadContext,
+  cartToken?: string | null,
 ): AxiosInstance {
   return createApiClient({
     baseURL: serverEnv.apiBaseUrl,
     timeoutMs: serverEnv.apiTimeoutMs,
     request: {
+      cartToken: cartToken ?? undefined,
+      forwarded: forwardedClient(request, context),
+    },
+  });
+}
+
+export function createAuthedServerApi(
+  accessToken: string,
+  request: Request,
+  context: AppLoadContext,
+  options?: {
+    cartToken?: string | null;
+    timeoutMs?: number;
+  },
+): AxiosInstance {
+  return createApiClient({
+    baseURL: serverEnv.apiBaseUrl,
+    timeoutMs: options?.timeoutMs ?? serverEnv.apiTimeoutMs,
+    request: {
       getAccessToken: () => accessToken,
+      cartToken: options?.cartToken ?? undefined,
       forwarded: forwardedClient(request, context),
     },
   });

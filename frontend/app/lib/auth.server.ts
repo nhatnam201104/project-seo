@@ -10,9 +10,26 @@ import {
   getSession,
   getSessionFromRequest,
 } from "./session.server";
-import { createServerApi, type ServerApiContext } from "./http.server";
+import {
+  createAuthedServerApi,
+  createServerApi,
+  type ServerApiContext,
+} from "./http.server";
+import { clearCartToken, readCartToken } from "./cart-cookie.server";
+import * as cartApi from "~/features/cart/api/cart.api";
 
-/** Tạo session sau khi đăng nhập/đăng ký thành công, rồi điều hướng. */
+const CART_MERGE_TIMEOUT_MS = 2500;
+
+function createMergeSignal(requestSignal: AbortSignal): AbortSignal {
+  if (typeof AbortSignal.timeout !== "function") {
+    return requestSignal;
+  }
+  const timeoutSignal = AbortSignal.timeout(CART_MERGE_TIMEOUT_MS);
+  return typeof AbortSignal.any === "function"
+    ? AbortSignal.any([requestSignal, timeoutSignal])
+    : timeoutSignal;
+}
+
 export async function createUserSession(input: {
   accessToken: string;
   refreshToken: string;
@@ -21,6 +38,8 @@ export async function createUserSession(input: {
   deviceId: string;
   remember?: boolean;
   headers?: Headers;
+  request?: Request;
+  context?: AppLoadContext;
 }): Promise<Response> {
   const session = await getSession();
   session.set("accessToken", input.accessToken);
@@ -29,6 +48,37 @@ export async function createUserSession(input: {
   session.set("deviceId", input.deviceId);
   session.set("remember", input.remember ?? false);
   const headers = new Headers(input.headers);
+
+  if (input.request && input.context) {
+    const { token, invalid } = readCartToken(input.request);
+    if (invalid) {
+      headers.append("Set-Cookie", clearCartToken());
+    } else if (token) {
+      try {
+        const mergeClient = createAuthedServerApi(
+          input.accessToken,
+          input.request,
+          input.context,
+          { cartToken: token, timeoutMs: CART_MERGE_TIMEOUT_MS },
+        );
+        await cartApi.mergeGuestCart(
+          mergeClient,
+          token,
+          createMergeSignal(input.request.signal),
+        );
+        headers.append("Set-Cookie", clearCartToken());
+      } catch (error) {
+        if (isApiError(error) && (error.status === 400 || error.status === 404)) {
+          headers.append("Set-Cookie", clearCartToken());
+        }
+        console.warn(
+          "[cart] merge-on-login failed",
+          isApiError(error) ? error.status : "network",
+        );
+      }
+    }
+  }
+
   headers.append(
     "Set-Cookie",
     await commitSession(session, {

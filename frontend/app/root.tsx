@@ -1,17 +1,33 @@
 import { useEffect } from "react";
 import {
+  data,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
   isRouteErrorResponse,
+  useLocation,
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { Toaster } from "~/components/store/Toaster";
 import * as categoryApi from "~/features/admin-categories/api/category.api";
 import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
+import * as cartApi from "~/features/cart/api/cart.api";
+import {
+  EMPTY_CART_SUMMARY,
+  type CartSummary,
+} from "~/features/cart/api/cart.types";
+import { MiniCartDrawer } from "~/features/cart/components/MiniCartDrawer";
+import { CartProvider } from "~/features/cart/context/CartProvider";
 import { getAuth } from "~/lib/auth.server";
+import {
+  clearCartToken,
+  isValidCartToken,
+  readCartToken,
+  serializeCartToken,
+} from "~/lib/cart-cookie.server";
 import { createPublicServerApi } from "~/lib/http.server";
 import { useAuthStore } from "~/stores";
 import "./app.css";
@@ -32,25 +48,72 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const auth = await getAuth(request, context);
   const { pathname } = new URL(request.url);
   let navCategories: CategoryTreeNode[] = [];
+  let cartSummary: CartSummary = EMPTY_CART_SUMMARY;
+  let guestTokenFromResponse: string | null = null;
+  let guestInvalid = false;
 
   if (!pathname.startsWith("/admin")) {
-    try {
-      const api = createPublicServerApi(request, context);
-      navCategories = await categoryApi.getCategoryTree(
-        api,
-        createNavSignal(request.signal),
-      );
-    } catch {
-      navCategories = [];
-    }
+    const guestCookie = readCartToken(request);
+    guestInvalid = guestCookie.invalid;
+
+    const categoryTask = (async () => {
+      try {
+        const api = createPublicServerApi(request, context);
+        navCategories = await categoryApi.getCategoryTree(
+          api,
+          createNavSignal(request.signal),
+        );
+      } catch {
+        navCategories = [];
+      }
+    })();
+
+    const cartTask = (async () => {
+      if (!auth.isAuthenticated && !guestCookie.token) {
+        return;
+      }
+      try {
+        const cartClient = auth.isAuthenticated
+          ? auth.client
+          : createPublicServerApi(request, context, guestCookie.token);
+        const res = await cartApi.getCartSummary(
+          cartClient,
+          createNavSignal(request.signal),
+        );
+        cartSummary = res.data;
+        guestTokenFromResponse = res.cartToken;
+      } catch {
+        cartSummary = EMPTY_CART_SUMMARY;
+      }
+    })();
+
+    await Promise.all([categoryTask, cartTask]);
   }
 
-  return { user: auth.user, navCategories };
+  const headers = new Headers();
+  const sessionCookie =
+    typeof auth.commit === "function" ? await auth.commit() : null;
+  if (sessionCookie) {
+    headers.append("Set-Cookie", sessionCookie);
+  }
+  if (!auth.isAuthenticated) {
+    if (guestTokenFromResponse && isValidCartToken(guestTokenFromResponse)) {
+      headers.append("Set-Cookie", serializeCartToken(guestTokenFromResponse));
+    } else if (guestInvalid) {
+      headers.append("Set-Cookie", clearCartToken());
+    }
+  } else if (guestInvalid) {
+    headers.append("Set-Cookie", clearCartToken());
+  }
+
+  const hasHeaders = headers.getSetCookie().length > 0;
+  return data(
+    { user: auth.user, navCategories, cartSummary },
+    hasHeaders ? { headers } : undefined,
+  );
 }
 
 export const links: Route.LinksFunction = () => [
-  // Khai báo favicon để trình duyệt dùng file này thay vì tự dò /favicon.ico
-  // (request /favicon.ico không khớp route nào → SSR handler ném lỗi "No route matches").
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
 ];
 
@@ -74,13 +137,28 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App({ loaderData }: Route.ComponentProps) {
   const setUser = useAuthStore((s) => s.setUser);
+  const location = useLocation();
+  const isAdmin = location.pathname.startsWith("/admin");
 
-  // Đồng bộ user từ server (nguồn xác thực) vào store hiển thị phía client.
   useEffect(() => {
     setUser(loaderData.user);
   }, [loaderData.user, setUser]);
 
-  return <Outlet />;
+  if (isAdmin) {
+    return <Outlet />;
+  }
+
+  return (
+    <CartProvider
+      sessionKey={loaderData.user?.id ?? "guest"}
+      initialSummary={loaderData.cartSummary}
+      isAuthenticated={Boolean(loaderData.user)}
+    >
+      <Outlet />
+      <MiniCartDrawer />
+      <Toaster />
+    </CartProvider>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

@@ -25,6 +25,10 @@ public class Wishlist {
   @JoinColumn(name = "product_id")
   private Product product;
 
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "variant_id")
+  private ProductVariant variant;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -48,5 +52,18 @@ public class Wishlist {
   @PreUpdate
   void onUpdate() {
     updatedAt = Instant.now();
+  }
+
+  public static Wishlist create(User user, Product product, ProductVariant variant) {
+    Wishlist wishlist = new Wishlist();
+    wishlist.user = user;
+    wishlist.product = product;
+    wishlist.variant = variant;
+    return wishlist;
+  }
+
+  public void updateVariant(ProductVariant variant) {
+    this.variant = variant;
+    this.updatedAt = Instant.now();
   }
 }

@@ -201,6 +201,29 @@ describe("ProductDetailPage variant picker", () => {
         price: 1_790_000,
         in_stock: true,
       }),
+      1,
+    );
+  });
+
+  it("allows selecting quantity with the buybox stepper before adding to cart", async () => {
+    const onAddToCart = vi.fn();
+    renderPage(await loadPage(ROUND_FRAME_SLUG), onAddToCart);
+    const stepper = screen.getByRole("group", { name: "Số lượng" });
+    const dec = within(stepper).getByRole("button", { name: "Giảm số lượng" });
+    const inc = within(stepper).getByRole("button", { name: "Tăng số lượng" });
+
+    expect(dec).toBeDisabled();
+    expect(within(stepper).getByText("1")).toBeInTheDocument();
+
+    fireEvent.click(inc);
+    fireEvent.click(inc);
+    expect(within(stepper).getByText("3")).toBeInTheDocument();
+    expect(dec).toBeEnabled();
+
+    fireEvent.click(cartButton());
+    expect(onAddToCart).toHaveBeenCalledWith(
+      expect.objectContaining({ in_stock: true }),
+      3,
     );
   });
 
@@ -236,6 +259,7 @@ describe("ProductDetailPage variant picker", () => {
     fireEvent.click(cartButton());
     expect(onAddToCart).toHaveBeenCalledWith(
       expect.objectContaining({ size: "M", lens_option: null, in_stock: true }),
+      1,
     );
   });
 
@@ -262,6 +286,7 @@ describe("ProductDetailPage variant picker", () => {
     fireEvent.click(cartButton());
     expect(onAddToCart).toHaveBeenCalledWith(
       expect.objectContaining({ price: 990_000, in_stock: true }),
+      1,
     );
   });
 
@@ -379,6 +404,7 @@ describe("ProductDetailPage gallery and size display regressions", () => {
     fireEvent.click(cartButton());
     expect(onAddToCart).toHaveBeenCalledWith(
       expect.objectContaining({ size: "50□20", in_stock: true }),
+      1,
     );
   });
 

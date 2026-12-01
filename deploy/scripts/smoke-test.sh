@@ -64,9 +64,21 @@ check() {
   local id="$1" name="$2" url="$3" expected="$4"
   shift 4
   local body="$EVIDENCE_DIR/responses/$id.body" headers="$EVIDENCE_DIR/responses/$id.headers"
+  local -a extra_headers=()
+  local -a assertions=()
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      header:*)
+        extra_headers+=(-H "${arg#header:}") ;;
+      *)
+        assertions+=("$arg") ;;
+    esac
+  done
   local meta status time reason=""
   meta=$(curl -sS --max-time 30 -o "$body.full" -D "$headers" \
     -H 'User-Agent: projectsale-smoke-test/1.0' \
+    "${extra_headers[@]+"${extra_headers[@]}"}" \
     -w '%{http_code} %{time_total}' "$url" 2>"$body.err") || true
   status="${meta%% *}"
   time="${meta##* }"
@@ -81,7 +93,7 @@ check() {
     reason="mong đợi ${expected}, nhận ${status}"
   else
     local a h1_count
-    for a in "$@"; do
+    for a in "${assertions[@]+"${assertions[@]}"}"; do
       case "$a" in
         json-up)
           jq -e '.status == "UP"' "$body.full" >/dev/null 2>&1 || reason="health không phải UP" ;;
@@ -115,6 +127,12 @@ check() {
         json-product-detail)
           jq -e 'type == "object" and (.error == null) and (.data.slug == "gong-kinh-tron-acetate-titanium") and (.data.variants | type == "array" and length >= 1) and (.data.variants | all(has("stock_qty") | not))' "$body.full" >/dev/null 2>&1 \
             || reason="chi tiết Product công khai không hợp lệ hoặc lộ stock_qty" ;;
+        json-cart-summary)
+          jq -e 'type == "object" and (.error == null) and (.data.total_quantity == 0) and (.data.can_checkout == false)' "$body.full" >/dev/null 2>&1 \
+            || reason="không phải ApiResponse CartSummary hợp lệ" ;;
+        json-cart-detail)
+          jq -e 'type == "object" and (.error == null) and (.data.items | type == "array") and (.data.can_checkout == false)' "$body.full" >/dev/null 2>&1 \
+            || reason="không phải ApiResponse CartDetail hợp lệ" ;;
         json-error)
           jq -e 'type == "object" and (.error != null)' "$body.full" >/dev/null 2>&1 \
             || reason="thiếu envelope error chuẩn" ;;
@@ -133,6 +151,14 @@ check() {
         html-single-h1)
           h1_count=$(grep -oiE '<h1([[:space:]>])' "$body.full" | wc -l | tr -d '[:space:]')
           [[ "$h1_count" == "1" ]] || reason="số thẻ h1 phải là 1, thực tế ${h1_count}" ;;
+        html-noindex)
+          grep -qiE '<meta[^>]+(name="robots"[^>]+content="noindex,\s*nofollow"|content="noindex,\s*nofollow"[^>]+name="robots")' "$body.full" \
+            || reason="thiếu meta robots noindex, nofollow" ;;
+        header-contains:*)
+          local hspec="${a#header-contains:}"
+          local hname="${hspec%%:*}"
+          local hval="${hspec#*:}"
+          grep -qiE "^${hname}:.*${hval}" "$headers" || reason="header ${hname} không chứa ${hval}" ;;
         contains:*)
           grep -qF -- "${a#contains:}" "$body.full" || reason="không thấy \"${a#contains:}\"" ;;
         location:*)
@@ -191,7 +217,12 @@ wait_for "$FRONTEND_URL/healthz" || ready=0
 # đã gỡ bỏ ở feature/24 để xây lại theo kiến trúc mới; bổ sung lại smoke check khi API/storefront hoàn thiện.
 check be-health         "BE health (MySQL+Redis)"          "$BACKEND_URL/actuator/health" 200 json-up
 check be-readiness      "BE readiness"                     "$BACKEND_URL/actuator/health/readiness" 200 json-up
-check be-openapi        "BE OpenAPI /v3/api-docs"          "$BACKEND_URL/v3/api-docs" 200 contains:openapi contains:/api/v1/brands contains:/api/v1/categories contains:/api/v1/products
+check be-openapi        "BE OpenAPI /v3/api-docs"          "$BACKEND_URL/v3/api-docs" 200 contains:openapi contains:/api/v1/brands contains:/api/v1/categories contains:/api/v1/products contains:/api/v1/cart
+check be-cart-summary-guest "BE GET /api/v1/cart/summary guest" "$BACKEND_URL/api/v1/cart/summary" 200 "header:X-Cart-Token: 550e8400-e29b-41d4-a716-446655440000" json-cart-summary
+check be-cart-guest     "BE GET /api/v1/cart guest"        "$BACKEND_URL/api/v1/cart" 200 "header:X-Cart-Token: 550e8400-e29b-41d4-a716-446655440000" json-cart-detail
+check be-cart-bad-token "BE GET /api/v1/cart token sai trả 400" "$BACKEND_URL/api/v1/cart" 400 "header:X-Cart-Token: invalid-cart-token" json-error
+check_post_json be-cart-merge-anon "BE POST /api/v1/cart/merge chặn ẩn danh" "$BACKEND_URL/api/v1/cart/merge" '{}' 401
+check be-cart-saved-anon "BE GET /api/v1/cart/saved chặn ẩn danh" "$BACKEND_URL/api/v1/cart/saved" 401
 check be-brands-public  "BE GET /api/v1/brands công khai"  "$BACKEND_URL/api/v1/brands" 200 json-brands-page
 check be-brands-public-scope "BE GET /api/v1/brands?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/brands?status=INACTIVE" 200 json-brands-active-only
 check_post_json be-brands-post-anon "BE POST /api/v1/brands chặn ẩn danh" "$BACKEND_URL/api/v1/brands" '{"name":"Smoke"}' 401
@@ -210,7 +241,8 @@ check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actua
 
 # --- Frontend: SSR + SEO + bảo vệ route --------------------------------------------------
 check fe-healthz        "FE /healthz"                      "$FRONTEND_URL/healthz" 200 json-up
-check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc
+check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc "contains:CART (0)"
+check fe-cart           "FE /cart (SSR + noindex + no-store)" "$FRONTEND_URL/cart" 200 html-title html-desc html-noindex html-single-h1 header-contains:cache-control:no-store
 check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-h1
 check fe-categories     "FE /categories (SSR + SEO)"       "$FRONTEND_URL/categories" 200 html-title html-desc html-canonical html-og-title html-single-h1
 check fe-categories-404 "FE /categories/:slug không tồn tại trả 404" "$FRONTEND_URL/categories/non-existent-slug-smoke" 404

@@ -1,6 +1,7 @@
 @import "./components/storefront/storefront.css";
 @import "./components/storefront/storefront-footer.css";
 @import "./components/store/store-pages.css";
+@import "./features/cart/components/cart.css";
 
 :root {
   --color-bg: #ffffff;
@@ -13,7 +14,7 @@
 
   --radius: 10px;
   --space: 16px;
-  --font-sans: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  --font-sans: Arial, "Helvetica Neue", "Noto Sans", Helvetica, sans-serif;
 }
 
 * {
