@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -41,6 +42,7 @@ import com.projectsale.entity.User;
 import com.projectsale.entity.Wishlist;
 import com.projectsale.enums.PromotionTypeEnum;
 import com.projectsale.enums.StatusEnum;
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -51,6 +53,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.annotation.Transactional;
 
 class CartServiceTest {
 
@@ -253,6 +256,118 @@ class CartServiceTest {
     assertThat(detail.promotionNotice()).contains("SALE10").contains("1.000.000 ₫");
     verify(cart).applyPromotion(null);
     verify(cartRepository).saveAndFlush(cart);
+  }
+
+  @Test
+  void memberSummaryDoesNotClearIneligiblePromotionSoGetCartPreservesNotice() throws Exception {
+    Method getSummaryMethod = CartService.class.getMethod("getSummary", UUID.class, String.class);
+    Transactional transactional = getSummaryMethod.getAnnotation(Transactional.class);
+    assertThat(transactional).isNotNull();
+    assertThat(transactional.readOnly()).isTrue();
+
+    UUID userPublicId = UUID.randomUUID();
+    UUID cartPublicId = UUID.randomUUID();
+    User user = stubUser(1L, userPublicId);
+    Promotion promo = stubPromotion(
+        "SALE10", PromotionTypeEnum.PERCENT, BigDecimal.TEN, new BigDecimal("1000000.00"));
+    Cart cart = stubCart(11L, cartPublicId, promo);
+    CartItemHydrationRow row = stubMemberItemRow(
+        1L, UUID.randomUUID(), 1, 10L, UUID.randomUUID(), 100L, UUID.randomUUID(),
+        "p-1", "Kính A", "Brand", "/a.webp", "S1", "Đen", "48-20", "Acetate", null,
+        new BigDecimal("800000"), 5, "ACTIVE", 0, 0);
+
+    when(userRepository.findByPublicId(userPublicId)).thenReturn(Optional.of(user));
+    when(cartRepository.findWithPromotionByUserId(1L)).thenReturn(Optional.of(cart));
+    when(cartItemRepository.findHydratedItemsByCartId(11L)).thenReturn(List.of(row));
+
+    CartResponse.CartSummary summary = cartService.getSummary(userPublicId, null);
+
+    assertThat(summary.cartToken()).isNull();
+    assertThat(summary.itemCount()).isEqualTo(1);
+    assertThat(summary.totalQuantity()).isEqualTo(1);
+    assertThat(summary.estimatedTotal()).isEqualTo(800000L);
+    assertThat(summary.canCheckout()).isTrue();
+    verify(cart, never()).applyPromotion(nullable(Promotion.class));
+    verify(cartRepository, never()).saveAndFlush(any());
+
+    CartResponse.CartDetail detail = cartService.getCart(userPublicId, null);
+
+    assertThat(detail.appliedPromotion()).isNull();
+    assertThat(detail.discountAmount()).isZero();
+    assertThat(detail.estimatedTotal()).isEqualTo(800000L);
+    assertThat(detail.promotionNotice()).contains("SALE10").contains("1.000.000 ₫");
+    verify(cart).applyPromotion(null);
+    verify(cartRepository).saveAndFlush(cart);
+  }
+
+  @Test
+  void guestSummaryDoesNotClearIneligiblePromotionSoGetCartPreservesNotice() {
+    UUID itemId = UUID.randomUUID();
+    UUID variantId = UUID.randomUUID();
+    UUID productId = UUID.randomUUID();
+    Promotion promo = stubPromotion(
+        "SALE10", PromotionTypeEnum.PERCENT, BigDecimal.TEN, new BigDecimal("1000000.00"));
+    GuestCartData guestData = new GuestCartData(
+        "SALE10",
+        NOW,
+        List.of(new GuestCartItem(itemId, variantId, 1, NOW)));
+    VariantHydrationRow variant = stubVariant(
+        10L, variantId, 100L, productId, "p-1", "Kính A", "Brand", "/a.webp", "S1",
+        "Đen", "48-20", "Acetate", null, new BigDecimal("800000"), 5, "ACTIVE", 0, 0);
+
+    when(guestCartRedisRepository.validateOptionalToken(GUEST_TOKEN)).thenReturn(GUEST_TOKEN);
+    when(guestCartRedisRepository.findAndTouch(GUEST_TOKEN)).thenReturn(Optional.of(guestData));
+    when(productVariantRepository.findHydrationByPublicIds(anyCollection()))
+        .thenReturn(List.of(variant));
+    when(promotionRepository.findByCodeIgnoreCase("SALE10")).thenReturn(Optional.of(promo));
+
+    CartResponse.CartSummary summary = cartService.getSummary(null, GUEST_TOKEN);
+
+    assertThat(summary.cartToken()).isEqualTo(GUEST_TOKEN);
+    assertThat(summary.itemCount()).isEqualTo(1);
+    assertThat(summary.totalQuantity()).isEqualTo(1);
+    assertThat(summary.estimatedTotal()).isEqualTo(800000L);
+    assertThat(summary.canCheckout()).isTrue();
+    verify(guestCartRedisRepository, never()).save(any(), any());
+
+    CartResponse.CartDetail detail = cartService.getCart(null, GUEST_TOKEN);
+
+    assertThat(detail.appliedPromotion()).isNull();
+    assertThat(detail.discountAmount()).isZero();
+    assertThat(detail.estimatedTotal()).isEqualTo(800000L);
+    assertThat(detail.promotionNotice()).contains("SALE10").contains("1.000.000 ₫");
+    ArgumentCaptor<GuestCartData> savedCaptor = ArgumentCaptor.forClass(GuestCartData.class);
+    verify(guestCartRedisRepository).save(eq(GUEST_TOKEN), savedCaptor.capture());
+    assertThat(savedCaptor.getValue().appliedPromotionCode()).isNull();
+  }
+
+  @Test
+  void summaryWithEmptyItemsDoesNotPersistAutoClearForMemberOrGuest() {
+    UUID userPublicId = UUID.randomUUID();
+    User user = stubUser(1L, userPublicId);
+    Promotion promo = stubPromotion(
+        "SALE10", PromotionTypeEnum.PERCENT, BigDecimal.TEN, new BigDecimal("1000000.00"));
+    Cart cart = stubCart(11L, UUID.randomUUID(), promo);
+
+    when(userRepository.findByPublicId(userPublicId)).thenReturn(Optional.of(user));
+    when(cartRepository.findWithPromotionByUserId(1L)).thenReturn(Optional.of(cart));
+    when(cartItemRepository.findHydratedItemsByCartId(11L)).thenReturn(List.of());
+
+    CartResponse.CartSummary memberSummary = cartService.getSummary(userPublicId, null);
+    assertThat(memberSummary.itemCount()).isZero();
+    assertThat(memberSummary.estimatedTotal()).isZero();
+    verify(cart, never()).applyPromotion(nullable(Promotion.class));
+    verify(cartRepository, never()).saveAndFlush(any());
+
+    GuestCartData emptyGuestWithPromo = new GuestCartData("SALE10", NOW, List.of());
+    when(guestCartRedisRepository.validateOptionalToken(GUEST_TOKEN)).thenReturn(GUEST_TOKEN);
+    when(guestCartRedisRepository.findAndTouch(GUEST_TOKEN))
+        .thenReturn(Optional.of(emptyGuestWithPromo));
+
+    CartResponse.CartSummary guestSummary = cartService.getSummary(null, GUEST_TOKEN);
+    assertThat(guestSummary.itemCount()).isZero();
+    assertThat(guestSummary.estimatedTotal()).isZero();
+    verify(guestCartRedisRepository, never()).save(any(), any());
   }
 
   @Test

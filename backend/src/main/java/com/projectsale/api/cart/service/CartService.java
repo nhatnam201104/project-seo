@@ -59,10 +59,10 @@ public class CartService {
   private final CartMapper cartMapper;
   private final CartPromotionEvaluator promotionEvaluator;
 
-  @Transactional
+  @Transactional(readOnly = true)
   public CartResponse.CartSummary getSummary(UUID userPublicId, String rawCartToken) {
     if (userPublicId != null) {
-      CartResponse.CartDetail detail = getMemberCartDetail(userPublicId);
+      CartResponse.CartDetail detail = getMemberCartDetail(userPublicId, false);
       return cartMapper.toSummary(detail);
     }
     String validToken = guestCartRedisRepository.validateOptionalToken(rawCartToken);
@@ -73,14 +73,14 @@ public class CartService {
     if (guestOpt.isEmpty()) {
       return cartMapper.emptySummary();
     }
-    CartResponse.CartDetail detail = hydrateGuestCart(validToken, guestOpt.get());
+    CartResponse.CartDetail detail = hydrateGuestCart(validToken, guestOpt.get(), false);
     return cartMapper.toSummary(detail);
   }
 
   @Transactional
   public CartResponse.CartDetail getCart(UUID userPublicId, String rawCartToken) {
     if (userPublicId != null) {
-      return getMemberCartDetail(userPublicId);
+      return getMemberCartDetail(userPublicId, true);
     }
     String validToken = guestCartRedisRepository.validateOptionalToken(rawCartToken);
     if (validToken == null) {
@@ -90,7 +90,7 @@ public class CartService {
     if (guestOpt.isEmpty()) {
       return cartMapper.emptyDetail();
     }
-    return hydrateGuestCart(validToken, guestOpt.get());
+    return hydrateGuestCart(validToken, guestOpt.get(), true);
   }
 
   @Transactional
@@ -425,12 +425,16 @@ public class CartService {
   }
 
   private CartResponse.CartDetail getMemberCartDetail(UUID userPublicId) {
+    return getMemberCartDetail(userPublicId, true);
+  }
+
+  private CartResponse.CartDetail getMemberCartDetail(UUID userPublicId, boolean persistAutoClear) {
     User user = requireUser(userPublicId);
     Optional<Cart> cartOpt = cartRepository.findWithPromotionByUserId(user.getId());
     if (cartOpt.isEmpty()) {
       return cartMapper.emptyDetail();
     }
-    return hydrateMemberCart(cartOpt.get());
+    return hydrateMemberCart(cartOpt.get(), persistAutoClear);
   }
 
   private CartResponse.CartDetail addMemberItem(
@@ -668,6 +672,10 @@ public class CartService {
   }
 
   private CartResponse.CartDetail hydrateMemberCart(Cart cart) {
+    return hydrateMemberCart(cart, true);
+  }
+
+  private CartResponse.CartDetail hydrateMemberCart(Cart cart, boolean persistAutoClear) {
     List<CartResponse.CartItemView> items = cartItemRepository
         .findHydratedItemsByCartId(cart.getId())
         .stream()
@@ -675,7 +683,7 @@ public class CartService {
         .toList();
 
     if (items.isEmpty()) {
-      if (cart.getAppliedPromotion() != null) {
+      if (persistAutoClear && cart.getAppliedPromotion() != null) {
         cart.applyPromotion(null);
         cartRepository.saveAndFlush(cart);
       }
@@ -692,7 +700,7 @@ public class CartService {
               cart.getAppliedPromotion(), cart.getAppliedPromotion().getCode(), subtotal);
       appliedPromotion = evaluation.appliedPromotion();
       promotionNotice = evaluation.promotionNotice();
-      if (evaluation.shouldClear()) {
+      if (persistAutoClear && evaluation.shouldClear()) {
         cart.applyPromotion(null);
         cartRepository.saveAndFlush(cart);
       }
@@ -703,9 +711,14 @@ public class CartService {
   }
 
   private CartResponse.CartDetail hydrateGuestCart(String validToken, GuestCartData data) {
+    return hydrateGuestCart(validToken, data, true);
+  }
+
+  private CartResponse.CartDetail hydrateGuestCart(
+      String validToken, GuestCartData data, boolean persistAutoClear) {
     List<CartResponse.CartItemView> items = hydrateGuestItems(data.items());
     if (items.isEmpty()) {
-      if (data.appliedPromotionCode() != null) {
+      if (persistAutoClear && data.appliedPromotionCode() != null) {
         guestCartRedisRepository.save(validToken, new GuestCartData(null, Instant.now(), List.of()));
       }
       return cartMapper.buildCartDetail(null, validToken, items, null, null, data.updatedAt());
@@ -721,7 +734,7 @@ public class CartService {
           promotionEvaluator.evaluateExisting(promotion, storedCode, subtotal);
       appliedPromotion = evaluation.appliedPromotion();
       promotionNotice = evaluation.promotionNotice();
-      if (evaluation.shouldClear()) {
+      if (persistAutoClear && evaluation.shouldClear()) {
         guestCartRedisRepository.save(
             validToken, new GuestCartData(null, Instant.now(), data.items()));
       }
