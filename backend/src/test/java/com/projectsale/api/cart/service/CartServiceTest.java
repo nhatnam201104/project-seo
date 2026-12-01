@@ -540,6 +540,7 @@ class CartServiceTest {
     when(promo.getValue()).thenReturn(value);
     when(promo.getMinValue()).thenReturn(minValue);
     when(promo.getStatus()).thenReturn(StatusEnum.ACTIVE);
+    when(promo.getUsageLimit()).thenReturn(null);
     when(promo.getUsedCount()).thenReturn(0);
     return promo;
   }
