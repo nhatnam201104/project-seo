@@ -45,7 +45,11 @@ public final class PublicEndpoints {
   public static final String[] PUBLIC_GET = {
       "/api/v1/brands",
       "/api/v1/brands/*",
-      "/api/v1/brands/id/*"
+      "/api/v1/brands/id/*",
+      "/api/v1/categories",
+      "/api/v1/categories/tree",
+      "/api/v1/categories/*",
+      "/api/v1/categories/id/*"
   };
 
   /** Gộp toàn bộ whitelist cho {@code permitAll()}. */

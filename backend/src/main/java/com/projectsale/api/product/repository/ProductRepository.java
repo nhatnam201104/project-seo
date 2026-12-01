@@ -37,4 +37,32 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
       """)
   List<BrandProductCount> countByBrandIdsAndStatus(
       @Param("brandIds") Collection<Long> brandIds, @Param("status") StatusEnum status);
+
+  interface CategoryProductCount {
+    Long getCategoryId();
+
+    long getProductCount();
+  }
+
+  long countByCategoryIdAndDeletedAtIsNull(Long categoryId);
+
+  long countByCategoryIdAndStatusAndDeletedAtIsNull(Long categoryId, StatusEnum status);
+
+  @Query("""
+      select p.category.id as categoryId, count(p.id) as productCount
+      from Product p
+      where p.category.id in :categoryIds and p.deletedAt is null
+      group by p.category.id
+      """)
+  List<CategoryProductCount> countActiveAndInactiveByCategoryIds(
+      @Param("categoryIds") Collection<Long> categoryIds);
+
+  @Query("""
+      select p.category.id as categoryId, count(p.id) as productCount
+      from Product p
+      where p.category.id in :categoryIds and p.status = :status and p.deletedAt is null
+      group by p.category.id
+      """)
+  List<CategoryProductCount> countByCategoryIdsAndStatus(
+      @Param("categoryIds") Collection<Long> categoryIds, @Param("status") StatusEnum status);
 }
