@@ -1,11 +1,15 @@
 import { Link } from "react-router";
 import type { ReactNode } from "react";
+import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
 import {
   POLICY_PAGES,
   STORE_ABOUT,
-  STORE_CATEGORIES,
   STORE_CONTACT,
 } from "./storefront-content";
+
+type StorefrontFooterProps = {
+  categories?: ReadonlyArray<CategoryTreeNode>;
+};
 
 type FooterColumnProps = {
   id: string;
@@ -23,8 +27,8 @@ function FooterColumn({ id, title, className, children }: FooterColumnProps) {
   );
 }
 
-export function StorefrontFooter() {
-  const productGroups = STORE_CATEGORIES.filter((group) => group.slug);
+export function StorefrontFooter({ categories = [] }: StorefrontFooterProps) {
+  const topCategories = categories.slice(0, 6);
 
   return (
     <footer className="sf-footer">
@@ -72,15 +76,15 @@ export function StorefrontFooter() {
           className="sf-footer__col--category"
         >
           <ul>
-            {productGroups.map((group) => (
-              <li key={group.slug}>
-                <Link to={`/products?category=${group.slug}`}>
-                  {group.title}
+            {topCategories.map((category) => (
+              <li key={category.id}>
+                <Link to={`/categories/${encodeURIComponent(category.slug)}`}>
+                  {category.name}
                 </Link>
               </li>
             ))}
             <li>
-              <Link to="/products?sort=new">New arrivals</Link>
+              <Link to="/categories">Tất cả danh mục</Link>
             </li>
           </ul>
         </FooterColumn>

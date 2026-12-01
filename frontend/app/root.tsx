@@ -9,17 +9,43 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import * as categoryApi from "~/features/admin-categories/api/category.api";
+import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
 import { getAuth } from "~/lib/auth.server";
+import { createPublicServerApi } from "~/lib/http.server";
 import { useAuthStore } from "~/stores";
 import "./app.css";
 
-/**
- * Root loader: cung cấp user (nếu có) cho TOÀN app từ session server. Đây là
- * nguồn để đồng bộ auth store phía client (chỉ để hiển thị/điều hướng).
- */
+const NAV_CATEGORIES_TIMEOUT_MS = 2000;
+
+function createNavSignal(requestSignal: AbortSignal): AbortSignal {
+  if (typeof AbortSignal.timeout !== "function") {
+    return requestSignal;
+  }
+  const timeoutSignal = AbortSignal.timeout(NAV_CATEGORIES_TIMEOUT_MS);
+  return typeof AbortSignal.any === "function"
+    ? AbortSignal.any([requestSignal, timeoutSignal])
+    : timeoutSignal;
+}
+
 export async function loader({ request, context }: Route.LoaderArgs) {
   const auth = await getAuth(request, context);
-  return { user: auth.user };
+  const { pathname } = new URL(request.url);
+  let navCategories: CategoryTreeNode[] = [];
+
+  if (!pathname.startsWith("/admin")) {
+    try {
+      const api = createPublicServerApi(request, context);
+      navCategories = await categoryApi.getCategoryTree(
+        api,
+        createNavSignal(request.signal),
+      );
+    } catch {
+      navCategories = [];
+    }
+  }
+
+  return { user: auth.user, navCategories };
 }
 
 export const links: Route.LinksFunction = () => [

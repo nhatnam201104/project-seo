@@ -45,7 +45,6 @@ function CategoryFormBody({
       image_url: category?.image_url ?? "",
       meta_title: category?.meta_title ?? "",
       meta_description: category?.meta_description ?? "",
-      sort_order: category ? String(category.sort_order) : "0",
       status: category?.status ?? "ACTIVE",
     }),
     [category],
@@ -141,54 +140,27 @@ function CategoryFormBody({
         ) : null}
       </div>
 
-      <div className="adm-cat-grid-2">
-        <div className="adm-cat-field">
-          <label htmlFor="cat-sort-order">Thứ tự hiển thị</label>
-          <input
-            id="cat-sort-order"
-            type="number"
-            min={0}
-            max={9999}
-            step={1}
-            aria-invalid={Boolean(fieldError("sort_order"))}
-            aria-describedby={
-              fieldError("sort_order") ? "cat-sort-order-error" : undefined
-            }
-            {...form.register("sort_order")}
-          />
-          {fieldError("sort_order") ? (
-            <p
-              id="cat-sort-order-error"
-              className="adm-cat-field-error"
-              role="alert"
-            >
-              {fieldError("sort_order")}
-            </p>
-          ) : null}
-        </div>
-
-        <div className="adm-cat-field">
-          <label htmlFor="cat-status">Trạng thái</label>
-          <select
-            id="cat-status"
-            aria-invalid={Boolean(fieldError("status"))}
-            aria-describedby={
-              fieldError("status") ? "cat-status-error" : undefined
-            }
-            {...form.register("status")}
-          >
-            {CATEGORY_STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {fieldError("status") ? (
-            <p id="cat-status-error" className="adm-cat-field-error" role="alert">
-              {fieldError("status")}
-            </p>
-          ) : null}
-        </div>
+      <div className="adm-cat-field">
+        <label htmlFor="cat-status">Trạng thái</label>
+        <select
+          id="cat-status"
+          aria-invalid={Boolean(fieldError("status"))}
+          aria-describedby={
+            fieldError("status") ? "cat-status-error" : undefined
+          }
+          {...form.register("status")}
+        >
+          {CATEGORY_STATUS_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {fieldError("status") ? (
+          <p id="cat-status-error" className="adm-cat-field-error" role="alert">
+            {fieldError("status")}
+          </p>
+        ) : null}
       </div>
 
       <div className="adm-cat-field">
@@ -307,7 +279,7 @@ export function CategoryFormDrawer({
       description={
         mode === "create"
           ? "Slug được tự động sinh từ tên và cố định sau khi tạo."
-          : "Cập nhật thông tin, thứ tự, trạng thái hoặc chuyển nhánh danh mục."
+          : "Cập nhật thông tin, trạng thái hoặc chuyển nhánh danh mục."
       }
       onClose={onClose}
     >

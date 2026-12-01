@@ -1,26 +1,7 @@
-/**
- * Nội dung dùng chung cho header + footer storefront.
- * Đổi chữ/link ở đây, không sửa trong component.
- */
-
-export interface StoreCategoryGroup {
-  title: string;
-  /** Có slug = nhóm sản phẩm thật (lọc được ở /products); không có = nhóm khám phá */
-  slug?: string;
-  links: readonly string[];
-}
-
 export interface PolicyPage {
   slug: string;
   title: string;
 }
-
-export const STORE_CATEGORIES: readonly StoreCategoryGroup[] = [
-  { title: "Eyeglasses", slug: "eyeglasses", links: ["Acetate", "Titanium", "Metal"] },
-  { title: "Sunglasses", slug: "sunglasses", links: ["Classic", "Sport", "Polarized"] },
-  { title: "Lenses", slug: "lenses", links: ["Blue-light", "Prescription", "Photochromic"] },
-  { title: "Discover", links: ["New arrivals", "Best sellers", "Face-shape guide"] },
-];
 
 export const POLICY_PAGES: readonly PolicyPage[] = [
   { slug: "doi-tra", title: "Chính sách đổi trả" },
@@ -36,11 +17,10 @@ export const STORE_ABOUT = {
   links: [
     { label: "Về ProjectSale", href: "/#manifesto" },
     { label: "Thương hiệu", href: "/brands" },
-    { label: "Tất cả sản phẩm", href: "/products" },
+    { label: "Danh mục sản phẩm", href: "/categories" },
   ],
 } as const;
 
-// TODO: thay bằng thông tin liên hệ thật của cửa hàng (hiện là placeholder).
 export const STORE_CONTACT = {
   email: "hotro@projectsale.vn",
   phone: { display: "0900 000 000", tel: "+84900000000" },

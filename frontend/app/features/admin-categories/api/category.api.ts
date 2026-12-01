@@ -1,46 +1,81 @@
-import type {
-  ApiEnvelope,
-  AxiosInstance,
-  Page,
-  PageParams,
-} from "~/core/api";
+import type { ApiEnvelope, AxiosInstance, Page } from "~/core/api";
 import { unwrapData, unwrapPage } from "~/core/api";
 import { CATEGORY_ENDPOINTS } from "./category.endpoints";
 import type {
   AdminCategory,
   AdminCategoryInput,
+  AdminCategoryListParams,
   AdminCategoryNode,
   CategoryDetail,
+  CategoryItem,
+  CategoryListParams,
   CategoryStatus,
-  CategorySummary,
-  CategoryTree,
+  CategoryTreeNode,
 } from "./category.types";
 
-export type AdminCategoryListParams = PageParams & {
-  status?: CategoryStatus;
-};
+export type { AdminCategoryListParams, CategoryListParams };
 
-export async function listPublicCategories(
+export async function listCategories(
   client: AxiosInstance,
-  params?: PageParams,
+  params?: CategoryListParams,
   signal?: AbortSignal,
-): Promise<Page<CategorySummary>> {
-  const res = await client.get<ApiEnvelope<CategorySummary[]>>(
-    CATEGORY_ENDPOINTS.publicCollection,
+): Promise<Page<CategoryItem>> {
+  const res = await client.get<ApiEnvelope<CategoryItem[]>>(
+    CATEGORY_ENDPOINTS.collection,
     { params, signal },
   );
   return unwrapPage(res.data);
 }
 
+export async function getCategoryTree(
+  client: AxiosInstance,
+  signal?: AbortSignal,
+  status?: CategoryStatus,
+): Promise<CategoryTreeNode[]> {
+  const res = await client.get<ApiEnvelope<CategoryTreeNode[]>>(
+    CATEGORY_ENDPOINTS.tree,
+    { params: status ? { status } : undefined, signal },
+  );
+  return unwrapData(res.data) ?? [];
+}
+
+export async function getCategoryById(
+  client: AxiosInstance,
+  id: string,
+  signal?: AbortSignal,
+): Promise<CategoryItem> {
+  const res = await client.get<ApiEnvelope<CategoryItem>>(
+    CATEGORY_ENDPOINTS.byId(id),
+    { signal },
+  );
+  return unwrapData(res.data);
+}
+
+export async function getCategoryBySlug(
+  client: AxiosInstance,
+  slug: string,
+  signal?: AbortSignal,
+): Promise<CategoryDetail> {
+  const res = await client.get<ApiEnvelope<CategoryDetail>>(
+    CATEGORY_ENDPOINTS.bySlug(slug),
+    { signal },
+  );
+  return unwrapData(res.data);
+}
+
+export async function listPublicCategories(
+  client: AxiosInstance,
+  params?: CategoryListParams,
+  signal?: AbortSignal,
+): Promise<Page<CategoryItem>> {
+  return listCategories(client, params, signal);
+}
+
 export async function getPublicCategoryTree(
   client: AxiosInstance,
   signal?: AbortSignal,
-): Promise<CategoryTree[]> {
-  const res = await client.get<ApiEnvelope<CategoryTree[]>>(
-    CATEGORY_ENDPOINTS.publicTree,
-    { signal },
-  );
-  return unwrapData(res.data) ?? [];
+): Promise<CategoryTreeNode[]> {
+  return getCategoryTree(client, signal);
 }
 
 export async function getPublicCategoryDetail(
@@ -48,11 +83,7 @@ export async function getPublicCategoryDetail(
   slug: string,
   signal?: AbortSignal,
 ): Promise<CategoryDetail> {
-  const res = await client.get<ApiEnvelope<CategoryDetail>>(
-    CATEGORY_ENDPOINTS.publicItem(slug),
-    { signal },
-  );
-  return unwrapData(res.data);
+  return getCategoryBySlug(client, slug, signal);
 }
 
 export async function listAdminCategories(
@@ -60,22 +91,15 @@ export async function listAdminCategories(
   params?: AdminCategoryListParams,
   signal?: AbortSignal,
 ): Promise<Page<AdminCategory>> {
-  const res = await client.get<ApiEnvelope<AdminCategory[]>>(
-    CATEGORY_ENDPOINTS.adminCollection,
-    { params, signal },
-  );
-  return unwrapPage(res.data);
+  return listCategories(client, params, signal);
 }
 
 export async function getAdminCategoryTree(
   client: AxiosInstance,
   signal?: AbortSignal,
+  status?: CategoryStatus,
 ): Promise<AdminCategoryNode[]> {
-  const res = await client.get<ApiEnvelope<AdminCategoryNode[]>>(
-    CATEGORY_ENDPOINTS.adminTree,
-    { signal },
-  );
-  return unwrapData(res.data) ?? [];
+  return getCategoryTree(client, signal, status);
 }
 
 export async function getAdminCategory(
@@ -83,11 +107,7 @@ export async function getAdminCategory(
   id: string,
   signal?: AbortSignal,
 ): Promise<AdminCategory> {
-  const res = await client.get<ApiEnvelope<AdminCategory>>(
-    CATEGORY_ENDPOINTS.adminItem(id),
-    { signal },
-  );
-  return unwrapData(res.data);
+  return getCategoryById(client, id, signal);
 }
 
 export async function createAdminCategory(
@@ -96,7 +116,7 @@ export async function createAdminCategory(
   signal?: AbortSignal,
 ): Promise<AdminCategory> {
   const res = await client.post<ApiEnvelope<AdminCategory>>(
-    CATEGORY_ENDPOINTS.adminCollection,
+    CATEGORY_ENDPOINTS.collection,
     body,
     { signal },
   );
@@ -110,7 +130,7 @@ export async function updateAdminCategory(
   signal?: AbortSignal,
 ): Promise<AdminCategory> {
   const res = await client.put<ApiEnvelope<AdminCategory>>(
-    CATEGORY_ENDPOINTS.adminItem(id),
+    CATEGORY_ENDPOINTS.item(id),
     body,
     { signal },
   );
@@ -122,5 +142,5 @@ export async function deleteAdminCategory(
   id: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  await client.delete(CATEGORY_ENDPOINTS.adminItem(id), { signal });
+  await client.delete(CATEGORY_ENDPOINTS.item(id), { signal });
 }

@@ -42,6 +42,14 @@ public enum ErrorCode {
   ADDRESS_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy địa chỉ"),
   BRAND_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thương hiệu"),
   BRAND_IN_USE(HttpStatus.CONFLICT, "Không thể xóa thương hiệu đang còn sản phẩm liên kết"),
+  CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy danh mục"),
+  CATEGORY_NAME_CONFLICT(HttpStatus.CONFLICT, "Tên danh mục đã tồn tại trong cùng danh mục cha"),
+  CATEGORY_DEPTH_EXCEEDED(HttpStatus.CONFLICT, "Cây danh mục chỉ hỗ trợ tối đa 3 cấp"),
+  CATEGORY_CYCLE_DETECTED(
+      HttpStatus.CONFLICT,
+      "Không thể chọn chính danh mục này hoặc danh mục con của nó làm danh mục cha"),
+  CATEGORY_HAS_CHILDREN(HttpStatus.CONFLICT, "Không thể xóa danh mục vì vẫn còn danh mục con"),
+  CATEGORY_IN_USE(HttpStatus.CONFLICT, "Không thể xóa danh mục vì vẫn còn sản phẩm đang liên kết"),
 
   ;
 

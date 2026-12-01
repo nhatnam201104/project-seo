@@ -153,8 +153,8 @@ export function CategoryManagement({
           <p className="adm-eyebrow">Taxonomy / Danh mục</p>
           <h1 id="admin-categories-heading">Quản lý danh mục</h1>
           <p>
-            Tổ chức cây danh mục sản phẩm tối đa 3 cấp, thứ tự hiển thị và
-            trạng thái công khai trên cửa hàng.
+            Tổ chức cây danh mục sản phẩm tối đa 3 cấp và trạng thái công khai
+            trên cửa hàng.
           </p>
         </div>
         <div className="adm-management__summary" aria-label="Tổng số danh mục">
@@ -279,7 +279,6 @@ export function CategoryManagement({
                 <th>Tên danh mục</th>
                 <th>Slug</th>
                 <th>Trạng thái</th>
-                <th>Thứ tự</th>
                 <th>Cập nhật</th>
                 <th>
                   <span className="adm-visually-hidden">Thao tác</span>
@@ -319,9 +318,6 @@ export function CategoryManagement({
                     <AdminStatusBadge
                       status={CATEGORY_STATUS_MAP[row.node.status]}
                     />
-                  </td>
-                  <td data-label="Thứ tự" className="adm-cat-order">
-                    {row.node.sort_order}
                   </td>
                   <td data-label="Cập nhật">
                     {formatDateTime(row.node.updated_at ?? row.node.created_at)}

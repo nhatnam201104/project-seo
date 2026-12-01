@@ -1,10 +1,11 @@
 import { Form, Link } from "react-router";
 import { useEffect, useRef, useState } from "react";
+import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
 import type { AuthUser } from "~/features/auth/api/auth.types";
-import { STORE_CATEGORIES } from "./storefront-content";
 
 type StorefrontHeaderProps = {
   user: AuthUser | null;
+  categories?: ReadonlyArray<CategoryTreeNode>;
   overlay?: boolean;
 };
 
@@ -19,7 +20,11 @@ function Icon({ name }: { name: "search" | "cart" | "menu" | "close" | "user" })
   return <svg className="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">{paths[name]}</svg>;
 }
 
-export function StorefrontHeader({ user, overlay = false }: StorefrontHeaderProps) {
+export function StorefrontHeader({
+  user,
+  categories = [],
+  overlay = false,
+}: StorefrontHeaderProps) {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -55,6 +60,7 @@ export function StorefrontHeader({ user, overlay = false }: StorefrontHeaderProp
   }, [searchOpen]);
 
   const displayName = user?.full_name?.trim().split(/\s+/).at(-1) ?? user?.email.split("@")[0];
+  const topCategories = categories.slice(0, 4);
 
   return (
     <header ref={rootRef} className={`sf-header${overlay ? " sf-header--overlay" : ""}`}>
@@ -112,15 +118,57 @@ export function StorefrontHeader({ user, overlay = false }: StorefrontHeaderProp
       {categoryOpen ? (
         <div id="category-menu" className="sf-mega-menu">
           <div className="sf-mega-menu__grid">
-            {STORE_CATEGORIES.map((group) => (
-              <section key={group.title} aria-labelledby={`category-${group.title}`}>
-                <h2 id={`category-${group.title}`}>{group.title}</h2>
-                {group.links.map((label) => <Link key={label} to={`/products?category=${encodeURIComponent(label.toLowerCase())}`} onClick={() => setCategoryOpen(false)}>{label}</Link>)}
+            {topCategories.length > 0 ? (
+              topCategories.map((root) => (
+                <section key={root.id} aria-labelledby={`category-${root.id}`}>
+                  <h2 id={`category-${root.id}`}>
+                    <Link
+                      to={`/categories/${encodeURIComponent(root.slug)}`}
+                      onClick={() => setCategoryOpen(false)}
+                    >
+                      {root.name}
+                    </Link>
+                  </h2>
+                  {root.children.length > 0 ? (
+                    root.children.map((child) => (
+                      <Link
+                        key={child.id}
+                        to={`/categories/${encodeURIComponent(child.slug)}`}
+                        onClick={() => setCategoryOpen(false)}
+                      >
+                        {child.name}
+                      </Link>
+                    ))
+                  ) : (
+                    <Link
+                      to={`/categories/${encodeURIComponent(root.slug)}`}
+                      onClick={() => setCategoryOpen(false)}
+                    >
+                      Xem danh mục →
+                    </Link>
+                  )}
+                </section>
+              ))
+            ) : (
+              <section aria-labelledby="category-fallback">
+                <h2 id="category-fallback">Danh mục sản phẩm</h2>
+                <Link to="/categories" onClick={() => setCategoryOpen(false)}>
+                  Khám phá tất cả danh mục →
+                </Link>
               </section>
-            ))}
-            <Link className="sf-mega-menu__feature" to="/products?sort=new" onClick={() => setCategoryOpen(false)}>
-              <img src="/landing/panel-shell-800.webp" alt="Bộ sưu tập kính mới" />
-              <span><small>FEATURED / 2026</small>NEW PERSPECTIVES →</span>
+            )}
+            <Link
+              className="sf-mega-menu__feature"
+              to="/categories"
+              onClick={() => setCategoryOpen(false)}
+            >
+              <img src="/landing/panel-shell-800.webp" alt="Danh mục sản phẩm ProjectSale" />
+              <span>
+                <small>CATEGORIES / PROJECTSALE</small>
+                {topCategories.length > 0
+                  ? "Khám phá tất cả danh mục →"
+                  : "Tất cả danh mục →"}
+              </span>
             </Link>
           </div>
         </div>
