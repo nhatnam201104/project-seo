@@ -90,10 +90,14 @@ public class CategoryService {
     Map<Long, Long> productCounts = loadProductCounts(categoryIds, admin);
     Map<Long, UUID> parentPublicIds = loadParentPublicIds(content);
 
-    return categoryPage.map(category -> categoryMapper.toItem(
-        category,
-        parentPublicIds.get(category.parentInternalId()),
-        productCounts.getOrDefault(category.getId(), 0L)));
+    return categoryPage.map(category -> {
+      Long parentInternalId = category.parentInternalId();
+      UUID parentPublicId = parentInternalId == null ? null : parentPublicIds.get(parentInternalId);
+      return categoryMapper.toItem(
+          category,
+          parentPublicId,
+          productCounts.getOrDefault(category.getId(), 0L));
+    });
   }
 
   @Transactional(readOnly = true)

@@ -90,6 +90,30 @@ class CategoryServiceTest {
 
   @Test
   @SuppressWarnings("unchecked")
+  void listForGuestWithRootOnlyPageReturnsNullParentIdWithoutParentLookup() {
+    Category root = category(1L, "/1/", "Mắt kính", "mat-kinh", StatusEnum.ACTIVE);
+    when(categoryRepository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(root)));
+    ProductRepository.CategoryProductCount row = mock(ProductRepository.CategoryProductCount.class);
+    when(row.getCategoryId()).thenReturn(1L);
+    when(row.getProductCount()).thenReturn(4L);
+    when(productRepository.countByCategoryIdsAndStatus(List.of(1L), StatusEnum.ACTIVE))
+        .thenReturn(List.of(row));
+
+    Page<CategoryResponse.Item> result = categoryService.list(null, null, null, 0, 20);
+
+    assertThat(result.getContent()).hasSize(1);
+    CategoryResponse.Item item = result.getContent().get(0);
+    assertThat(item.slug()).isEqualTo("mat-kinh");
+    assertThat(item.parentId()).isNull();
+    assertThat(item.depth()).isEqualTo(1);
+    assertThat(item.productCount()).isEqualTo(4L);
+    verify(categoryRepository, never()).findAllByIdIn(any());
+    verify(productRepository).countByCategoryIdsAndStatus(List.of(1L), StatusEnum.ACTIVE);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
   void listForAdminSupportsInactiveFilterAndCountsAllNonDeletedProducts() {
     authenticateAs("ROLE_ADMIN");
     Category hidden = category(2L, "/2/", "Phụ kiện cũ", "phu-kien-cu", StatusEnum.INACTIVE);
@@ -105,8 +129,11 @@ class CategoryServiceTest {
         categoryService.list("phu", "INACTIVE", "updatedAt,desc", 0, 10);
 
     assertThat(result.getContent()).hasSize(1);
+    assertThat(result.getContent().get(0).parentId()).isNull();
+    assertThat(result.getContent().get(0).depth()).isEqualTo(1);
     assertThat(result.getContent().get(0).status()).isEqualTo(StatusEnum.INACTIVE);
     assertThat(result.getContent().get(0).productCount()).isEqualTo(3L);
+    verify(categoryRepository, never()).findAllByIdIn(any());
     verify(productRepository).countActiveAndInactiveByCategoryIds(List.of(2L));
   }
 
