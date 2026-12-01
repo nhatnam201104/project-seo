@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { data, Link, useLocation, useSearchParams } from "react-router";
 import type { Route } from "./+types/account";
 import { requireUser } from "~/lib/auth.server";
@@ -6,6 +6,10 @@ import { isEndpointMissing } from "~/lib/action-error.server";
 import { AccountShell, PageHeading } from "~/components/store/AccountShell";
 import * as addressApi from "~/features/address/api/address.api";
 import type { Address } from "~/features/address/api/address.types";
+import * as cartApi from "~/features/cart/api/cart.api";
+import type { SavedItem } from "~/features/cart/api/cart.types";
+import { SavedForLaterSection } from "~/features/cart/components/SavedForLaterSection";
+import { useOptionalCart } from "~/features/cart/context/CartProvider";
 
 type AccountTab = "overview" | "orders" | "saved";
 
@@ -30,48 +34,87 @@ function OrdersPanel({ heading }: { heading: string }) {
   );
 }
 
-function SavedPanel() {
-  return (
-    <section className="sp-panel sp-orders" aria-labelledby="saved-panel">
-      <h2 id="saved-panel">Sản phẩm đã lưu</h2>
-      <div className="sp-orders__empty">
-        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20.5 4.9 13.4a4.8 4.8 0 0 1 6.8-6.8L12 7l.3-.4a4.8 4.8 0 0 1 6.8 6.8L12 20.5Z" /></svg>
-        <p className="sp-panel__name">Chưa có sản phẩm đã lưu</p>
-        <p>Các sản phẩm bạn lưu lại sẽ hiển thị tại đây để tiện theo dõi.</p>
-        <Link className="sp-btn sp-btn--sm" to="/products">Khám phá sản phẩm</Link>
-      </div>
-    </section>
-  );
-}
-
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Tài khoản — ProjectSale" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  // requireUser → ném redirect /login nếu chưa đăng nhập.
   const auth = await requireUser(request, context);
   const me = auth.user;
 
   let addresses: Address[] = [];
-  try {
-    addresses = await addressApi.listAddresses(auth.client, request.signal);
-  } catch (error) {
-    // Backend chưa có endpoint địa chỉ: Overview vẫn hiển thị, chỉ thiếu mục địa chỉ.
-    if (!isEndpointMissing(error)) throw error;
-  }
+  let savedItems: SavedItem[] = [];
+
+  const addressTask = (async () => {
+    try {
+      addresses = await addressApi.listAddresses(auth.client, request.signal);
+    } catch (error) {
+      if (!isEndpointMissing(error)) throw error;
+    }
+  })();
+
+  const savedTask = (async () => {
+    try {
+      savedItems = await cartApi.getSavedItems(auth.client, request.signal);
+    } catch {
+      savedItems = [];
+    }
+  })();
+
+  await Promise.all([addressTask, savedTask]);
+
   const defaultAddress = addresses.find((a) => a.is_default) ?? addresses[0] ?? null;
 
-  // Nếu vừa refresh, ghi token mới vào session cookie (Set-Cookie).
   const setCookie = await auth.commit();
   return data(
-    { me, defaultAddress, addressCount: addresses.length },
+    { me, defaultAddress, addressCount: addresses.length, savedItems },
     setCookie ? { headers: { "Set-Cookie": setCookie } } : undefined,
   );
 }
 
 export default function Account({ loaderData }: Route.ComponentProps) {
-  const { me, defaultAddress, addressCount } = loaderData;
+  const { me, defaultAddress, addressCount, savedItems: initialSavedItems } = loaderData;
+  const cart = useOptionalCart();
+  const hydrateSavedItems = cart?.hydrateSavedItems;
+  const [localSavedItems, setLocalSavedItems] = useState<SavedItem[]>(
+    () => initialSavedItems ?? [],
+  );
+
+  useEffect(() => {
+    const nextSaved = initialSavedItems ?? [];
+    setLocalSavedItems(nextSaved);
+    hydrateSavedItems?.(nextSaved);
+  }, [initialSavedItems, hydrateSavedItems]);
+
+  const savedItems = cart?.savedItems ?? localSavedItems;
+
+  const handleMoveToCart = async (
+    productId: string,
+    variantId?: string | null,
+  ) => {
+    if (!cart) return;
+    const res = await cart.moveSavedToCart(productId, variantId);
+    if (res.ok) {
+      if (res.savedItems) {
+        setLocalSavedItems(res.savedItems);
+      } else {
+        setLocalSavedItems((current) =>
+          current.filter((item) => item.product_id !== productId),
+        );
+      }
+    }
+  };
+
+  const handleRemoveSaved = async (productId: string) => {
+    if (!cart) return;
+    const res = await cart.removeSavedItem(productId);
+    if (res.ok) {
+      setLocalSavedItems((current) =>
+        current.filter((item) => item.product_id !== productId),
+      );
+    }
+  };
+
   const firstName = me.full_name?.trim().split(/\s+/).at(-1) ?? me.email.split("@")[0] ?? "bạn";
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -108,14 +151,23 @@ export default function Account({ loaderData }: Route.ComponentProps) {
 
       <div className="sp-overview">
         {activeTab === "saved" ? (
-          <SavedPanel />
+          <SavedForLaterSection
+            items={savedItems}
+            isAuthenticated
+            mode="account"
+            pendingKeys={cart?.pendingKeys}
+            onMoveToCart={(productId, variantId) =>
+              void handleMoveToCart(productId, variantId)
+            }
+            onRemoveSaved={(productId) => void handleRemoveSaved(productId)}
+          />
         ) : activeTab === "orders" ? (
           <OrdersPanel heading="Đơn hàng của bạn" />
         ) : (
           <>
             <div className="sp-stats">
               <Link to="/account?tab=orders" preventScrollReset><b>0</b><span>Đơn hàng</span><em>Xem đơn hàng →</em></Link>
-              <Link to="/account?tab=saved" preventScrollReset><b>0</b><span>Đã lưu</span><em>Xem đã lưu →</em></Link>
+              <Link to="/account?tab=saved" preventScrollReset><b>{savedItems.length}</b><span>Đã lưu</span><em>Xem đã lưu →</em></Link>
               <Link to="/account/addresses"><b>{addressCount}</b><span>Địa chỉ</span><em>Quản lý địa chỉ →</em></Link>
             </div>
 

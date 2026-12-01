@@ -73,6 +73,8 @@ export async function action({ request, context }: Route.ActionArgs) {
       remember: form.get("remember") === "on",
       headers,
       redirectTo: String(form.get("redirectTo") ?? "/account"),
+      request,
+      context,
     });
   } catch (error) {
     if (isPendingAccountError(error)) {

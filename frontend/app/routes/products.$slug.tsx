@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { data, isRouteErrorResponse, Link } from "react-router";
 import type { Route } from "./+types/products.$slug";
 import { ProductDetailPage } from "~/components/storefront/product/ProductDetailPage";
+import { useOptionalCart } from "~/features/cart/context/CartProvider";
 import { getProductDetail, getProductReviews } from "~/features/product/api/product.api";
 import type { ProductVariant } from "~/features/product/api/product.types";
 import {
@@ -9,6 +11,7 @@ import {
 } from "~/features/product/lib/product-meta";
 import { resolveRequestOrigin } from "~/features/storefront-brands/lib/storefront-brand-query";
 import { createPublicServerApi } from "~/lib/http.server";
+import { useNotificationStore } from "~/stores/notification.store";
 import "~/components/storefront/product/product.css";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -46,14 +49,34 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 export default function ProductDetailRoute({
   loaderData,
 }: Route.ComponentProps) {
-  const handleAddToCart = (_variant: ProductVariant) => undefined;
+  const cart = useOptionalCart();
+  const pushToast = useNotificationStore((s) => s.push);
+  const [adding, setAdding] = useState(false);
+
+  const handleAddToCart = async (variant: ProductVariant, quantity: number) => {
+    if (!cart || adding) return;
+    setAdding(true);
+    const result = await cart.addItem(variant.id, quantity);
+    setAdding(false);
+    if (result.ok) {
+      pushToast("success", "Đã thêm vào giỏ", {
+        label: "Xem giỏ",
+        onClick: () => cart.openDrawer(),
+        to: "/cart",
+      });
+    } else if (result.error) {
+      pushToast("error", result.error);
+    }
+  };
+
   const { product, reviews } = loaderData;
   return (
     <ProductDetailPage
       key={product.id}
       product={product}
       reviews={reviews}
-      onAddToCart={handleAddToCart}
+      onAddToCart={(variant, quantity) => void handleAddToCart(variant, quantity)}
+      adding={adding}
     />
   );
 }

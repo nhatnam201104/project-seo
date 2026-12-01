@@ -2,27 +2,33 @@ import { create } from "zustand";
 
 export type ToastKind = "success" | "error" | "info";
 
+export type ToastAction = {
+  label: string;
+  onClick?: () => void;
+  to?: string;
+};
+
 export type Toast = {
   id: string;
   kind: ToastKind;
   message: string;
+  action?: ToastAction;
 };
 
-/** Toast/thông báo toàn cục phía client. Không persist. */
 type NotificationState = {
   toasts: Toast[];
-  push: (kind: ToastKind, message: string) => void;
+  push: (kind: ToastKind, message: string, action?: ToastAction) => void;
   dismiss: (id: string) => void;
   clear: () => void;
 };
 
 export const useNotificationStore = create<NotificationState>((set) => ({
   toasts: [],
-  push: (kind, message) =>
+  push: (kind, message, action) =>
     set((s) => ({
       toasts: [
         ...s.toasts,
-        { id: crypto.randomUUID(), kind, message },
+        { id: crypto.randomUUID(), kind, message, action },
       ],
     })),
   dismiss: (id) =>

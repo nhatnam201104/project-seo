@@ -26,9 +26,10 @@ export default [
     route("categories/:slug", "routes/categories.$slug.tsx"),
     route("products", "routes/products.tsx"),
     route("products/:slug", "routes/products.$slug.tsx"),
+    route("cart", "routes/cart.tsx"),
   ]),
 
-  // Resource route: chỉ action/redirect, không cần UI shell.
+  route("api/cart", "routes/api.cart.tsx"),
   route("logout", "routes/logout.tsx"),
   // Đăng nhập Google: bắt đầu vòng OAuth và nhận mã trao tay từ backend.
   route("auth/google", "routes/auth.google.tsx"),

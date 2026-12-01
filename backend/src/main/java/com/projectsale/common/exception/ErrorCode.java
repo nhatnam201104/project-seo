@@ -53,6 +53,24 @@ public enum ErrorCode {
   PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm"),
   PRODUCT_SKU_CONFLICT(HttpStatus.CONFLICT, "Mã SKU đã tồn tại trong hệ thống"),
   PRODUCT_VARIANT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể sản phẩm"),
+  INVALID_CART_TOKEN(HttpStatus.BAD_REQUEST, "Mã phiên giỏ hàng không hợp lệ"),
+  CART_QUANTITY_INVALID(HttpStatus.BAD_REQUEST, "Số lượng sản phẩm phải từ 1 đến 99"),
+  CART_ITEM_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "Giỏ hàng đã đạt giới hạn tối đa 50 sản phẩm"),
+  CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm trong giỏ hàng"),
+  VARIANT_UNAVAILABLE(HttpStatus.CONFLICT, "Sản phẩm hoặc phiên bản này hiện ngừng kinh doanh"),
+  INSUFFICIENT_STOCK(HttpStatus.CONFLICT, "Số lượng vượt quá tồn kho hiện có"),
+  PROMOTION_NOT_FOUND(HttpStatus.NOT_FOUND, "Mã giảm giá không tồn tại"),
+  PROMOTION_INACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Mã giảm giá hiện không còn hiệu lực"),
+  PROMOTION_NOT_STARTED(HttpStatus.UNPROCESSABLE_ENTITY, "Mã giảm giá chưa đến thời gian áp dụng"),
+  PROMOTION_EXPIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Mã giảm giá đã hết hạn"),
+  PROMOTION_USAGE_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY, "Mã giảm giá đã hết lượt sử dụng"),
+  PROMOTION_MIN_ORDER_NOT_MET(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã giảm giá"),
+  CART_EMPTY_FOR_PROMOTION(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      "Giỏ hàng trống, không thể áp dụng mã giảm giá"),
+  SAVED_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm trong danh sách đã lưu"),
 
   ;
 
