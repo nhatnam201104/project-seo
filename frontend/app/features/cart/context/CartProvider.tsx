@@ -137,6 +137,7 @@ async function fetchCartDetail(signal?: AbortSignal): Promise<CartActionResponse
 }
 
 type CartProviderProps = {
+  sessionKey?: string;
   initialSummary?: CartSummary;
   initialDetail?: CartDetail | null;
   initialSavedItems?: SavedItem[] | null;
@@ -146,6 +147,7 @@ type CartProviderProps = {
 };
 
 export function CartProvider({
+  sessionKey,
   initialSummary = EMPTY_CART_SUMMARY,
   initialDetail = null,
   initialSavedItems = null,
@@ -153,6 +155,9 @@ export function CartProvider({
   debounceMs = QUANTITY_DEBOUNCE_MS,
   children,
 }: CartProviderProps) {
+  const resolvedSessionKey =
+    sessionKey ?? (isAuthenticated ? "authenticated" : "guest");
+  const [activeSessionKey, setActiveSessionKey] = useState(resolvedSessionKey);
   const [summary, setSummary] = useState<CartSummary>(initialSummary);
   const [detail, setDetail] = useState<CartDetail | null>(initialDetail);
   const [savedItems, setSavedItems] = useState<SavedItem[] | null>(
@@ -163,16 +168,47 @@ export function CartProvider({
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [pendingKeys, setPendingKeys] = useState<Record<string, boolean>>({});
 
+  if (activeSessionKey !== resolvedSessionKey) {
+    setActiveSessionKey(resolvedSessionKey);
+    setSummary(initialSummary);
+    setDetail(null);
+    setSavedItems(null);
+    setDrawerOpen(false);
+    setDrawerLoading(false);
+    setDrawerError(null);
+    setPendingKeys({});
+  }
+
   const pushToast = useNotificationStore((s) => s.push);
   const confirmedDetailRef = useRef<CartDetail | null>(initialDetail);
   const confirmedSummaryRef = useRef<CartSummary>(initialSummary);
   const detailRef = useRef<CartDetail | null>(initialDetail);
   const debouncerRef = useRef(createQuantityDebouncer(debounceMs));
   const drawerAbortRef = useRef<AbortController | null>(null);
+  const prevSessionKeyRef = useRef(resolvedSessionKey);
+  const detailSessionKeyRef = useRef(resolvedSessionKey);
+  const sessionEpochRef = useRef(0);
 
   useEffect(() => {
     detailRef.current = detail;
   }, [detail]);
+
+  useEffect(() => {
+    if (prevSessionKeyRef.current === resolvedSessionKey) {
+      return;
+    }
+    prevSessionKeyRef.current = resolvedSessionKey;
+    sessionEpochRef.current += 1;
+    debouncerRef.current.cancelAll();
+    drawerAbortRef.current?.abort();
+    drawerAbortRef.current = null;
+    if (detailSessionKeyRef.current !== resolvedSessionKey) {
+      confirmedDetailRef.current = null;
+      detailRef.current = null;
+      detailSessionKeyRef.current = resolvedSessionKey;
+    }
+    confirmedSummaryRef.current = initialSummary;
+  }, [resolvedSessionKey, initialSummary]);
 
   useEffect(() => {
     setSummary(initialSummary);
@@ -199,14 +235,18 @@ export function CartProvider({
     });
   }, []);
 
-  const commitServerCart = useCallback((nextDetail: CartDetail) => {
-    const nextSummary = cartSummaryFromDetail(nextDetail);
-    confirmedDetailRef.current = nextDetail;
-    confirmedSummaryRef.current = nextSummary;
-    detailRef.current = nextDetail;
-    setDetail(nextDetail);
-    setSummary(nextSummary);
-  }, []);
+  const commitServerCart = useCallback(
+    (nextDetail: CartDetail) => {
+      const nextSummary = cartSummaryFromDetail(nextDetail);
+      confirmedDetailRef.current = nextDetail;
+      confirmedSummaryRef.current = nextSummary;
+      detailRef.current = nextDetail;
+      detailSessionKeyRef.current = resolvedSessionKey;
+      setDetail(nextDetail);
+      setSummary(nextSummary);
+    },
+    [resolvedSessionKey],
+  );
 
   const hydrateDetail = useCallback(
     (nextDetail: CartDetail) => {
@@ -220,6 +260,7 @@ export function CartProvider({
   }, []);
 
   const refreshCart = useCallback(async (): Promise<CartDetail | null> => {
+    const epoch = sessionEpochRef.current;
     drawerAbortRef.current?.abort();
     const controller = new AbortController();
     drawerAbortRef.current = controller;
@@ -227,7 +268,7 @@ export function CartProvider({
     setDrawerError(null);
 
     const response = await fetchCartDetail(controller.signal);
-    if (controller.signal.aborted) {
+    if (controller.signal.aborted || sessionEpochRef.current !== epoch) {
       return null;
     }
     setDrawerLoading(false);
@@ -253,6 +294,7 @@ export function CartProvider({
 
   const addItem = useCallback(
     async (variantId: string, quantity: number): Promise<CartActionResponse> => {
+      const epoch = sessionEpochRef.current;
       const safeQty = clampCartQuantity(quantity);
       setPending("add", true);
       const response = await postCartIntent({
@@ -260,6 +302,9 @@ export function CartProvider({
         variantId,
         quantity: safeQty,
       });
+      if (sessionEpochRef.current !== epoch) {
+        return { ok: false, status: 0, error: "" };
+      }
       setPending("add", false);
 
       if (response.ok && response.cart) {
@@ -279,6 +324,7 @@ export function CartProvider({
       quantity: number,
       options?: { immediate?: boolean },
     ) => {
+      const epoch = sessionEpochRef.current;
       const targetQty = clampCartQuantity(quantity);
       const current = detailRef.current;
       if (current) {
@@ -292,12 +338,18 @@ export function CartProvider({
         itemId,
         targetQty,
         async (committedQty, seq, signal) => {
+          if (sessionEpochRef.current !== epoch) {
+            return;
+          }
           setPending(`qty:${itemId}`, true);
           const response = await postCartIntent(
             { intent: "update", itemId, quantity: committedQty },
             signal,
           );
-          if (!debouncerRef.current.isLatest(itemId, seq)) {
+          if (
+            sessionEpochRef.current !== epoch ||
+            !debouncerRef.current.isLatest(itemId, seq)
+          ) {
             return;
           }
           setPending(`qty:${itemId}`, false);
@@ -351,9 +403,13 @@ export function CartProvider({
 
   const removeItem = useCallback(
     async (itemId: string): Promise<CartActionResponse> => {
+      const epoch = sessionEpochRef.current;
       debouncerRef.current.cancel(itemId);
       setPending(`remove:${itemId}`, true);
       const response = await postCartIntent({ intent: "remove", itemId });
+      if (sessionEpochRef.current !== epoch) {
+        return { ok: false, status: 0, error: "" };
+      }
       setPending(`remove:${itemId}`, false);
 
       if (response.ok && response.cart) {
@@ -367,9 +423,13 @@ export function CartProvider({
   );
 
   const clearAll = useCallback(async (): Promise<CartActionResponse> => {
+    const epoch = sessionEpochRef.current;
     debouncerRef.current.cancelAll();
     setPending("clear", true);
     const response = await postCartIntent({ intent: "clear" });
+    if (sessionEpochRef.current !== epoch) {
+      return { ok: false, status: 0, error: "" };
+    }
     setPending("clear", false);
 
     if (response.ok) {
@@ -382,11 +442,15 @@ export function CartProvider({
 
   const applyPromotion = useCallback(
     async (code: string): Promise<CartActionResponse> => {
+      const epoch = sessionEpochRef.current;
       setPending("promo", true);
       const response = await postCartIntent({
         intent: "apply-promotion",
         code: code.trim(),
       });
+      if (sessionEpochRef.current !== epoch) {
+        return { ok: false, status: 0, error: "" };
+      }
       setPending("promo", false);
 
       if (response.ok && response.cart) {
@@ -398,8 +462,12 @@ export function CartProvider({
   );
 
   const removePromotion = useCallback(async (): Promise<CartActionResponse> => {
+    const epoch = sessionEpochRef.current;
     setPending("promo", true);
     const response = await postCartIntent({ intent: "remove-promotion" });
+    if (sessionEpochRef.current !== epoch) {
+      return { ok: false, status: 0, error: "" };
+    }
     setPending("promo", false);
 
     if (response.ok && response.cart) {
@@ -421,12 +489,16 @@ export function CartProvider({
           redirectTo: "/login?redirectTo=%2Fcart",
         };
       }
+      const epoch = sessionEpochRef.current;
       debouncerRef.current.cancel(itemId);
       setPending(`save:${itemId}`, true);
       const response = await postCartIntent({
         intent: "save-for-later",
         itemId,
       });
+      if (sessionEpochRef.current !== epoch) {
+        return { ok: false, status: 0, error: "" };
+      }
       setPending(`save:${itemId}`, false);
 
       if (response.ok && response.cart) {
@@ -455,12 +527,16 @@ export function CartProvider({
       productId: string,
       variantId?: string | null,
     ): Promise<CartActionResponse> => {
+      const epoch = sessionEpochRef.current;
       setPending(`move:${productId}`, true);
       const response = await postCartIntent({
         intent: "move-to-cart",
         productId,
         variantId: variantId ?? undefined,
       });
+      if (sessionEpochRef.current !== epoch) {
+        return { ok: false, status: 0, error: "" };
+      }
       setPending(`move:${productId}`, false);
 
       if (response.ok && response.cart) {
@@ -483,11 +559,15 @@ export function CartProvider({
 
   const removeSavedItem = useCallback(
     async (productId: string): Promise<CartActionResponse> => {
+      const epoch = sessionEpochRef.current;
       setPending(`remove-saved:${productId}`, true);
       const response = await postCartIntent({
         intent: "remove-saved",
         productId,
       });
+      if (sessionEpochRef.current !== epoch) {
+        return { ok: false, status: 0, error: "" };
+      }
       setPending(`remove-saved:${productId}`, false);
 
       if (response.ok) {

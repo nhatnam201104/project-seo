@@ -5,6 +5,7 @@ import {
   formatCartPrice,
   formatVariantLabel,
   isValidCartImageUrl,
+  UNAVAILABLE_PRODUCT_FALLBACK_NAME,
 } from "../lib/cart-format";
 import {
   AlertIcon,
@@ -34,7 +35,12 @@ export function CartItemRow({
   onRemove,
 }: CartItemRowProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const productHref = `/products/${encodeURIComponent(item.product_slug)}`;
+  const productSlug = item.product_slug?.trim() || null;
+  const productName =
+    item.product_name?.trim() || UNAVAILABLE_PRODUCT_FALLBACK_NAME;
+  const productHref = productSlug
+    ? `/products/${encodeURIComponent(productSlug)}`
+    : null;
   const variantLabel = formatVariantLabel(item);
   const imageUrl = item.thumbnail_url?.trim() ?? "";
   const canShowImage = isValidCartImageUrl(imageUrl) && failedUrl !== imageUrl;
@@ -43,7 +49,7 @@ export function CartItemRow({
   const isOutOfStock = item.issue === "OUT_OF_STOCK";
   const isExceedsStock = item.issue === "EXCEEDS_STOCK";
   const stepperDisabled = busy || isUnavailable || isOutOfStock;
-  const saveDisabled = busy || isUnavailable;
+  const saveDisabled = busy || isUnavailable || !item.product_id;
 
   const mediaClassName = isUnavailable
     ? "sf-cart-item__media sf-cart-item__media--unavailable"
@@ -51,33 +57,45 @@ export function CartItemRow({
       ? "sf-cart-item__media sf-cart-item__media--muted"
       : "sf-cart-item__media";
 
+  const mediaContent = canShowImage ? (
+    <img
+      src={imageUrl}
+      alt={productName}
+      width={112}
+      height={84}
+      loading={index < 2 ? "eager" : "lazy"}
+      decoding="async"
+      onError={() => setFailedUrl(imageUrl)}
+    />
+  ) : (
+    <EyewearPlaceholderIcon />
+  );
+
   return (
     <li className="sf-cart-item" data-item-id={item.item_id}>
-      <Link
-        className={mediaClassName}
-        to={productHref}
-        aria-label={item.product_name}
-      >
-        {canShowImage ? (
-          <img
-            src={imageUrl}
-            alt={item.product_name}
-            width={112}
-            height={84}
-            loading={index < 2 ? "eager" : "lazy"}
-            decoding="async"
-            onError={() => setFailedUrl(imageUrl)}
-          />
-        ) : (
-          <EyewearPlaceholderIcon />
-        )}
-      </Link>
+      {productHref ? (
+        <Link
+          className={mediaClassName}
+          to={productHref}
+          aria-label={productName}
+        >
+          {mediaContent}
+        </Link>
+      ) : (
+        <div className={mediaClassName} aria-hidden="true">
+          {mediaContent}
+        </div>
+      )}
 
       <div className="sf-cart-item__body">
         <div className="sf-cart-item__top">
-          <Link className="sf-cart-item__title" to={productHref}>
-            {item.product_name}
-          </Link>
+          {productHref ? (
+            <Link className="sf-cart-item__title" to={productHref}>
+              {productName}
+            </Link>
+          ) : (
+            <span className="sf-cart-item__title">{productName}</span>
+          )}
           <button
             type="button"
             className="sf-cart-icon-btn sf-cart-icon-btn--save"
@@ -132,7 +150,7 @@ export function CartItemRow({
           <QuantityStepper
             value={item.quantity}
             disabled={stepperDisabled}
-            ariaLabel={`Số lượng ${item.product_name}`}
+            ariaLabel={`Số lượng ${productName}`}
             onChange={(nextQty) => onQuantityChange(item.item_id, nextQty)}
           />
 
@@ -150,7 +168,7 @@ export function CartItemRow({
           <button
             type="button"
             className="sf-cart-icon-btn sf-cart-icon-btn--remove"
-            aria-label={`Xóa ${item.product_name} khỏi giỏ`}
+            aria-label={`Xóa ${productName} khỏi giỏ`}
             title="Xóa"
             disabled={busy}
             aria-disabled={busy}

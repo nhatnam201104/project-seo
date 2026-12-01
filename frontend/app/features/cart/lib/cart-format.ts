@@ -6,6 +6,7 @@ const vndNumberFormatter = new Intl.NumberFormat("vi-VN", {
 
 export const MIN_CART_QUANTITY = 1;
 export const MAX_CART_QUANTITY = 99;
+export const UNAVAILABLE_PRODUCT_FALLBACK_NAME = "Sản phẩm không còn tồn tại";
 
 export function formatCartPrice(dong: number): string {
   const safeValue = Number.isFinite(dong) ? Math.round(dong) : 0;

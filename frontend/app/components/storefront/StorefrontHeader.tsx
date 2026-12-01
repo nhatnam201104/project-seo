@@ -139,13 +139,13 @@ export function StorefrontHeader({
           >
             <Icon name="cart" />
             <span className="sf-header__cart-label">
-              CART ({resolvedCartCount})
+              {`CART (${resolvedCartCount})`}
             </span>
             <span
               className="sf-header__cart-mobile-count"
               aria-hidden="true"
             >
-              ({resolvedCartCount})
+              {`(${resolvedCartCount})`}
             </span>
           </Link>
           <button className="sf-header__mobile" type="button" aria-label={mobileOpen ? "Đóng điều hướng" : "Mở điều hướng"} aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}><Icon name={mobileOpen ? "close" : "menu"} /></button>

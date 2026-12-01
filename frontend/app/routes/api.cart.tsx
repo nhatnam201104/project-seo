@@ -118,6 +118,19 @@ function errorMessageFor(status: number, fallback: string): string {
   return fallback;
 }
 
+const INVALID_CART_TOKEN_MESSAGE = "Mã phiên giỏ hàng không hợp lệ";
+
+function isInvalidCartTokenError(error: unknown): boolean {
+  if (!isApiError(error) || error.status !== 400) {
+    return false;
+  }
+  const normalized = error.message.trim().toLowerCase();
+  return (
+    normalized === INVALID_CART_TOKEN_MESSAGE.toLowerCase() ||
+    normalized.includes("invalid_cart_token")
+  );
+}
+
 async function toErrorResponse(
   error: unknown,
   auth: Awaited<ReturnType<typeof getAuth>>,
@@ -125,7 +138,8 @@ async function toErrorResponse(
   fallbackCart?: CartDetail,
 ) {
   const status = isApiError(error) && error.status >= 400 ? error.status : 500;
-  const shouldClearGuest = guestInvalid || (!auth.isAuthenticated && status === 400);
+  const shouldClearGuest =
+    guestInvalid || (!auth.isAuthenticated && isInvalidCartTokenError(error));
   const headers = await finalizeHeaders({
     auth,
     clearGuestCookie: shouldClearGuest,

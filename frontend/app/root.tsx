@@ -150,6 +150,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 
   return (
     <CartProvider
+      sessionKey={loaderData.user?.id ?? "guest"}
       initialSummary={loaderData.cartSummary}
       isAuthenticated={Boolean(loaderData.user)}
     >

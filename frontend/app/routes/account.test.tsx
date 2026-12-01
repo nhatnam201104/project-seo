@@ -283,4 +283,100 @@ describe("Account route navigation and saved tab behavior", () => {
       }),
     ).toBeInTheDocument();
   });
+
+  it("removes a saved item on /account?tab=saved without reverting and updates overview count to 0", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    renderAccount("/account?tab=saved", {
+      ...SAMPLE_LOADER_DATA,
+      savedItems: [SAMPLE_SAVED_ITEM],
+    });
+
+    const removeBtn = await screen.findByRole("button", {
+      name: "Xóa Gọng kính tròn Acetate Titanium khỏi danh sách đã lưu",
+    });
+    fireEvent.click(removeBtn);
+
+    expect(
+      await screen.findByText("Chưa có sản phẩm đã lưu"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", {
+        level: 3,
+        name: "Gọng kính tròn Acetate Titanium",
+      }),
+    ).not.toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const nav = screen.getByRole("navigation", { name: "Điều hướng tài khoản" });
+    fireEvent.click(within(nav).getByRole("link", { name: "Tổng quan" }));
+
+    expect(
+      await screen.findByRole("link", { name: /0\s*Đã lưu/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("moves a saved item to cart on /account?tab=saved without reverting and updates overview count to 0", async () => {
+    const movedCart = {
+      id: "cart-1",
+      cart_token: null,
+      currency: "VND",
+      items: [],
+      item_count: 1,
+      total_quantity: 1,
+      subtotal: 1290000,
+      discount_amount: 0,
+      estimated_total: 1290000,
+      applied_promotion: null,
+      promotion_notice: null,
+      has_issues: false,
+      can_checkout: true,
+      updated_at: "2026-12-01T10:40:00Z",
+    };
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          cart: movedCart,
+          savedItems: [],
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+
+    renderAccount("/account?tab=saved", {
+      ...SAMPLE_LOADER_DATA,
+      savedItems: [SAMPLE_SAVED_ITEM],
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Chuyển vào giỏ" }),
+    );
+
+    expect(
+      await screen.findByText("Chưa có sản phẩm đã lưu"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", {
+        level: 3,
+        name: "Gọng kính tròn Acetate Titanium",
+      }),
+    ).not.toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const nav = screen.getByRole("navigation", { name: "Điều hướng tài khoản" });
+    fireEvent.click(within(nav).getByRole("link", { name: "Tổng quan" }));
+
+    expect(
+      await screen.findByRole("link", { name: /0\s*Đã lưu/i }),
+    ).toBeInTheDocument();
+  });
 });

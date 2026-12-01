@@ -403,6 +403,79 @@ describe("Resource Route /api/cart", () => {
       detailMessage: "available_stock=2",
     });
   });
+
+  it("preserves guest __ps_cart_token cookie on 400 CART_QUANTITY_INVALID and CART_ITEM_LIMIT_EXCEEDED", async () => {
+    vi.spyOn(authServer, "getAuth").mockResolvedValue(makeAuth(false));
+    vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({} as never);
+
+    const errors: ApiError[] = [
+      { status: 400, message: "Số lượng sản phẩm phải từ 1 đến 99" },
+      { status: 400, message: "Giỏ hàng đã đạt giới hạn tối đa 50 sản phẩm" },
+    ];
+
+    for (const apiErr of errors) {
+      vi.spyOn(cartApi, "addCartItem").mockRejectedValueOnce(apiErr);
+
+      const form = new FormData();
+      form.set("intent", "add");
+      form.set("variantId", "66666666-7777-4888-8999-000000000000");
+      form.set("quantity", "1");
+
+      const res = await apiCartAction({
+        request: new Request("http://localhost:3000/api/cart", {
+          method: "POST",
+          headers: { Cookie: `${CART_COOKIE_NAME}=${VALID_UUID_V4}` },
+          body: form,
+        }),
+        params: {},
+        context: {} as never,
+      } as never);
+
+      expect(res.init?.status).toBe(400);
+      expect(res.data).toMatchObject({ ok: false, status: 400, error: apiErr.message });
+      const setCookies = new Headers(res.init?.headers).getSetCookie();
+      expect(
+        setCookies.some(
+          (cookie) =>
+            cookie.includes(`${CART_COOKIE_NAME}=`) && cookie.includes("Max-Age=0"),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it("clears guest __ps_cart_token cookie when backend returns 400 INVALID_CART_TOKEN", async () => {
+    vi.spyOn(authServer, "getAuth").mockResolvedValue(makeAuth(false));
+    vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({} as never);
+    const tokenErr: ApiError = {
+      status: 400,
+      message: "Mã phiên giỏ hàng không hợp lệ",
+    };
+    vi.spyOn(cartApi, "addCartItem").mockRejectedValue(tokenErr);
+
+    const form = new FormData();
+    form.set("intent", "add");
+    form.set("variantId", "66666666-7777-4888-8999-000000000000");
+    form.set("quantity", "1");
+
+    const res = await apiCartAction({
+      request: new Request("http://localhost:3000/api/cart", {
+        method: "POST",
+        headers: { Cookie: `${CART_COOKIE_NAME}=${VALID_UUID_V4}` },
+        body: form,
+      }),
+      params: {},
+      context: {} as never,
+    } as never);
+
+    expect(res.init?.status).toBe(400);
+    const setCookies = new Headers(res.init?.headers).getSetCookie();
+    expect(
+      setCookies.some(
+        (cookie) =>
+          cookie.includes(`${CART_COOKIE_NAME}=`) && cookie.includes("Max-Age=0"),
+      ),
+    ).toBe(true);
+  });
 });
 
 describe("/cart SSR route meta, headers, and loader", () => {

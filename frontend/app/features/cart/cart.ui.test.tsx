@@ -10,6 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
+import { renderToString } from "react-dom/server";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +28,7 @@ import { useNotificationStore } from "~/stores/notification.store";
 import {
   cartSummaryFromDetail,
   EMPTY_CART_DETAIL,
+  EMPTY_CART_SUMMARY,
   type CartDetail,
   type CartItem,
   type SavedItem,
@@ -36,6 +38,7 @@ import { MiniCartDrawer } from "./components/MiniCartDrawer";
 import {
   CartProvider,
   CHECKOUT_COMING_SOON_MESSAGE,
+  useCart,
 } from "./context/CartProvider";
 
 const ITEM_ONE: CartItem = {
@@ -554,5 +557,201 @@ describe("/cart page Prototype v1.4 layout, stock warnings, promotion, clear dia
     expect(storefrontCss).toContain(
       'Arial, "Helvetica Neue", "Noto Sans", Helvetica, sans-serif',
     );
+  });
+
+  it("renders contiguous SSR CART (0) without React comment markers", () => {
+    const html = renderToString(
+      <MemoryRouter initialEntries={["/"]}>
+        <CartProvider>
+          <StorefrontHeader user={null} />
+        </CartProvider>
+      </MemoryRouter>,
+    );
+
+    expect(html).toContain(">CART (0)<");
+    expect(html).toContain(">(0)<");
+    expect(html).not.toContain("CART (<!-- -->");
+  });
+
+  it("resets detail, savedItems, drawer state, and debouncer when sessionKey changes on SPA logout", async () => {
+    vi.useFakeTimers();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
+      () => new Promise<Response>(() => {}),
+    );
+
+    function SessionProbe() {
+      const cart = useCart();
+      return (
+        <div>
+          <span data-testid="detail-count">
+            {cart.detail ? cart.detail.items.length : "null"}
+          </span>
+          <span data-testid="saved-count">
+            {cart.savedItems ? cart.savedItems.length : "null"}
+          </span>
+          <button
+            type="button"
+            onClick={() => cart.updateItemQuantity(ITEM_ONE.item_id, 5)}
+          >
+            Trigger Qty
+          </button>
+        </div>
+      );
+    }
+
+    const { rerender } = render(
+      <MemoryRouter initialEntries={["/"]}>
+        <CartProvider
+          sessionKey="user-a"
+          isAuthenticated
+          initialSummary={cartSummaryFromDetail(SAMPLE_CART)}
+          initialDetail={SAMPLE_CART}
+          initialSavedItems={[SAVED_ITEM]}
+          debounceMs={300}
+        >
+          <StorefrontHeader user={null} />
+          <MiniCartDrawer />
+          <SessionProbe />
+        </CartProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("link", { name: "Giỏ hàng, 2 sản phẩm" }),
+    );
+    expect(screen.getByRole("dialog", { name: "Giỏ hàng (2)" })).toBeInTheDocument();
+    expect(screen.getByTestId("detail-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("saved-count")).toHaveTextContent("1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Trigger Qty" }));
+    const callsBeforeLogout = fetchSpy.mock.calls.length;
+
+    rerender(
+      <MemoryRouter initialEntries={["/"]}>
+        <CartProvider
+          sessionKey="guest"
+          isAuthenticated={false}
+          initialSummary={EMPTY_CART_SUMMARY}
+          debounceMs={300}
+        >
+          <StorefrontHeader user={null} />
+          <MiniCartDrawer />
+          <SessionProbe />
+        </CartProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("detail-count")).toHaveTextContent("null");
+    expect(screen.getByTestId("saved-count")).toHaveTextContent("null");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350);
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(callsBeforeLogout);
+
+    fireEvent.click(
+      screen.getByRole("link", { name: "Giỏ hàng, 0 sản phẩm" }),
+    );
+    const guestDialog = screen.getByRole("dialog", { name: "Giỏ hàng" });
+    expect(guestDialog).toBeInTheDocument();
+    expect(
+      within(guestDialog).queryByText("Gọng kính tròn Acetate Titanium"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders static fallback text without broken /products/null links when guest item has null product fields", async () => {
+    const orphanItem: CartItem = {
+      item_id: "item-orphan",
+      product_id: null,
+      product_slug: null,
+      product_name: null,
+      brand_name: null,
+      thumbnail_url: null,
+      variant_id: "var-deleted",
+      sku: null,
+      color: null,
+      size: null,
+      material: null,
+      lens_option: null,
+      variant_label: null,
+      quantity: 1,
+      unit_price: 0,
+      line_total: 0,
+      available_stock: 0,
+      issue: "UNAVAILABLE",
+      issue_message: "Sản phẩm đã ngừng kinh doanh.",
+    };
+    const orphanCart: CartDetail = {
+      ...EMPTY_CART_DETAIL,
+      items: [orphanItem],
+      item_count: 1,
+      total_quantity: 1,
+      has_issues: true,
+      can_checkout: false,
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          ok: true,
+          cart: orphanCart,
+          summary: cartSummaryFromDetail(orphanCart),
+        }),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          ok: true,
+          cart: EMPTY_CART_DETAIL,
+          summary: EMPTY_CART_SUMMARY,
+        }),
+      );
+
+    const { container } = render(
+      <MemoryRouter initialEntries={["/cart"]}>
+        <CartProvider
+          initialSummary={cartSummaryFromDetail(orphanCart)}
+          initialDetail={orphanCart}
+          isAuthenticated={false}
+        >
+          <StorefrontHeader user={null} />
+          <CartPage
+            initialCart={orphanCart}
+            initialSavedItems={[]}
+            recommendedProducts={[]}
+            isAuthenticated={false}
+            loadError={null}
+          />
+          <MiniCartDrawer />
+        </CartProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Sản phẩm không còn tồn tại")).toBeInTheDocument();
+    expect(container.querySelector('a[href*="/products/null"]')).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Lưu lại sau" }),
+    ).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole("link", { name: "Giỏ hàng, 1 sản phẩm" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Giỏ hàng (1)" });
+    expect(
+      within(dialog).getByText("Sản phẩm không còn tồn tại"),
+    ).toBeInTheDocument();
+    expect(dialog.querySelector('a[href*="/products/null"]')).toBeNull();
+
+    const drawerRemoveBtn = within(dialog).getByRole("button", {
+      name: "Xóa Sản phẩm không còn tồn tại khỏi giỏ",
+    });
+    expect(drawerRemoveBtn).toBeEnabled();
+    fireEvent.click(drawerRemoveBtn);
+
+    expect(
+      await within(dialog).findByText("Giỏ hàng của bạn đang trống."),
+    ).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 });

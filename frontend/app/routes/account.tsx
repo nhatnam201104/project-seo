@@ -75,14 +75,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export default function Account({ loaderData }: Route.ComponentProps) {
   const { me, defaultAddress, addressCount, savedItems: initialSavedItems } = loaderData;
   const cart = useOptionalCart();
+  const hydrateSavedItems = cart?.hydrateSavedItems;
   const [localSavedItems, setLocalSavedItems] = useState<SavedItem[]>(
-    initialSavedItems ?? [],
+    () => initialSavedItems ?? [],
   );
 
   useEffect(() => {
-    setLocalSavedItems(initialSavedItems ?? []);
-    cart?.hydrateSavedItems(initialSavedItems ?? []);
-  }, [initialSavedItems, cart]);
+    const nextSaved = initialSavedItems ?? [];
+    setLocalSavedItems(nextSaved);
+    hydrateSavedItems?.(nextSaved);
+  }, [initialSavedItems, hydrateSavedItems]);
 
   const savedItems = cart?.savedItems ?? localSavedItems;
 

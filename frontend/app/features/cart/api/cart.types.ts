@@ -15,9 +15,9 @@ export type CartSummary = {
 
 export type CartItem = {
   item_id: string;
-  product_id: string;
-  product_slug: string;
-  product_name: string;
+  product_id: string | null;
+  product_slug: string | null;
+  product_name: string | null;
   brand_name: string | null;
   thumbnail_url: string | null;
   variant_id: string;
@@ -26,7 +26,7 @@ export type CartItem = {
   size: string | null;
   material: string | null;
   lens_option: string | null;
-  variant_label: string;
+  variant_label: string | null;
   quantity: number;
   unit_price: number;
   line_total: number;
