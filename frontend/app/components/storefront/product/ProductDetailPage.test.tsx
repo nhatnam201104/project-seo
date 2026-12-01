@@ -3,7 +3,11 @@ import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getProductDetail, getProductReviews } from "~/features/product/api/product.api";
+import {
+  PRODUCT_FIXTURES,
+  PRODUCT_REVIEW_FIXTURES,
+} from "~/features/product/api/product.fixture";
+import { productReviewSchema } from "~/features/product/validation/product.schema";
 import type {
   ProductDetail,
   ProductReviewsPage,
@@ -30,11 +34,25 @@ const EMPTY_REVIEWS: ProductReviewsPage = {
 };
 
 async function loadPage(slug: string): Promise<Loaded> {
-  const [product, reviews] = await Promise.all([
-    getProductDetail(slug),
-    getProductReviews(slug),
-  ]);
-  if (!product) throw new Error(`fixture ${slug} is missing`);
+  const found = PRODUCT_FIXTURES.find((item) => item.slug === slug);
+  if (!found) throw new Error(`fixture ${slug} is missing`);
+  const product: ProductDetail = {
+    ...found,
+    images: [...found.images].sort((a, b) => a.sort_order - b.sort_order),
+  };
+  const reviewFixture = PRODUCT_REVIEW_FIXTURES[slug];
+  const published = [...(reviewFixture?.items ?? [])]
+    .filter((item) => item.status === "PUBLISHED")
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((item) => productReviewSchema.parse(item));
+  const totalElements = reviewFixture?.total ?? 0;
+  const reviews: ProductReviewsPage = {
+    content: published.slice(0, 5),
+    page: 0,
+    size: 5,
+    totalElements,
+    totalPages: Math.ceil(totalElements / 5),
+  };
   return { product, reviews };
 }
 

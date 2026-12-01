@@ -8,7 +8,8 @@ import lombok.*;
 @Entity
 @Table(name = "product_images")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 public class ProductImage {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

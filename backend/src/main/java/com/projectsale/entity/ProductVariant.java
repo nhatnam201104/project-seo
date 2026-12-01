@@ -10,7 +10,8 @@ import lombok.*;
 @Table(name = "product_variants")
 @org.hibernate.annotations.SQLRestriction("deleted_at is null")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 public class ProductVariant {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

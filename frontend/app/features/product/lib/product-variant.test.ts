@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { getProductDetail } from "../api/product.api";
+import { PRODUCT_FIXTURES } from "../api/product.fixture";
 import type { ProductDetail } from "../api/product.types";
+
+function getProductDetail(slug: string): Promise<ProductDetail | null> {
+  return Promise.resolve(
+    PRODUCT_FIXTURES.find((item) => item.slug === slug) ?? null,
+  );
+}
 import {
   activeAxes,
   EMPTY_CHOICE,

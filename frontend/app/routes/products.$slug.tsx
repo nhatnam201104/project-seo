@@ -8,6 +8,7 @@ import {
   buildProductNotFoundMeta,
 } from "~/features/product/lib/product-meta";
 import { resolveRequestOrigin } from "~/features/storefront-brands/lib/storefront-brand-query";
+import { createPublicServerApi } from "~/lib/http.server";
 import "~/components/storefront/product/product.css";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -20,12 +21,24 @@ export function meta({ loaderData }: Route.MetaArgs) {
   });
 }
 
-export async function loader({ params, request }: Route.LoaderArgs) {
+export async function loader({ params, request, context }: Route.LoaderArgs) {
   const slug = params.slug?.trim() ?? "";
-  const product = await getProductDetail(slug);
+  if (!slug) {
+    throw data(null, { status: 404 });
+  }
+
+  const api = createPublicServerApi(request, context);
+  let product;
+  try {
+    product = await getProductDetail(api, slug, request.signal);
+  } catch {
+    throw data(null, { status: 503 });
+  }
+
   if (!product) {
     throw data(null, { status: 404 });
   }
+
   const reviews = await getProductReviews(slug);
   return { product, reviews, origin: resolveRequestOrigin(request) };
 }
@@ -55,13 +68,16 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
           {isNotFound ? "SẢN PHẨM / 404" : "SẢN PHẨM / LỖI TẠM THỜI"}
         </p>
         <h1 id="product-error-title">
-          {isNotFound ? "Không tìm thấy sản phẩm" : "Không thể tải trang sản phẩm"}
+          {isNotFound
+            ? "Không tìm thấy sản phẩm"
+            : "Không thể tải trang sản phẩm"}
         </h1>
         <p>
           {isNotFound
             ? "Sản phẩm bạn đang tìm không tồn tại hoặc đã bị gỡ khỏi cửa hàng."
             : "Hệ thống đang bận. Vui lòng thử lại sau."}
         </p>
+        <Link to="/products">Xem tất cả sản phẩm</Link>
         <Link to="/">Về trang chủ</Link>
       </div>
     </section>
