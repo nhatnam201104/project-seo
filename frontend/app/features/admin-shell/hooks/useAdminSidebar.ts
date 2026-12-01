@@ -1,36 +1,99 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 
 const STORAGE_KEY = "projectsale-admin-sidebar";
+const DESKTOP_MEDIA_QUERY = "(min-width: 881px)";
+
+function readStoredCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === "collapsed";
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, collapsed ? "collapsed" : "expanded");
+  } catch {
+    return;
+  }
+}
 
 export function useAdminSidebar() {
+  const { pathname } = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const collapsedRef = useRef(false);
 
   useEffect(() => {
-    try {
-      setIsCollapsed(window.localStorage.getItem(STORAGE_KEY) === "collapsed");
-    } catch {
-      // Storage is optional in preview environments.
-    }
+    const stored = readStoredCollapsed();
+    collapsedRef.current = stored;
+    setIsCollapsed(stored);
   }, []);
 
-  function toggleCollapsed() {
-    setIsCollapsed((current) => {
-      const next = !current;
-      try {
-        window.localStorage.setItem(STORAGE_KEY, next ? "collapsed" : "expanded");
-      } catch {
-        // Keep the in-memory interaction working when storage is unavailable.
+  useEffect(() => {
+    setIsMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") {
+      return undefined;
+    }
+
+    const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setIsMobileOpen(false);
       }
-      return next;
-    });
-  }
+    };
+
+    if (mediaQuery.matches) {
+      setIsMobileOpen(false);
+    }
+
+    if (typeof mediaQuery.addEventListener === "function") {
+      mediaQuery.addEventListener("change", handleViewportChange);
+      return () => {
+        mediaQuery.removeEventListener("change", handleViewportChange);
+      };
+    }
+
+    if (typeof mediaQuery.addListener === "function") {
+      mediaQuery.addListener(handleViewportChange);
+      return () => {
+        mediaQuery.removeListener(handleViewportChange);
+      };
+    }
+
+    return undefined;
+  }, []);
+
+  const toggleCollapsed = useCallback(() => {
+    const next = !collapsedRef.current;
+    collapsedRef.current = next;
+    setIsCollapsed(next);
+    writeStoredCollapsed(next);
+  }, []);
+
+  const openMobile = useCallback(() => {
+    setIsMobileOpen(true);
+  }, []);
+
+  const closeMobile = useCallback(() => {
+    setIsMobileOpen(false);
+  }, []);
+
+  const toggleMobile = useCallback(() => {
+    setIsMobileOpen((current) => !current);
+  }, []);
 
   return {
     isCollapsed,
     isMobileOpen,
     toggleCollapsed,
-    openMobile: () => setIsMobileOpen(true),
-    closeMobile: () => setIsMobileOpen(false),
+    openMobile,
+    closeMobile,
+    toggleMobile,
   };
 }

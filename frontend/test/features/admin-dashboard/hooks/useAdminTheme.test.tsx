@@ -46,4 +46,22 @@ describe("admin theme", () => {
     expect(result.current.theme).toBe("light");
     expect(window.localStorage.getItem(ADMIN_THEME_STORAGE_KEY)).toBe("light");
   });
+
+  it("survives localStorage SecurityError during mount and toggle", () => {
+    const storageError = new DOMException("Blocked", "SecurityError");
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw storageError;
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw storageError;
+    });
+    vi.stubGlobal("matchMedia", createMatchMedia(false));
+
+    const { result } = renderHook(() => useAdminTheme());
+    expect(result.current.theme).toBe("light");
+
+    act(() => result.current.toggleTheme());
+    expect(result.current.theme).toBe("dark");
+    vi.restoreAllMocks();
+  });
 });

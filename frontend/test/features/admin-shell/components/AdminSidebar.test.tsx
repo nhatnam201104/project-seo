@@ -55,5 +55,44 @@ describe("AdminSidebar", () => {
     expect(css).toMatch(
       /\.admin-sidebar\[data-collapsed="true"\] \.admin-sidebar__nav a,[\s\S]*?justify-content:\s*center;/,
     );
+    expect(screen.getByRole("button", { name: "Mở rộng menu" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("does not steal focus back to sidebar when parent re-renders with a new onCloseMobile reference", async () => {
+    const user = userEvent.setup();
+    const onCollapseToggle = vi.fn();
+    let closeHandler = vi.fn();
+
+    const router = createMemoryRouter(
+      [
+        {
+          path: "*",
+          element: (
+            <div>
+              <button type="button">External action</button>
+              <AdminSidebar
+                collapsed={false}
+                mobileOpen
+                onCollapseToggle={onCollapseToggle}
+                onCloseMobile={closeHandler}
+              />
+            </div>
+          ),
+        },
+      ],
+      { initialEntries: ["/admin"] },
+    );
+
+    const { rerender } = render(<RouterProvider router={router} />);
+    const externalButton = screen.getByRole("button", { name: "External action" });
+    await user.click(externalButton);
+    expect(externalButton).toHaveFocus();
+
+    closeHandler = vi.fn();
+    rerender(<RouterProvider router={router} />);
+    expect(externalButton).toHaveFocus();
   });
 });
