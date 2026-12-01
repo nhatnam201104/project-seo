@@ -1,21 +1,40 @@
+import { useEffect, useMemo } from "react";
+import { data } from "react-router";
 import type { Route } from "./+types/products";
 import { emptyPage, type Page } from "~/core/api";
-import * as brandApi from "~/features/admin-brands/api/brand.api";
-import type { BrandItem } from "~/features/admin-brands/api/brand.types";
-import * as categoryApi from "~/features/admin-categories/api/category.api";
-import {
-  flattenCategoryTree,
-  type FlatCategoryRow,
-} from "~/features/admin-categories/lib/flatten-tree";
 import * as productApi from "~/features/admin-products/api/product.api";
-import type { ProductListItem } from "~/features/admin-products/api/product.types";
+import {
+  EMPTY_PRODUCT_FACETS,
+  type ProductFacets,
+  type ProductListItem,
+} from "~/features/admin-products/api/product.types";
+import * as cartApi from "~/features/cart/api/cart.api";
+import type { SavedItem } from "~/features/cart/api/cart.types";
+import { useOptionalCart } from "~/features/cart/context/CartProvider";
+import {
+  buildPlpJsonLd,
+  serializeJsonLd,
+} from "~/features/product/lib/json-ld";
 import { resolveRequestOrigin } from "~/features/storefront-brands/lib/storefront-brand-query";
 import { StorefrontProductCatalog } from "~/features/storefront-products/components/StorefrontProductCatalog";
 import {
   buildProductListMeta,
   parseStorefrontProductQuery,
 } from "~/features/storefront-products/lib/storefront-product-query";
+import { getAuth } from "~/lib/auth.server";
 import { createPublicServerApi } from "~/lib/http.server";
+
+const SAVED_TIMEOUT_MS = 2000;
+
+function createTimedSignal(requestSignal: AbortSignal): AbortSignal {
+  if (typeof AbortSignal.timeout !== "function") {
+    return requestSignal;
+  }
+  const timeoutSignal = AbortSignal.timeout(SAVED_TIMEOUT_MS);
+  return typeof AbortSignal.any === "function"
+    ? AbortSignal.any([requestSignal, timeoutSignal])
+    : timeoutSignal;
+}
 
 export function meta({ loaderData }: Route.MetaArgs) {
   const query =
@@ -34,20 +53,26 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const query = parseStorefrontProductQuery(url);
   const origin = resolveRequestOrigin(request);
   const api = createPublicServerApi(request, context);
+  const auth = await getAuth(request, context);
 
-  let pageData: Page<ProductListItem> = emptyPage(query.size);
   let loadError: string | null = null;
 
-  const productsPromise = productApi
+  const productsPromise: Promise<Page<ProductListItem>> = productApi
     .listProducts(
       api,
       {
         q: query.q || undefined,
         category: query.category || undefined,
-        brand: query.brand || undefined,
-        gender: query.gender || undefined,
+        brand: query.brands.length > 0 ? query.brands.join(",") : undefined,
+        gender: query.genders.length > 0 ? query.genders.join(",") : undefined,
+        color: query.colors.length > 0 ? query.colors.join(",") : undefined,
+        material:
+          query.materials.length > 0 ? query.materials.join(",") : undefined,
+        faceTag:
+          query.faceTags.length > 0 ? query.faceTags.join(",") : undefined,
         minPrice: query.minPrice ?? undefined,
         maxPrice: query.maxPrice ?? undefined,
+        inStock: query.inStock ?? undefined,
         sort: query.sort,
         page: query.apiPage,
         size: query.size,
@@ -60,58 +85,107 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       return emptyPage<ProductListItem>(query.size);
     });
 
-  const categoriesPromise = categoryApi
-    .getPublicCategoryTree(api, request.signal)
-    .then((tree) => flattenCategoryTree(tree))
-    .catch(() => [] as FlatCategoryRow[]);
+  const facetsPromise: Promise<ProductFacets> = productApi
+    .getProductFacets(api, request.signal)
+    .catch(() => EMPTY_PRODUCT_FACETS);
 
-  const brandsPromise = brandApi
-    .listBrands(api, { page: 0, size: 100, sort: "name,asc" }, request.signal)
-    .then((page) => page.content)
-    .catch(() => [] as BrandItem[]);
+  const savedPromise: Promise<SavedItem[] | null> = auth.isAuthenticated
+    ? cartApi
+        .getSavedItems(auth.client, createTimedSignal(request.signal))
+        .catch(() => [] as SavedItem[])
+    : Promise.resolve(null);
 
-  const [resolvedPage, categories, brands] = await Promise.all([
+  const [pageData, facets, savedItems] = await Promise.all([
     productsPromise,
-    categoriesPromise,
-    brandsPromise,
+    facetsPromise,
+    savedPromise,
   ]);
-  pageData = resolvedPage;
 
   const categoryName = query.category
-    ? (categories.find(
-        (row) =>
-          row.node.slug === query.category || row.node.id === query.category,
-      )?.node.name ?? null)
-    : null;
-
-  const brandName = query.brand
-    ? (brands.find(
-        (item) => item.slug === query.brand || item.id === query.brand,
+    ? (facets.categories.find(
+        (cat) => cat.slug === query.category || cat.id === query.category,
       )?.name ?? null)
     : null;
 
-  return {
+  const singleBrandSlug = query.brands.length === 1 ? query.brands[0] : null;
+  const brandName = singleBrandSlug
+    ? (facets.brands.find(
+        (item) => item.slug === singleBrandSlug || item.id === singleBrandSlug,
+      )?.name ?? null)
+    : null;
+
+  const headers = new Headers();
+  const sessionCookie =
+    typeof auth.commit === "function" ? await auth.commit() : null;
+  if (sessionCookie) {
+    headers.append("Set-Cookie", sessionCookie);
+  }
+
+  const payload = {
     pageData,
     query,
-    categories,
-    brands,
+    facets,
+    savedItems,
     categoryName,
     brandName,
     origin,
     loadError,
   };
+
+  return headers.getSetCookie().length > 0
+    ? data(payload, { headers })
+    : payload;
 }
 
 export default function ProductsRoute({ loaderData }: Route.ComponentProps) {
+  const cart = useOptionalCart();
+
+  useEffect(() => {
+    if (cart && loaderData.savedItems !== null) {
+      cart.hydrateSavedItems(loaderData.savedItems);
+    }
+  }, [cart, loaderData.savedItems]);
+
+  const savedProductIds = useMemo(
+    () =>
+      new Set((loaderData.savedItems ?? []).map((item) => item.product_id)),
+    [loaderData.savedItems],
+  );
+
+  const jsonLdBlocks = useMemo(
+    () =>
+      buildPlpJsonLd({
+        origin: loaderData.origin,
+        products: loaderData.pageData.content,
+        categoryName: loaderData.categoryName,
+        categorySlug: loaderData.query.category || null,
+      }),
+    [
+      loaderData.origin,
+      loaderData.pageData.content,
+      loaderData.categoryName,
+      loaderData.query.category,
+    ],
+  );
+
   return (
-    <StorefrontProductCatalog
-      pageData={loaderData.pageData}
-      query={loaderData.query}
-      categories={loaderData.categories}
-      brands={loaderData.brands}
-      categoryName={loaderData.categoryName}
-      brandName={loaderData.brandName}
-      loadError={loaderData.loadError}
-    />
+    <>
+      {jsonLdBlocks.map((block, index) => (
+        <script
+          key={index}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(block) }}
+        />
+      ))}
+      <StorefrontProductCatalog
+        pageData={loaderData.pageData}
+        query={loaderData.query}
+        facets={loaderData.facets}
+        savedProductIds={savedProductIds}
+        categoryName={loaderData.categoryName}
+        brandName={loaderData.brandName}
+        loadError={loaderData.loadError}
+      />
+    </>
   );
 }

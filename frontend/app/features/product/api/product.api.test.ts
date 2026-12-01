@@ -105,14 +105,69 @@ describe("getProductDetail", () => {
 });
 
 describe("getProductReviews", () => {
-  it("returns a safe empty page and clamps requested page size", async () => {
-    const page = await getProductReviews(ROUND_FRAME.slug, { page: -2, size: 0 });
+  it("returns a safe empty page without calling API when slug is blank", async () => {
+    const get = vi.fn();
+    const page = await getProductReviews(mockClient(get), "   ", {
+      page: -2,
+      size: 0,
+    });
+    expect(get).not.toHaveBeenCalled();
     expect(page).toEqual({
+      rating_avg: 0,
+      total_reviews: 0,
+      star_counts: { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 },
       content: [],
       page: 0,
       size: 1,
       totalElements: 0,
       totalPages: 0,
     });
+  });
+
+  it("calls GET /products/:slug/reviews with rating, page, size and normalizes star counts", async () => {
+    const get = vi.fn().mockResolvedValue({
+      data: {
+        error: null,
+        data: {
+          rating_avg: 4.8,
+          total_reviews: 5,
+          star_counts: { "5": 4, "4": 1, "3": 0, "2": 0, "1": 0 },
+          items: [
+            {
+              id: "rev-1",
+              rating: 4,
+              content: "Đeo rất nhẹ và ôm mặt.",
+              created_at: "2026-11-22T09:00:00Z",
+              user: { id: "u-1", full_name: "Trần Quốc Bảo" },
+            },
+          ],
+        },
+        pagination: {
+          page: 0,
+          size: 5,
+          totalElements: 1,
+          totalPages: 1,
+        },
+      },
+    });
+
+    const page = await getProductReviews(mockClient(get), ROUND_FRAME.slug, {
+      rating: 4,
+      page: 0,
+      size: 5,
+    });
+
+    expect(get).toHaveBeenCalledWith(
+      `/products/${encodeURIComponent(ROUND_FRAME.slug)}/reviews`,
+      {
+        params: { rating: 4, page: 0, size: 5 },
+        signal: undefined,
+      },
+    );
+    expect(page.rating_avg).toBe(4.8);
+    expect(page.total_reviews).toBe(5);
+    expect(page.star_counts).toEqual({ "5": 4, "4": 1, "3": 0, "2": 0, "1": 0 });
+    expect(page.content).toHaveLength(1);
+    expect(page.content[0]?.user.full_name).toBe("Trần Quốc Bảo");
   });
 });

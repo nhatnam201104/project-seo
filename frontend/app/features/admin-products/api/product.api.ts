@@ -3,6 +3,7 @@ import { unwrapData, unwrapPage } from "~/core/api";
 import { PRODUCT_ENDPOINTS } from "./product.endpoints";
 import type {
   AdminProductDetail,
+  ProductFacets,
   ProductListItem,
   ProductListParams,
   ProductSaveInput,
@@ -18,6 +19,33 @@ export async function listProducts(
     { params, signal },
   );
   return unwrapPage(res.data);
+}
+
+export async function getProductFacets(
+  client: AxiosInstance,
+  signal?: AbortSignal,
+): Promise<ProductFacets> {
+  const res = await client.get<ApiEnvelope<ProductFacets>>(
+    PRODUCT_ENDPOINTS.facets,
+    { signal },
+  );
+  return unwrapData(res.data);
+}
+
+export async function getRelatedProducts(
+  client: AxiosInstance,
+  slug: string,
+  limit = 8,
+  signal?: AbortSignal,
+): Promise<ProductListItem[]> {
+  const normalized = slug.trim();
+  if (!normalized) return [];
+  const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 12);
+  const res = await client.get<ApiEnvelope<ProductListItem[]>>(
+    PRODUCT_ENDPOINTS.related(normalized),
+    { params: { limit: safeLimit }, signal },
+  );
+  return unwrapData(res.data);
 }
 
 export async function getProductById(
