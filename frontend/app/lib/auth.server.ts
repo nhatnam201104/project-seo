@@ -113,11 +113,17 @@ export async function getAuth(
   return createServerApi(request, context);
 }
 
-/** Bắt buộc đăng nhập — nếu chưa, ném redirect về /login?redirectTo=... */
-export async function requireUser(
+type AuthenticatedServerContext = ServerApiContext & { user: AuthUser };
+
+const requestUserCache = new WeakMap<
+  object,
+  Promise<AuthenticatedServerContext>
+>();
+
+async function resolveRequiredUser(
   request: Request,
   context: AppLoadContext,
-): Promise<ServerApiContext & { user: AuthUser }> {
+): Promise<AuthenticatedServerContext> {
   const auth = await createServerApi(request, context);
   if (!auth.isAuthenticated || !auth.user) {
     const url = new URL(request.url);
@@ -148,7 +154,29 @@ export async function requireUser(
       headers,
     });
   }
-  return auth as ServerApiContext & { user: AuthUser };
+  return auth as AuthenticatedServerContext;
+}
+
+export async function requireUser(
+  request: Request,
+  context: AppLoadContext,
+): Promise<AuthenticatedServerContext> {
+  if (!context || typeof context !== "object") {
+    return resolveRequiredUser(request, context);
+  }
+  let pending = requestUserCache.get(context);
+  if (!pending) {
+    pending = resolveRequiredUser(request, context);
+    requestUserCache.set(context, pending);
+  }
+  try {
+    return await pending;
+  } catch (error) {
+    if (error instanceof Response) {
+      throw error.clone();
+    }
+    throw error;
+  }
 }
 
 /** Bắt buộc role ADMIN. USER thường bị đưa về trang chủ. */

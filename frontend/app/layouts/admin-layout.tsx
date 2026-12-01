@@ -1,4 +1,13 @@
-import { data, Outlet } from "react-router";
+import type { ReactNode } from "react";
+import {
+  data,
+  isRouteErrorResponse,
+  Link,
+  Outlet,
+  useNavigation,
+  useRevalidator,
+  useRouteError,
+} from "react-router";
 import type { Route } from "./+types/admin-layout";
 import { AdminFooter } from "~/components/layout/admin/AdminFooter";
 import { AdminHeader } from "~/components/layout/admin/AdminHeader";
@@ -19,9 +28,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   );
 }
 
-export default function AdminLayout() {
+function AdminShellFrame({ children }: { readonly children: ReactNode }) {
   const { theme, toggleTheme } = useAdminTheme();
   const sidebar = useAdminSidebar();
+  const navigation = useNavigation();
+  const isNavigating = navigation.state !== "idle";
 
   return (
     <div className="admin-preview" data-theme={theme}>
@@ -31,7 +42,9 @@ export default function AdminLayout() {
           <AdminHeader
             theme={theme}
             onThemeToggle={toggleTheme}
-            onMenuToggle={sidebar.openMobile}
+            onMenuToggle={sidebar.toggleMobile}
+            isMenuOpen={sidebar.isMobileOpen}
+            onCloseMenu={sidebar.closeMobile}
           />
         }
         footer={<AdminFooter />}
@@ -43,11 +56,75 @@ export default function AdminLayout() {
             onCollapseToggle={sidebar.toggleCollapsed}
             onCloseMobile={sidebar.closeMobile}
           />
-          <div className="admin-shell-content">
-            <Outlet />
+          <div
+            className="admin-shell-content"
+            aria-busy={isNavigating || undefined}
+            data-navigating={isNavigating ? "true" : undefined}
+          >
+            {isNavigating ? (
+              <div
+                className="admin-shell-progress"
+                role="status"
+                aria-live="polite"
+                aria-label="Đang chuyển trang quản trị"
+              />
+            ) : null}
+            {children}
           </div>
         </div>
       </MainLayout>
     </div>
+  );
+}
+
+export default function AdminLayout() {
+  return (
+    <AdminShellFrame>
+      <Outlet />
+    </AdminShellFrame>
+  );
+}
+
+export function ErrorBoundary({ error }: Partial<Route.ErrorBoundaryProps>) {
+  const routeError = useRouteError();
+  const activeError = error ?? routeError;
+  const revalidator = useRevalidator();
+  let heading = "Không thể tải trang quản trị";
+  let detail = "Vui lòng thử lại hoặc chuyển sang mục quản trị khác.";
+
+  if (isRouteErrorResponse(activeError)) {
+    heading =
+      activeError.status === 404
+        ? "Không tìm thấy mục quản trị"
+        : `Không thể tải trang quản trị (${activeError.status})`;
+    if (typeof activeError.data === "string" && activeError.data.trim().length > 0) {
+      detail = activeError.data;
+    } else if (activeError.statusText) {
+      detail = activeError.statusText;
+    }
+  } else if (import.meta.env.DEV && activeError instanceof Error && activeError.message) {
+    detail = activeError.message;
+  }
+
+  return (
+    <AdminShellFrame>
+      <section className="admin-shell-error" role="alert">
+        <h1>{heading}</h1>
+        <p>{detail}</p>
+        <div className="admin-shell-error__actions">
+          <button
+            className="admin-shell-error__retry"
+            type="button"
+            onClick={() => revalidator.revalidate()}
+            disabled={revalidator.state === "loading"}
+          >
+            {revalidator.state === "loading" ? "Đang tải lại..." : "Thử tải lại"}
+          </button>
+          <Link className="admin-shell-error__link" to="/admin">
+            Về tổng quan
+          </Link>
+        </div>
+      </section>
+    </AdminShellFrame>
   );
 }

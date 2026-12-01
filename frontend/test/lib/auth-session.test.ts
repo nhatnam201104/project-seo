@@ -10,6 +10,8 @@ let logout: typeof import("~/routes/logout");
 let mode: "rotate" | "revoked" | "outage" | "retry-denied" | "logout-outage" = "rotate";
 const calls: { path: string; body: Record<string, unknown>; authorization?: string }[] = [];
 const user = { id: "f9f72790-5713-4f56-a931-99c08b747f5f", email: "nam@example.com", full_name: "Nguyễn Nam", phone: "0901234567", role: "USER" as const };
+const adminUser = { id: "a1b2c3d4-5713-4f56-a931-99c08b747f5f", email: "admin@example.com", full_name: "Quản trị viên", phone: "0909999999", role: "ADMIN" as const };
+let activeUser: typeof user | typeof adminUser = user;
 
 beforeAll(async () => {
   server = createServer(async (request, response) => {
@@ -26,7 +28,7 @@ beforeAll(async () => {
       payload = { access_token: "fresh-access", refresh_token: "fresh-refresh" };
     } else if (path.endsWith("/me")) {
       status = request.headers.authorization === "Bearer old-access" || mode === "retry-denied" ? 401 : 200;
-      payload = user;
+      payload = activeUser;
     } else if (path.endsWith("/logout")) {
       status = mode === "logout-outage" ? 503 : 200;
     } else status = 404;
@@ -43,10 +45,10 @@ beforeAll(async () => {
   logout = await import("~/routes/logout");
 });
 afterAll(async () => { await new Promise<void>((resolve) => server.close(() => resolve())); vi.unstubAllEnvs(); });
-beforeEach(() => { mode = "rotate"; calls.length = 0; });
+beforeEach(() => { mode = "rotate"; activeUser = user; calls.length = 0; });
 
-async function sessionRequest(path = "/account") {
-  const response = await auth.createUserSession({ accessToken: "old-access", refreshToken: "old-refresh", user, deviceId: user.id, redirectTo: path });
+async function sessionRequest(path = "/account", targetUser: typeof user | typeof adminUser = user) {
+  const response = await auth.createUserSession({ accessToken: "old-access", refreshToken: "old-refresh", user: targetUser, deviceId: targetUser.id, redirectTo: path });
   return new Request(`http://frontend${path}`, { method: path === "/logout" ? "POST" : "GET", headers: { Cookie: response.headers.get("Set-Cookie")! } });
 }
 
@@ -93,5 +95,52 @@ describe("SSR auth bridge against an HTTP backend", () => {
     mode = "logout-outage";
     const result = await logout.action({ request: await sessionRequest("/logout"), params: {}, context: {} } as never);
     expect(result.headers.get("Set-Cookie")).toContain("Expires=Thu, 01 Jan 1970");
+  });
+  it("deduplicates concurrent requireAdmin calls sharing the same request context without double refresh", async () => {
+    activeUser = adminUser;
+    const sharedContext = { clientIp: "127.0.0.1" };
+    const req = await sessionRequest("/admin/brands", adminUser);
+
+    const [layoutAuth, routeAuth] = await Promise.all([
+      auth.requireAdmin(req, sharedContext),
+      auth.requireAdmin(req, sharedContext),
+    ]);
+
+    expect(layoutAuth.user).toEqual(adminUser);
+    expect(routeAuth.user).toEqual(adminUser);
+    expect(calls.filter((call) => call.path.endsWith("/refresh"))).toHaveLength(1);
+    expect(calls.filter((call) => call.path.endsWith("/me"))).toHaveLength(2);
+
+    const [layoutCookie, routeCookie] = await Promise.all([
+      layoutAuth.commit(),
+      routeAuth.commit(),
+    ]);
+    expect(layoutCookie).toBeTruthy();
+    expect(routeCookie).toBeTruthy();
+    const layoutSession = await sessions.getSession(layoutCookie!);
+    expect(layoutSession.get("accessToken")).toBe("fresh-access");
+    expect(layoutSession.get("refreshToken")).toBe("fresh-refresh");
+  });
+  it("redirects non-admin users on concurrent requireAdmin calls while keeping separate contexts isolated", async () => {
+    activeUser = user;
+    const sharedContext = { clientIp: "127.0.0.1" };
+    const req = await sessionRequest("/admin/brands", user);
+
+    const [first, second] = await Promise.all([
+      auth.requireAdmin(req, sharedContext).catch((error: Response) => error),
+      auth.requireAdmin(req, sharedContext).catch((error: Response) => error),
+    ]);
+
+    expect((first as Response).status).toBe(302);
+    expect((first as Response).headers.get("Location")).toBe("/");
+    expect((second as Response).status).toBe(302);
+    expect((second as Response).headers.get("Location")).toBe("/");
+    expect(calls.filter((call) => call.path.endsWith("/refresh"))).toHaveLength(1);
+
+    activeUser = adminUser;
+    const adminReq = await sessionRequest("/admin/brands", adminUser);
+    const isolatedAdmin = await auth.requireAdmin(adminReq, { clientIp: "127.0.0.2" });
+    expect(isolatedAdmin.user).toEqual(adminUser);
+    expect(calls.filter((call) => call.path.endsWith("/refresh"))).toHaveLength(2);
   });
 });

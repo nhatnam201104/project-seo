@@ -112,6 +112,7 @@ describe("application layout shells", () => {
 
     expect(screen.getByRole("banner")).toHaveClass("admin-header");
     expect(screen.getByRole("navigation", { name: "Điều hướng quản trị" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Xem cửa hàng" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("button", { name: "Chuyển sang giao diện tối" })).toHaveTextContent(
       "Giao diện sáng",
     );

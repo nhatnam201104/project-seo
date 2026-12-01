@@ -102,7 +102,12 @@ export function SalesTrendChart({ points, metric }: SalesTrendChartProps) {
         aria-label={presentation.description}
       >
         {isMounted ? (
-          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+          <ResponsiveContainer
+            width="100%"
+            height="100%"
+            minWidth={0}
+            debounce={100}
+          >
             <AreaChart
               data={points}
               margin={{ top: 16, right: 16, bottom: 8, left: 0 }}
