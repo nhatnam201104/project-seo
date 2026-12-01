@@ -23,6 +23,10 @@ public class Cart {
   @JoinColumn(name = "user_id", nullable = false, unique = true)
   private User user;
 
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "applied_promotion_id")
+  private Promotion appliedPromotion;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -49,5 +53,20 @@ public class Cart {
   @PreUpdate
   void onUpdate() {
     updatedAt = Instant.now();
+  }
+
+  public static Cart forUser(User user) {
+    Cart cart = new Cart();
+    cart.user = user;
+    return cart;
+  }
+
+  public void applyPromotion(Promotion promotion) {
+    this.appliedPromotion = promotion;
+    this.updatedAt = Instant.now();
+  }
+
+  public void touch() {
+    this.updatedAt = Instant.now();
   }
 }

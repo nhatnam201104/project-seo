@@ -55,6 +55,26 @@ public final class PublicEndpoints {
       "/api/v1/products/id/*"
   };
 
+  public static final String[] PUBLIC_CART_GET = {
+      "/api/v1/cart",
+      "/api/v1/cart/summary"
+  };
+
+  public static final String[] PUBLIC_CART_POST = {
+      "/api/v1/cart/items",
+      "/api/v1/cart/promotion"
+  };
+
+  public static final String[] PUBLIC_CART_PATCH = {
+      "/api/v1/cart/items/*"
+  };
+
+  public static final String[] PUBLIC_CART_DELETE = {
+      "/api/v1/cart",
+      "/api/v1/cart/items/*",
+      "/api/v1/cart/promotion"
+  };
+
   /** Gộp toàn bộ whitelist cho {@code permitAll()}. */
   public static String[] all() {
     return Stream.of(AUTH, DOCS, HEALTH).flatMap(Stream::of).toArray(String[]::new);
