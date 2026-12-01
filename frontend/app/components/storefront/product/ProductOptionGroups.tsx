@@ -4,6 +4,7 @@ import type {
   VariantAttribute,
 } from "~/features/product/api/product.types";
 import { swatchColorFor } from "~/features/product/lib/product-color";
+import { formatProductSize } from "~/features/product/lib/product-format";
 import {
   activeAxes,
   type UnselectableOptions,
@@ -16,6 +17,10 @@ const GROUP_LABELS: Record<VariantAttribute, string> = {
   material: "Chất liệu",
   lens_option: "Tròng",
 };
+
+function formatOptionValue(attr: VariantAttribute, value: string): string {
+  return attr === "size" ? formatProductSize(value) : value;
+}
 
 type ProductOptionGroupsProps = {
   product: ProductDetail;
@@ -32,52 +37,59 @@ export function ProductOptionGroups({
 }: ProductOptionGroupsProps) {
   return (
     <>
-      {activeAxes(product).map((attr) => (
-        <fieldset className="sf-option" key={attr}>
-          <legend>
-            {GROUP_LABELS[attr]}: <b>{choice[attr] ?? "Chưa chọn"}</b>
-          </legend>
-          <div className="sf-option__choices">
-            {product.options[attr].map((value, index) => {
-              const inputId = `${product.id}-${attr}-${index}`;
-              const disabled = unselectable[attr].includes(value);
-              const input = (
-                <input
-                  type="radio"
-                  id={inputId}
-                  name={`${product.id}-${attr}`}
-                  value={value}
-                  checked={choice[attr] === value}
-                  disabled={disabled}
-                  onChange={() => onPick(attr, value)}
-                />
-              );
-              if (attr === "color") {
-                const swatchStyle = {
-                  "--swatch": swatchColorFor(value),
-                } as CSSProperties;
+      {activeAxes(product).map((attr) => {
+        const selectedValue = choice[attr];
+        const selectedLabel = selectedValue
+          ? formatOptionValue(attr, selectedValue)
+          : "Chưa chọn";
+        return (
+          <fieldset className="sf-option" key={attr}>
+            <legend>
+              {GROUP_LABELS[attr]}: <b>{selectedLabel}</b>
+            </legend>
+            <div className="sf-option__choices">
+              {product.options[attr].map((value, index) => {
+                const inputId = `${product.id}-${attr}-${index}`;
+                const disabled = unselectable[attr].includes(value);
+                const displayValue = formatOptionValue(attr, value);
+                const input = (
+                  <input
+                    type="radio"
+                    id={inputId}
+                    name={`${product.id}-${attr}`}
+                    value={value}
+                    checked={choice[attr] === value}
+                    disabled={disabled}
+                    onChange={() => onPick(attr, value)}
+                  />
+                );
+                if (attr === "color") {
+                  const swatchStyle = {
+                    "--swatch": swatchColorFor(value),
+                  } as CSSProperties;
+                  return (
+                    <Fragment key={value}>
+                      {input}
+                      <label className="sf-option__swatch" htmlFor={inputId}>
+                        <span className="sf-option__chip" style={swatchStyle} />
+                        <span className="sf-option__name">{displayValue}</span>
+                      </label>
+                    </Fragment>
+                  );
+                }
                 return (
                   <Fragment key={value}>
                     {input}
-                    <label className="sf-option__swatch" htmlFor={inputId}>
-                      <span className="sf-option__chip" style={swatchStyle} />
-                      <span className="sf-option__name">{value}</span>
+                    <label className="sf-option__pill" htmlFor={inputId}>
+                      {displayValue}
                     </label>
                   </Fragment>
                 );
-              }
-              return (
-                <Fragment key={value}>
-                  {input}
-                  <label className="sf-option__pill" htmlFor={inputId}>
-                    {value}
-                  </label>
-                </Fragment>
-              );
-            })}
-          </div>
-        </fieldset>
-      ))}
+              })}
+            </div>
+          </fieldset>
+        );
+      })}
     </>
   );
 }

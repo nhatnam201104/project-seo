@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -62,7 +64,7 @@ describe("ProductDetailPage default state", () => {
   it("preselects the first in-stock combination and shows its real price", async () => {
     renderPage(await loadPage(ROUND_FRAME_SLUG), vi.fn());
     expect(radio("Đen hổ phách")).toBeChecked();
-    expect(radio("48□20")).toBeChecked();
+    expect(radio("48–20")).toBeChecked();
     expect(radio("Acetate")).toBeChecked();
     expect(radio("Chỉ gọng")).toBeChecked();
     expect(screen.getByText("1.290.000 ₫")).toBeInTheDocument();
@@ -339,5 +341,40 @@ describe("ProductDetailPage description and reviews", () => {
     expect(within(reviews).getAllByRole("article")).toHaveLength(2);
     expect(within(reviews).getByText("Khách hàng")).toBeInTheDocument();
     expect(within(reviews).queryByText("Ngô Bảo Châu")).not.toBeInTheDocument();
+  });
+});
+
+describe("ProductDetailPage gallery and size display regressions", () => {
+  it("renders size labels without U+25A1 while preserving raw variant size values", async () => {
+    const onAddToCart = vi.fn();
+    const { container } = renderPage(await loadPage(ROUND_FRAME_SLUG), onAddToCart);
+
+    expect(container.textContent).not.toContain("\u25a1");
+    expect(screen.getByRole("group", { name: "Size: 48–20" })).toBeInTheDocument();
+    expect(radio("48–20")).toHaveAttribute("value", "48□20");
+    expect(radio("50–20")).toHaveAttribute("value", "50□20");
+    expect(radio("52–20")).toHaveAttribute("value", "52□20");
+
+    fireEvent.click(radio("50–20"));
+
+    expect(screen.getByRole("group", { name: "Size: 50–20" })).toBeInTheDocument();
+    fireEvent.click(cartButton());
+    expect(onAddToCart).toHaveBeenCalledWith(
+      expect.objectContaining({ size: "50□20", in_stock: true }),
+    );
+  });
+
+  it("enforces responsive uncropped gallery and consistent size typography in product.css", () => {
+    const css = readFileSync(resolve(__dirname, "product.css"), "utf8");
+
+    expect(css).toMatch(/\.sf-gallery__main\s*\{[^}]*aspect-ratio:\s*4\s*\/\s*3/s);
+    expect(css).toMatch(/\.sf-gallery__main\s*\{[^}]*max-height:\s*min\(65svh,\s*520px\)/s);
+    expect(css).toMatch(/\.sf-gallery__main img\s*\{[^}]*object-fit:\s*contain/s);
+    expect(css).not.toMatch(/\.sf-gallery__main img\s*\{[^}]*object-fit:\s*cover/s);
+    expect(css).toMatch(/\.sf-gallery__thumb img\s*\{[^}]*object-fit:\s*contain/s);
+    expect(css).not.toMatch(/\.sf-gallery__thumb img\s*\{[^}]*object-fit:\s*cover/s);
+    expect(css).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{[\s\S]*\.sf-gallery__main\s*\{[^}]*max-height:/s);
+    expect(css).toMatch(/\.sf-option legend b\s*\{[^}]*font-variant-numeric:\s*tabular-nums/s);
+    expect(css).toMatch(/\.sf-option__pill\s*\{[^}]*font-variant-numeric:\s*tabular-nums/s);
   });
 });
