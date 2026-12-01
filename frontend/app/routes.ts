@@ -24,6 +24,7 @@ export default [
     route("brands/:slug", "routes/brands.$slug.tsx"),
     route("categories", "routes/categories.tsx"),
     route("categories/:slug", "routes/categories.$slug.tsx"),
+    route("products/:slug", "routes/products.$slug.tsx"),
   ]),
 
   // Resource route: chỉ action/redirect, không cần UI shell.
