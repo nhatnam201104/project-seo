@@ -9,20 +9,36 @@ function truncate(text: string, max: number): string {
   return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
+function resolveAbsoluteImageUrl(
+  origin: string,
+  imageUrl: string | null | undefined,
+): string | null {
+  if (!imageUrl) return null;
+  const trimmed = imageUrl.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("/")) return `${origin}${trimmed}`;
+  return null;
+}
+
 export function buildProductMeta(params: {
   origin: string;
   product: ProductDetail;
 }): MetaDescriptor[] {
   const { origin, product } = params;
-  const title = `${product.name} — ProjectSale`;
-  const description = truncate(
+  const title =
+    product.meta_title?.trim() || `${product.name} — ProjectSale`;
+  const rawDescription =
+    product.meta_description?.trim() ||
     descriptionAsPlainText(product.description) ||
-      `${product.name} chính hãng tại ProjectSale.`,
-    META_DESCRIPTION_LENGTH,
-  );
+    `${product.name} chính hãng tại ProjectSale.`;
+  const description = truncate(rawDescription, META_DESCRIPTION_LENGTH);
   const canonical = `${origin}/products/${encodeURIComponent(product.slug)}`;
+  const ogImage = resolveAbsoluteImageUrl(
+    origin,
+    product.og_image || product.thumbnail_url || product.images[0]?.url,
+  );
 
-  return [
+  const descriptors: MetaDescriptor[] = [
     { title },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: canonical },
@@ -31,6 +47,12 @@ export function buildProductMeta(params: {
     { property: "og:type", content: "website" },
     { property: "og:url", content: canonical },
   ];
+
+  if (ogImage) {
+    descriptors.push({ property: "og:image", content: ogImage });
+  }
+
+  return descriptors;
 }
 
 export function buildProductNotFoundMeta(): MetaDescriptor[] {

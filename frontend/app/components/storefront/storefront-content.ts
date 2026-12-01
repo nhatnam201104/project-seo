@@ -16,6 +16,7 @@ export const STORE_ABOUT = {
     "Gọng đẹp — giá minh bạch. Chọn kính theo khuôn mặt, tròng đúng nhu cầu, giao hàng toàn quốc.",
   links: [
     { label: "Về ProjectSale", href: "/#manifesto" },
+    { label: "Sản phẩm", href: "/products" },
     { label: "Thương hiệu", href: "/brands" },
     { label: "Danh mục sản phẩm", href: "/categories" },
   ],

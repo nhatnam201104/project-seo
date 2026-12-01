@@ -214,11 +214,16 @@ check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 
 check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-h1
 check fe-categories     "FE /categories (SSR + SEO)"       "$FRONTEND_URL/categories" 200 html-title html-desc html-canonical html-og-title html-single-h1
 check fe-categories-404 "FE /categories/:slug không tồn tại trả 404" "$FRONTEND_URL/categories/non-existent-slug-smoke" 404
+check fe-products       "FE /products (SSR + SEO)"         "$FRONTEND_URL/products" 200 html-title html-desc html-canonical html-og-title html-single-h1 contains:gong-kinh-tron-acetate-titanium
+check fe-products-detail "FE /products/:slug (SSR + SEO)"  "$FRONTEND_URL/products/gong-kinh-tron-acetate-titanium" 200 html-title html-desc html-canonical html-og-title html-single-h1
+check fe-products-404   "FE /products/:slug không tồn tại trả 404" "$FRONTEND_URL/products/non-existent-slug-smoke" 404
+check fe-products-inactive-404 "FE /products/:slug INACTIVE trả 404" "$FRONTEND_URL/products/san-pham-nhap-noi-bo-01" 404
 check fe-login          "FE /login"                        "$FRONTEND_URL/login" 200 html-title
 check fe-register       "FE /register"                     "$FRONTEND_URL/register" 200 html-title
 check fe-account-anon   "FE /account chuyển về login"      "$FRONTEND_URL/account" 302 location:/login
 check fe-admin-brands-anon "FE /admin/brands chuyển về login" "$FRONTEND_URL/admin/brands" 302 location:/login
 check fe-admin-cat-anon "FE /admin/categories chuyển về login" "$FRONTEND_URL/admin/categories" 302 location:/login
+check fe-admin-products-anon "FE /admin/products chuyển về login" "$FRONTEND_URL/admin/products" 302 location:/login
 check fe-404            "FE trang không tồn tại trả 404"   "$FRONTEND_URL/__smoke-not-found__" 404
 
 # --- Tổng hợp -----------------------------------------------------------------------------
