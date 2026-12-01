@@ -99,11 +99,11 @@ export function StorefrontHeader({
               {accountOpen ? (
                 <div id="account-menu" className="sf-account-menu">
                   <p>Signed in as<br/><strong>{user.email}</strong></p>
-                  <Link to="/account">Account overview</Link>
-                  <Link to="/account#orders">My orders</Link>
-                  <Link to="/account#saved">Saved items</Link>
-                  <Link to="/account/addresses">Addresses</Link>
-                  <Link to="/account/profile">Edit profile</Link>
+                  <Link to="/account" onClick={() => setAccountOpen(false)}>Account overview</Link>
+                  <Link to="/account?tab=orders" onClick={() => setAccountOpen(false)}>My orders</Link>
+                  <Link to="/account?tab=saved" onClick={() => setAccountOpen(false)}>Saved items</Link>
+                  <Link to="/account/addresses" onClick={() => setAccountOpen(false)}>Addresses</Link>
+                  <Link to="/account/profile" onClick={() => setAccountOpen(false)}>Edit profile</Link>
                   {user.role === "ADMIN" ? <Link to="/admin">Administration</Link> : null}
                   <Form method="post" action="/logout"><button type="submit">Log out</button></Form>
                 </div>

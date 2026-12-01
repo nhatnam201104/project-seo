@@ -132,7 +132,7 @@ describe("product detail route across client-side navigation", () => {
       "Gọng kính tròn Acetate – Titanium",
     );
     expect(radio("Đen hổ phách")).toBeChecked();
-    expect(radio("48□20")).toBeChecked();
+    expect(radio("48–20")).toBeChecked();
     expect(radio("Acetate")).toBeChecked();
     expect(radio("Chỉ gọng")).toBeChecked();
     expect(price()).toBe("1.290.000 ₫");

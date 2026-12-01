@@ -3,6 +3,7 @@ import {
   formatProductGender,
   formatProductPrice,
   formatProductRating,
+  formatProductSize,
   formatReviewDate,
   formatWarranty,
   ratingFillPercent,
@@ -67,5 +68,23 @@ describe("formatWarranty", () => {
   it("renders months and a label for no warranty", () => {
     expect(formatWarranty(12)).toBe("12 tháng");
     expect(formatWarranty(0)).toBe("Không có");
+  });
+});
+
+describe("formatProductSize", () => {
+  it("replaces U+25A1 box separators with an en dash", () => {
+    expect(formatProductSize("48□20")).toBe("48–20");
+    expect(formatProductSize("50□20")).toBe("50–20");
+    expect(formatProductSize("52□20")).toBe("52–20");
+    expect(formatProductSize("48 □ 20")).toBe("48–20");
+    expect(formatProductSize("48□20□145")).toBe("48–20–145");
+    expect(formatProductSize("48□20")).not.toContain("\u25a1");
+  });
+
+  it("keeps standard sizes without box glyphs untouched", () => {
+    expect(formatProductSize("S")).toBe("S");
+    expect(formatProductSize("M")).toBe("M");
+    expect(formatProductSize("48-20")).toBe("48-20");
+    expect(formatProductSize("")).toBe("");
   });
 });
