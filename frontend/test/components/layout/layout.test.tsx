@@ -58,12 +58,38 @@ describe("application layout shells", () => {
 
   it("opens the category menu, closes it with Escape, and focuses search", async () => {
     const user = userEvent.setup();
-    renderWithRouter(<ClientHeader user={null} />);
+    renderWithRouter(
+      <ClientHeader
+        user={null}
+        categories={[
+          {
+            id: "11111111-1111-4111-8111-111111111111",
+            name: "Kính cận",
+            slug: "kinh-can",
+            parent_id: null,
+            path: "/1/",
+            depth: 1,
+            image_url: null,
+            meta_title: null,
+            meta_description: null,
+            status: "ACTIVE",
+            product_count: 5,
+            created_at: "2026-12-01T00:00:00Z",
+            updated_at: "2026-12-01T00:00:00Z",
+            children: [],
+          },
+        ]}
+      />,
+    );
 
     const category = screen.getByRole("button", { name: "CATEGORY" });
     await user.click(category);
     expect(category).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("heading", { name: "Eyeglasses" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Kính cận" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Kính cận" })).toHaveAttribute(
+      "href",
+      "/categories/kinh-can",
+    );
 
     await user.keyboard("{Escape}");
     expect(category).toHaveAttribute("aria-expanded", "false");

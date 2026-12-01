@@ -80,7 +80,7 @@ check() {
   elif [[ "$status" != "$expected" ]]; then
     reason="mong đợi ${expected}, nhận ${status}"
   else
-    local a
+    local a h1_count
     for a in "$@"; do
       case "$a" in
         json-up)
@@ -94,6 +94,15 @@ check() {
         json-brands-active-only)
           jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | all(.status == "ACTIVE"))' "$body.full" >/dev/null 2>&1 \
             || reason="lộ brand không ACTIVE cho truy cập ẩn danh" ;;
+        json-categories-page)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.pagination != null)' "$body.full" >/dev/null 2>&1 \
+            || reason="không phải ApiResponse phân trang Category hợp lệ" ;;
+        json-categories-tree)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array")' "$body.full" >/dev/null 2>&1 \
+            || reason="không phải ApiResponse cây Category hợp lệ" ;;
+        json-categories-active-only)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | all(.status == "ACTIVE"))' "$body.full" >/dev/null 2>&1 \
+            || reason="lộ category không ACTIVE cho truy cập ẩn danh" ;;
         html-title)
           grep -qiE '<title>[^<[:space:]][^<]*</title>' "$body.full" || reason="thiếu <title>" ;;
         html-desc)
@@ -101,8 +110,14 @@ check() {
             || reason="thiếu meta description" ;;
         html-canonical)
           grep -qiE '<link[^>]+rel="canonical"' "$body.full" || reason="thiếu link canonical" ;;
+        html-og-title)
+          grep -qiE '<meta[^>]+(property="og:title"[^>]+content="[^"]+"|content="[^"]+"[^>]+property="og:title")' "$body.full" \
+            || reason="thiếu meta og:title" ;;
         html-h1)
           grep -qiE '<h1([[:space:]>])' "$body.full" || reason="thiếu thẻ h1" ;;
+        html-single-h1)
+          h1_count=$(grep -oiE '<h1([[:space:]>])' "$body.full" | wc -l | tr -d '[:space:]')
+          [[ "$h1_count" == "1" ]] || reason="số thẻ h1 phải là 1, thực tế ${h1_count}" ;;
         contains:*)
           grep -qF -- "${a#contains:}" "$body.full" || reason="không thấy \"${a#contains:}\"" ;;
         location:*)
@@ -161,10 +176,14 @@ wait_for "$FRONTEND_URL/healthz" || ready=0
 # đã gỡ bỏ ở feature/24 để xây lại theo kiến trúc mới; bổ sung lại smoke check khi API/storefront hoàn thiện.
 check be-health         "BE health (MySQL+Redis)"          "$BACKEND_URL/actuator/health" 200 json-up
 check be-readiness      "BE readiness"                     "$BACKEND_URL/actuator/health/readiness" 200 json-up
-check be-openapi        "BE OpenAPI /v3/api-docs"          "$BACKEND_URL/v3/api-docs" 200 contains:openapi contains:/api/v1/brands
+check be-openapi        "BE OpenAPI /v3/api-docs"          "$BACKEND_URL/v3/api-docs" 200 contains:openapi contains:/api/v1/brands contains:/api/v1/categories
 check be-brands-public  "BE GET /api/v1/brands công khai"  "$BACKEND_URL/api/v1/brands" 200 json-brands-page
 check be-brands-public-scope "BE GET /api/v1/brands?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/brands?status=INACTIVE" 200 json-brands-active-only
 check_post_json be-brands-post-anon "BE POST /api/v1/brands chặn ẩn danh" "$BACKEND_URL/api/v1/brands" '{"name":"Smoke"}' 401
+check be-categories-public "BE GET /api/v1/categories công khai" "$BACKEND_URL/api/v1/categories" 200 json-categories-page
+check be-categories-tree "BE GET /api/v1/categories/tree công khai" "$BACKEND_URL/api/v1/categories/tree" 200 json-categories-tree
+check be-categories-public-scope "BE GET /api/v1/categories?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/categories?status=INACTIVE" 200 json-categories-active-only
+check_post_json be-categories-post-anon "BE POST /api/v1/categories chặn ẩn danh" "$BACKEND_URL/api/v1/categories" '{"name":"Smoke"}' 401
 check be-me-anon        "BE /auth/me chặn khi chưa đăng nhập" "$BACKEND_URL/api/v1/auth/me" 401
 check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actuator/env" 401
 
@@ -172,6 +191,8 @@ check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actua
 check fe-healthz        "FE /healthz"                      "$FRONTEND_URL/healthz" 200 json-up
 check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc
 check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-h1
+check fe-categories     "FE /categories (SSR + SEO)"       "$FRONTEND_URL/categories" 200 html-title html-desc html-canonical html-og-title html-single-h1
+check fe-categories-404 "FE /categories/:slug không tồn tại trả 404" "$FRONTEND_URL/categories/non-existent-slug-smoke" 404
 check fe-login          "FE /login"                        "$FRONTEND_URL/login" 200 html-title
 check fe-register       "FE /register"                     "$FRONTEND_URL/register" 200 html-title
 check fe-account-anon   "FE /account chuyển về login"      "$FRONTEND_URL/account" 302 location:/login

@@ -9,7 +9,10 @@ import { actionErrorMessage } from "~/lib/action-error.server";
 import { requireAdmin } from "~/lib/auth.server";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Quản lý danh mục — ProjectSale Admin" }];
+  return [
+    { title: "Quản lý danh mục — ProjectSale Admin" },
+    { name: "robots", content: "noindex, nofollow" },
+  ];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

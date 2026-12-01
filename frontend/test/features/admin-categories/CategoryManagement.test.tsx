@@ -13,7 +13,6 @@ import { CategoryManagement } from "~/features/admin-categories/components/Categ
 import type { CategoryActionData } from "~/features/admin-categories/services/category-action.server";
 
 beforeEach(() => {
-  // Đồng bộ URLSearchParams với undici Request của Node khi chạy createMemoryRouter trong jsdom.
   vi.stubGlobal("URLSearchParams", NodeURLSearchParams);
 });
 
@@ -33,11 +32,12 @@ const sampleTree: AdminCategoryNode[] = [
     slug: "kinh-can",
     image_url: null,
     parent_id: null,
+    path: "/1/",
     meta_title: null,
     meta_description: null,
-    sort_order: 1,
     status: "ACTIVE",
     depth: 1,
+    product_count: 5,
     created_at: "2026-11-29T08:00:00Z",
     updated_at: "2026-11-29T09:00:00Z",
     children: [
@@ -47,11 +47,12 @@ const sampleTree: AdminCategoryNode[] = [
         slug: "gong-titan",
         image_url: "/images/titan.png",
         parent_id: ROOT_ID,
+        path: "/1/2/",
         meta_title: "Gọng titan",
         meta_description: "Siêu nhẹ",
-        sort_order: 2,
         status: "INACTIVE",
         depth: 2,
+        product_count: 2,
         created_at: "2026-11-29T08:15:00Z",
         updated_at: null,
         children: [
@@ -61,11 +62,12 @@ const sampleTree: AdminCategoryNode[] = [
             slug: "gong-titan-tron",
             image_url: null,
             parent_id: CHILD_ID,
+            path: "/1/2/3/",
             meta_title: null,
             meta_description: null,
-            sort_order: 3,
             status: "ACTIVE",
             depth: 3,
+            product_count: 0,
             created_at: "2026-11-29T08:30:00Z",
             updated_at: null,
             children: [],
@@ -112,7 +114,7 @@ function renderWorkspace(options?: {
 }
 
 describe("CategoryManagement", () => {
-  it("hiển thị cây danh mục đầy đủ 3 cấp với slug, badge trạng thái và notice", async () => {
+  it("hiển thị cây danh mục đầy đủ 3 cấp với slug, badge trạng thái, notice và không còn cột thứ tự", async () => {
     renderWorkspace({ initialUrl: "/admin/categories?notice=created" });
 
     expect(
@@ -125,12 +127,13 @@ describe("CategoryManagement", () => {
     expect(screen.getByText("Gọng titan")).toBeInTheDocument();
     expect(screen.getByText("gong-titan")).toBeInTheDocument();
     expect(screen.getByText("Gọng titan tròn")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Thứ tự" })).not.toBeInTheDocument();
 
     expect(screen.getAllByText("Đang hiển thị", { selector: ".adm-status-badge" })).toHaveLength(2);
     expect(screen.getByText("Đang ẩn", { selector: ".adm-status-badge" })).toBeInTheDocument();
   });
 
-  it("mở drawer thêm mới với đủ label, lọc bỏ nút cấp 3 khỏi select cha và validate phía client", async () => {
+  it("mở drawer thêm mới không có trường Thứ tự hiển thị, lọc bỏ nút cấp 3 khỏi select cha và validate phía client", async () => {
     const user = userEvent.setup();
     const actionSpy = vi.fn();
     renderWorkspace({ action: actionSpy });
@@ -144,7 +147,7 @@ describe("CategoryManagement", () => {
     expect(within(dialog).getByLabelText("URL ảnh")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Meta title")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Meta description")).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Thứ tự hiển thị")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Thứ tự hiển thị")).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText("Trạng thái")).toBeInTheDocument();
 
     const parentSelect = within(dialog).getByLabelText("Danh mục cha");
@@ -159,14 +162,14 @@ describe("CategoryManagement", () => {
     expect(actionSpy).not.toHaveBeenCalled();
   });
 
-  it("mở drawer sửa loại trừ chính nó và con cháu khỏi select cha, hiển thị lỗi 422 từ server", async () => {
+  it("mở drawer sửa loại trừ chính nó và con cháu khỏi select cha, hiển thị lỗi 409 từ server", async () => {
     const user = userEvent.setup();
     renderWorkspace({
       action: async () =>
         ({
           intent: "update",
           targetId: ROOT_ID,
-          error: "Danh mục chỉ được tối đa 3 cấp",
+          error: "Cây danh mục chỉ hỗ trợ tối đa 3 cấp",
           fieldErrors: {},
         }) satisfies CategoryActionData,
     });
@@ -186,7 +189,7 @@ describe("CategoryManagement", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Lưu thay đổi" }));
     expect(
-      await within(dialog).findByText("Danh mục chỉ được tối đa 3 cấp"),
+      await within(dialog).findByText("Cây danh mục chỉ hỗ trợ tối đa 3 cấp"),
     ).toBeInTheDocument();
   });
 
@@ -198,7 +201,7 @@ describe("CategoryManagement", () => {
         ({
           intent: "delete",
           targetId: ROOT_ID,
-          error: "Danh mục còn danh mục con, hãy xóa hoặc chuyển chúng trước",
+          error: "Không thể xóa danh mục vì vẫn còn danh mục con",
           fieldErrors: {},
         }) satisfies CategoryActionData,
     });
@@ -217,12 +220,12 @@ describe("CategoryManagement", () => {
       within(confirmRegion).getByRole("button", { name: "Xác nhận xóa" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Danh mục còn danh mục con, hãy xóa hoặc chuyển chúng trước",
+      "Không thể xóa danh mục vì vẫn còn danh mục con",
     );
     confirmSpy.mockRestore();
   });
 
-  it("tự đóng drawer và hiện notice khi tạo mới thành công qua redirect", async () => {
+  it("tự đóng drawer và hiện notice khi tạo mới thành công mà không gửi sort_order", async () => {
     const user = userEvent.setup();
     const submitted: Record<string, string>[] = [];
     renderWorkspace({
@@ -242,8 +245,6 @@ describe("CategoryManagement", () => {
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Tên danh mục"), "Kính râm mới");
     await user.selectOptions(within(dialog).getByLabelText("Danh mục cha"), ROOT_ID);
-    await user.clear(within(dialog).getByLabelText("Thứ tự hiển thị"));
-    await user.type(within(dialog).getByLabelText("Thứ tự hiển thị"), "7");
     await user.click(within(dialog).getByRole("button", { name: "Tạo danh mục" }));
 
     await waitFor(() =>
@@ -255,10 +256,10 @@ describe("CategoryManagement", () => {
         intent: "create",
         name: "Kính râm mới",
         parent_id: ROOT_ID,
-        sort_order: "7",
         status: "ACTIVE",
       }),
     ]);
+    expect(submitted[0]).not.toHaveProperty("sort_order");
   });
 
   it("hiển thị trạng thái lỗi tải dữ liệu và trạng thái rỗng", async () => {

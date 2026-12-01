@@ -1,3 +1,5 @@
+import { useRouteLoaderData } from "react-router";
+import type { loader as rootLoader } from "~/root";
 import { useLenis } from "~/hooks/useLenis";
 import { useReducedMotion } from "~/hooks/useReducedMotion";
 import { StorefrontFooter } from "~/components/storefront/StorefrontFooter";
@@ -10,12 +12,8 @@ import { ShowcaseSection } from "./ShowcaseSection";
 import { FinalSection } from "./FinalSection";
 import "./landing.css";
 
-/**
- * Compose toàn bộ landing page eyewear ProjectSale.
- * Nội dung render đầy đủ phía server (SEO); Lenis + GSAP chỉ chạy client.
- * Reduced motion → tắt smooth scroll, các section tự hạ cấp về fade ngắn.
- */
 export function LandingPage() {
+  const rootData = useRouteLoaderData<typeof rootLoader>("root");
   const prefersReducedMotion = useReducedMotion();
   useLenis(!prefersReducedMotion);
 
@@ -31,9 +29,8 @@ export function LandingPage() {
         <ShowcaseSection />
         <FinalSection />
       </main>
-      
-      <StorefrontFooter />
+
+      <StorefrontFooter categories={rootData?.navCategories ?? []} />
     </div>
   );
 }
-// fixx
