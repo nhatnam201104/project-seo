@@ -393,10 +393,13 @@ public class CategoryService {
 
   private void assertNoSiblingNameConflict(
       String normalizedName, Long targetParentInternalId, Long excludeInternalId) {
+    String targetLowerName = normalizedName.toLowerCase(Locale.ROOT);
     List<Category> sameNameCategories = categoryRepository
-        .findAllByNormalizedLowerNameAndDeletedAtIsNull(normalizedName.toLowerCase(Locale.ROOT));
+        .findAllByNormalizedLowerNameAndDeletedAtIsNull(targetLowerName);
     boolean conflict = sameNameCategories.stream()
         .filter(existing -> excludeInternalId == null || !excludeInternalId.equals(existing.getId()))
+        .filter(existing -> existing.getName() != null
+            && existing.getName().trim().toLowerCase(Locale.ROOT).equals(targetLowerName))
         .anyMatch(existing -> Objects.equals(existing.parentInternalId(), targetParentInternalId));
     if (conflict) {
       throw new AppException(ErrorCode.CATEGORY_NAME_CONFLICT);

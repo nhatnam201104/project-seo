@@ -384,6 +384,42 @@ class CategoryServiceTest {
   }
 
   @Test
+  void createAllowsDistinctVietnameseAccentedSiblingNameWhenDbReturnsAccentInsensitiveMatch() {
+    Category existingKinhMat = category(11L, "/11/", "Kính mắt", "kinh-mat", StatusEnum.ACTIVE);
+    when(categoryRepository.findAllByNormalizedLowerNameAndDeletedAtIsNull("kính mát"))
+        .thenReturn(List.of(existingKinhMat));
+    when(categoryRepository.findAllByNormalizedLowerNameAndDeletedAtIsNull("kính mắt"))
+        .thenReturn(List.of(existingKinhMat));
+    when(categoryRepository.existsBySlug("kinh-mat")).thenReturn(true);
+    when(categoryRepository.existsBySlug("kinh-mat-2")).thenReturn(false);
+    when(categoryRepository.saveAndFlush(any(Category.class))).thenAnswer(invocation -> {
+      Category entity = invocation.getArgument(0);
+      if (entity.getId() == null) {
+        entity.setId(12L);
+        entity.setPublicId(UUID.randomUUID());
+        Instant now = Instant.now();
+        entity.setCreatedAt(now);
+        entity.setUpdatedAt(now);
+      }
+      return entity;
+    });
+
+    CategoryResponse.Item created = categoryService.create(
+        new CategoryRequest.SaveCategory("Kính mát", null, null, null, null, null));
+
+    assertThat(created.name()).isEqualTo("Kính mát");
+    assertThat(created.slug()).isEqualTo("kinh-mat-2");
+    assertThat(created.path()).isEqualTo("/12/");
+    assertThat(created.parentId()).isNull();
+
+    assertThatThrownBy(() -> categoryService.create(
+        new CategoryRequest.SaveCategory("  KÍNH MẮT ", null, null, null, null, null)))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.CATEGORY_NAME_CONFLICT);
+  }
+
+  @Test
   void createRetriesSlugCollisionAndThrowsConflictAfterMaxRetries() {
     when(categoryRepository.findAllByNormalizedLowerNameAndDeletedAtIsNull("mắt kính"))
         .thenReturn(List.of());
