@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Xem và quản lý giỏ hàng kính mắt của bạn tại ProjectSale." />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Giỏ hàng — ProjectSale</title>
+  <link rel="stylesheet" href="./shopping-cart.css" />
+</head>
+<body>
+  <div class="proto-toolbar" role="region" aria-label="Điều khiển xem trước nguyên mẫu">
+    <span class="proto-toolbar__label">Prototype v1.4 — Shopping Cart</span>
+    <div class="proto-toolbar__actions">
+      <button type="button" class="proto-pill is-active" data-view="filled">Giỏ có hàng &amp; Cảnh báo</button>
+      <button type="button" class="proto-pill" data-view="empty">Giỏ hàng trống</button>
+      <button type="button" class="proto-pill" data-action="open-drawer">Mở Mini-Cart Drawer</button>
+      <button type="button" class="proto-pill" data-action="open-clear">Hộp thoại xóa giỏ</button>
+      <button type="button" class="proto-pill" data-action="show-toast">Toast thêm giỏ PDP</button>
+    </div>
+  </div>
+
+  <header class="sf-header">
+    <div class="sf-header__bar">
+      <a class="sf-header__brand" href="#top">PROJECTSALE</a>
+      <nav class="sf-header__nav" aria-label="Điều hướng chính">
+        <a href="#products">PRODUCT</a>
+        <a href="#brands">BRANDS</a>
+        <a href="#category">CATEGORY +</a>
+        <a href="#about">ABOUT</a>
+      </nav>
+      <div class="sf-header__actions">
+        <a class="sf-header__login" href="#account">NAM / ACCOUNT</a>
+        <button type="button" class="sf-header__cart-btn" id="header-cart-trigger" aria-label="Giỏ hàng, 3 sản phẩm">
+          <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L20 8H6" />
+            <circle cx="10" cy="20" r="1" />
+            <circle cx="18" cy="20" r="1" />
+          </svg>
+          <span class="sf-header__cart-desktop-label">CART (<span data-cart-count>3</span>)</span>
+          <span class="sf-header__cart-mobile-count">(<span data-cart-count>3</span>)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="sf-cart-main" id="top">
+    <nav class="sf-cart-breadcrumb" aria-label="Breadcrumb">
+      <a href="#home">Trang chủ</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Giỏ hàng</span>
+    </nav>
+
+    <div class="sf-cart-head">
+      <h1>Giỏ hàng <span class="sf-cart-head__count" id="cart-heading-count">(3)</span></h1>
+      <button type="button" class="sf-cart-clear-btn" id="clear-cart-trigger">Xóa toàn bộ giỏ hàng</button>
+    </div>
+
+    <div class="sf-cart-layout" id="cart-filled-view">
+      <section aria-labelledby="cart-items-heading">
+        <h2 id="cart-items-heading" class="sr-only">Danh sách sản phẩm trong giỏ</h2>
+        <ul class="sf-cart-list">
+          <li class="sf-cart-item" data-item-id="item-1">
+            <a class="sf-cart-item__media" href="#product-gong-kinh-tron" aria-label="Gọng kính tròn Acetate Titanium">
+              <svg class="sf-cart-item__svg" viewBox="0 0 120 50" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <circle cx="32" cy="26" r="16" />
+                <circle cx="88" cy="26" r="16" />
+                <path d="M48 25c4-4 20-4 24 0" />
+                <path d="M16 24H8M104 24h8" />
+              </svg>
+            </a>
+            <div class="sf-cart-item__body">
+              <div class="sf-cart-item__top">
+                <a class="sf-cart-item__title" href="#product-gong-kinh-tron">Gọng kính tròn Acetate Titanium</a>
+                <button type="button" class="sf-cart-icon-btn sf-cart-icon-btn--save" aria-label="Lưu lại sau" title="Lưu lại sau">
+                  <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20.5 4.9 13.4a4.8 4.8 0 0 1 6.8-6.8L12 7l.3-.4a4.8 4.8 0 0 1 6.8 6.8L12 20.5Z" />
+                  </svg>
+                </button>
+              </div>
+              <p class="sf-cart-item__meta">Đen bóng / 48–20 / Tròng lọc ánh sáng xanh</p>
+              <div class="sf-cart-item__alert sf-cart-item__alert--warn" role="status">
+                <span>Chỉ còn 2 sản phẩm trong kho.</span>
+                <button type="button" class="sf-cart-item__alert-action" data-fix-stock="2">Cập nhật về 2</button>
+              </div>
+              <div class="sf-cart-item__controls">
+                <div class="sf-qty-stepper" role="group" aria-label="Số lượng Gọng kính tròn Acetate Titanium">
+                  <button type="button" class="sf-qty-stepper__btn" aria-label="Giảm số lượng">−</button>
+                  <span class="sf-qty-stepper__value">2</span>
+                  <button type="button" class="sf-qty-stepper__btn" aria-label="Tăng số lượng">+</button>
+                </div>
+                <div class="sf-cart-item__price">
+                  <span class="sf-cart-item__line-total">2.580.000 ₫</span>
+                  <span class="sf-cart-item__unit-price">1.290.000 ₫ / chiếc</span>
+                </div>
+                <button type="button" class="sf-cart-icon-btn sf-cart-icon-btn--remove" aria-label="Xóa Gọng kính tròn Acetate Titanium khỏi giỏ" title="Xóa">
+                  <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 7h16" />
+                    <path d="M9 7V4h6v3" />
+                    <path d="M6 7l1 13h10l1-13" />
+                    <path d="M10 11v5M14 11v5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </li>
+
+          <li class="sf-cart-item" data-item-id="item-2">
+            <a class="sf-cart-item__media" href="#product-kinh-ram-aviator" aria-label="Kính râm Titanium Aviator">
+              <svg class="sf-cart-item__svg" viewBox="0 0 120 50" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <rect x="14" y="12" width="36" height="26" rx="8" />
+                <rect x="70" y="12" width="36" height="26" rx="8" />
+                <path d="M50 20h20M14 20H7M106 20h7" />
+              </svg>
+            </a>
+            <div class="sf-cart-item__body">
+              <div class="sf-cart-item__top">
+                <a class="sf-cart-item__title" href="#product-kinh-ram-aviator">Kính râm Titanium Aviator</a>
+                <button type="button" class="sf-cart-icon-btn sf-cart-icon-btn--save" aria-label="Lưu lại sau" title="Lưu lại sau">
+                  <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20.5 4.9 13.4a4.8 4.8 0 0 1 6.8-6.8L12 7l.3-.4a4.8 4.8 0 0 1 6.8 6.8L12 20.5Z" />
+                  </svg>
+                </button>
+              </div>
+              <p class="sf-cart-item__meta">Vàng nhám / 52–18 / Tròng chống chói Polarized</p>
+              <div class="sf-cart-item__controls">
+                <div class="sf-qty-stepper" role="group" aria-label="Số lượng Kính râm Titanium Aviator">
+                  <button type="button" class="sf-qty-stepper__btn" aria-label="Giảm số lượng" disabled>−</button>
+                  <span class="sf-qty-stepper__value">1</span>
+                  <button type="button" class="sf-qty-stepper__btn" aria-label="Tăng số lượng">+</button>
+                </div>
+                <div class="sf-cart-item__price">
+                  <span class="sf-cart-item__line-total">1.650.000 ₫</span>
+                </div>
+                <button type="button" class="sf-cart-icon-btn sf-cart-icon-btn--remove" aria-label="Xóa Kính râm Titanium Aviator khỏi giỏ" title="Xóa">
+                  <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 7h16" />
+                    <path d="M9 7V4h6v3" />
+                    <path d="M6 7l1 13h10l1-13" />
+                    <path d="M10 11v5M14 11v5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </li>
+        </ul>
+
+        <a class="sf-cart-continue" href="#products">← Tiếp tục mua sắm</a>
+      </section>
+
+      <aside class="sf-cart-summary" aria-labelledby="cart-summary-heading">
+        <h2 id="cart-summary-heading">Tóm tắt đơn hàng</h2>
+
+        <dl class="sf-summary-rows">
+          <div class="sf-summary-row">
+            <dt>Tạm tính (3 sản phẩm)</dt>
+            <dd>4.230.000 ₫</dd>
+          </div>
+          <div class="sf-summary-row sf-summary-row--discount">
+            <dt>Giảm giá (SALE10)</dt>
+            <dd>−423.000 ₫</dd>
+          </div>
+        </dl>
+
+        <div class="sf-promo-box">
+          <label class="sf-promo-box__label" for="promo-input">Mã giảm giá</label>
+          <form class="sf-promo-form" id="promo-form">
+            <input id="promo-input" type="text" placeholder="Nhập mã ưu đãi" autocomplete="off" />
+            <button type="submit" class="sf-btn sf-btn--secondary sf-btn--sm">Áp dụng</button>
+          </form>
+          <div class="sf-promo-chip" id="promo-chip">
+            <span><span class="sf-promo-chip__code">SALE10</span> — Giảm 10% đơn từ 1.000.000 ₫</span>
+            <button type="button" class="sf-promo-chip__remove" aria-label="Gỡ mã giảm giá">Gỡ</button>
+          </div>
+          <p class="sf-promo-error is-hidden" id="promo-error" role="alert">Mã giảm giá không tồn tại.</p>
+        </div>
+
+        <dl class="sf-summary-rows">
+          <div class="sf-summary-row sf-summary-row--total">
+            <dt>Tổng ước tính</dt>
+            <dd>3.807.000 ₫</dd>
+          </div>
+        </dl>
+
+        <button type="button" class="sf-btn sf-btn--block" id="checkout-btn" disabled aria-disabled="true">Tiến hành thanh toán</button>
+        <p class="sf-summary-hint" id="checkout-hint">Vui lòng điều chỉnh sản phẩm vượt tồn kho trước khi tiếp tục thanh toán.</p>
+      </aside>
+    </div>
+
+    <section class="sf-cart-empty is-hidden" id="cart-empty-view" aria-labelledby="cart-empty-heading">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 7h12l1 13H5L6 7Z" />
+        <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+      </svg>
+      <h2 id="cart-empty-heading">Giỏ hàng của bạn đang trống</h2>
+      <p>Khám phá bộ sưu tập gọng kính và kính râm tinh giản được chế tác dành riêng cho phong cách thường nhật của bạn.</p>
+      <div class="sf-cart-empty__actions">
+        <a class="sf-btn" href="#products">Khám phá sản phẩm</a>
+        <a class="sf-btn sf-btn--secondary" href="#categories">Xem danh mục</a>
+      </div>
+    </section>
+
+    <section class="sf-saved-section" aria-labelledby="saved-heading">
+      <div class="sf-saved-section__head">
+        <h2 id="saved-heading">Đã lưu để mua sau (2)</h2>
+      </div>
+      <div class="sf-saved-grid">
+        <article class="sf-saved-card">
+          <div class="sf-saved-card__top">
+            <a class="sf-saved-card__media" href="#product-saved-1" aria-label="Gọng kính vuông Acetate Havana">
+              <svg class="sf-cart-item__svg" viewBox="0 0 120 50" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <rect x="16" y="13" width="34" height="24" rx="4" />
+                <rect x="70" y="13" width="34" height="24" rx="4" />
+                <path d="M50 23h20M16 21H8M104 21h8" />
+              </svg>
+            </a>
+            <div class="sf-saved-card__info">
+              <h3 class="sf-saved-card__title"><a href="#product-saved-1">Gọng kính vuông Acetate Havana</a></h3>
+              <p class="sf-saved-card__meta">Đồi mồi / 50–20 / Tròng tiêu chuẩn</p>
+              <p class="sf-saved-card__price">1.490.000 ₫</p>
+            </div>
+          </div>
+          <div class="sf-saved-card__actions">
+            <button type="button" class="sf-btn sf-btn--secondary sf-btn--sm">Chuyển vào giỏ</button>
+            <button type="button" class="sf-cart-icon-btn sf-cart-icon-btn--remove" aria-label="Xóa khỏi danh sách đã lưu" title="Xóa">
+              <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 7h16" />
+                <path d="M9 7V4h6v3" />
+                <path d="M6 7l1 13h10l1-13" />
+                <path d="M10 11v5M14 11v5" />
+              </svg>
+            </button>
+          </div>
+        </article>
+
+        <article class="sf-saved-card">
+          <div class="sf-saved-card__top">
+            <a class="sf-saved-card__media sf-cart-item__media--muted" href="#product-saved-2" aria-label="Kính râm Oval Smoke">
+              <svg class="sf-cart-item__svg" viewBox="0 0 120 50" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <ellipse cx="34" cy="25" rx="18" ry="13" />
+                <ellipse cx="86" cy="25" rx="18" ry="13" />
+                <path d="M52 24h16M16 23H8M104 23h8" />
+              </svg>
+            </a>
+            <div class="sf-saved-card__info">
+              <h3 class="sf-saved-card__title"><a href="#product-saved-2">Kính râm Oval Smoke</a></h3>
+              <p class="sf-saved-card__meta">Xám khói / 49–21 / Tròng UV400</p>
+              <p class="sf-saved-card__price">1.890.000 ₫</p>
+              <p class="sf-saved-card__status">Tạm hết hàng</p>
+            </div>
+          </div>
+          <div class="sf-saved-card__actions">
+            <button type="button" class="sf-btn sf-btn--secondary sf-btn--sm" disabled aria-disabled="true">Tạm hết hàng</button>
+            <button type="button" class="sf-cart-icon-btn sf-cart-icon-btn--remove" aria-label="Xóa khỏi danh sách đã lưu" title="Xóa">
+              <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 7h16" />
+                <path d="M9 7V4h6v3" />
+                <path d="M6 7l1 13h10l1-13" />
+                <path d="M10 11v5M14 11v5" />
+              </svg>
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="sf-pdp-preview" aria-labelledby="pdp-buybox-ref">
+      <h2 id="pdp-buybox-ref">Tham chiếu PDP BuyBox — Bộ chọn số lượng &amp; Thêm vào giỏ</h2>
+      <div class="sf-buybox__purchase">
+        <div class="sf-qty-stepper sf-qty-stepper--buybox" role="group" aria-label="Chọn số lượng thêm vào giỏ">
+          <button type="button" class="sf-qty-stepper__btn" aria-label="Giảm số lượng" disabled>−</button>
+          <span class="sf-qty-stepper__value">1</span>
+          <button type="button" class="sf-qty-stepper__btn" aria-label="Tăng số lượng">+</button>
+        </div>
+        <button type="button" class="sf-btn sf-buybox__add" data-action="show-toast">Thêm vào giỏ</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="sf-cart-sticky-bar" id="mobile-sticky-bar">
+    <div class="sf-cart-sticky-bar__meta">
+      <span class="sf-cart-sticky-bar__label">Tổng ước tính</span>
+      <span class="sf-cart-sticky-bar__total">3.807.000 ₫</span>
+    </div>
+    <button type="button" class="sf-btn sf-btn--sm" disabled aria-disabled="true">THANH TOÁN (3)</button>
+  </div>
+
+  <div class="sf-drawer-backdrop" id="mini-cart-backdrop" hidden>
+    <div class="sf-drawer" role="dialog" aria-modal="true" aria-labelledby="mini-cart-title">
+      <div class="sf-drawer__head">
+        <h2 id="mini-cart-title">Giỏ hàng (3)</h2>
+        <button type="button" class="sf-cart-icon-btn" id="drawer-close-btn" aria-label="Đóng giỏ hàng">
+          <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m5 5 14 14M19 5 5 19" />
+          </svg>
+        </button>
+      </div>
+      <div class="sf-drawer__body">
+        <article class="sf-drawer-item">
+          <a class="sf-drawer-item__media" href="#product-gong-kinh-tron" aria-label="Gọng kính tròn Acetate Titanium">
+            <svg class="sf-cart-item__svg" viewBox="0 0 120 50" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <circle cx="32" cy="26" r="16" />
+              <circle cx="88" cy="26" r="16" />
+              <path d="M48 25c4-4 20-4 24 0" />
+            </svg>
+          </a>
+          <div class="sf-drawer-item__body">
+            <a class="sf-drawer-item__title" href="#product-gong-kinh-tron">Gọng kính tròn Acetate Titanium</a>
+            <p class="sf-drawer-item__meta">Đen bóng / 48–20 / Tròng lọc ánh sáng xanh</p>
+            <div class="sf-drawer-item__controls">
+              <div class="sf-qty-stepper" role="group" aria-label="Số lượng trong ngăn kéo giỏ hàng">
+                <button type="button" class="sf-qty-stepper__btn" aria-label="Giảm số lượng">−</button>
+                <span class="sf-qty-stepper__value">2</span>
+                <button type="button" class="sf-qty-stepper__btn" aria-label="Tăng số lượng">+</button>
+              </div>
+              <span class="sf-cart-item__line-total">2.580.000 ₫</span>
+              <button type="button" class="sf-cart-icon-btn sf-cart-icon-btn--remove" aria-label="Xóa khỏi giỏ" title="Xóa">
+                <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16" />
+                  <path d="M9 7V4h6v3" />
+                  <path d="M6 7l1 13h10l1-13" />
+                  <path d="M10 11v5M14 11v5" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </article>
+        <article class="sf-drawer-item">
+          <a class="sf-drawer-item__media" href="#product-kinh-ram-aviator" aria-label="Kính râm Titanium Aviator">
+            <svg class="sf-cart-item__svg" viewBox="0 0 120 50" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <rect x="14" y="12" width="36" height="26" rx="8" />
+              <rect x="70" y="12" width="36" height="26" rx="8" />
+              <path d="M50 20h20" />
+            </svg>
+          </a>
+          <div class="sf-drawer-item__body">
+            <a class="sf-drawer-item__title" href="#product-kinh-ram-aviator">Kính râm Titanium Aviator</a>
+            <p class="sf-drawer-item__meta">Vàng nhám / 52–18 / Tròng chống chói Polarized</p>
+            <div class="sf-drawer-item__controls">
+              <div class="sf-qty-stepper" role="group" aria-label="Số lượng Kính râm Titanium Aviator">
+                <button type="button" class="sf-qty-stepper__btn" aria-label="Giảm số lượng" disabled>−</button>
+                <span class="sf-qty-stepper__value">1</span>
+                <button type="button" class="sf-qty-stepper__btn" aria-label="Tăng số lượng">+</button>
+              </div>
+              <span class="sf-cart-item__line-total">1.650.000 ₫</span>
+              <button type="button" class="sf-cart-icon-btn sf-cart-icon-btn--remove" aria-label="Xóa khỏi giỏ" title="Xóa">
+                <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16" />
+                  <path d="M9 7V4h6v3" />
+                  <path d="M6 7l1 13h10l1-13" />
+                  <path d="M10 11v5M14 11v5" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+      <div class="sf-drawer__foot">
+        <dl class="sf-summary-rows">
+          <div class="sf-summary-row sf-summary-row--total">
+            <dt>Tổng ước tính</dt>
+            <dd>3.807.000 ₫</dd>
+          </div>
+        </dl>
+        <div class="sf-drawer__ctas">
+          <a class="sf-btn sf-btn--secondary sf-btn--sm" href="#top" id="drawer-view-cart">Xem giỏ hàng</a>
+          <button type="button" class="sf-btn sf-btn--sm" disabled aria-disabled="true">Tiến hành thanh toán</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sf-modal-backdrop" id="clear-modal-backdrop" hidden>
+    <div class="sf-modal" role="alertdialog" aria-modal="true" aria-labelledby="clear-modal-title" aria-describedby="clear-modal-desc">
+      <h2 id="clear-modal-title">Xóa toàn bộ giỏ hàng?</h2>
+      <p id="clear-modal-desc">Tất cả 3 sản phẩm trong giỏ sẽ bị xóa và không thể hoàn tác.</p>
+      <div class="sf-modal__actions">
+        <button type="button" class="sf-btn sf-btn--secondary sf-btn--sm" id="clear-cancel-btn">Hủy</button>
+        <button type="button" class="sf-btn sf-btn--danger sf-btn--sm" id="clear-confirm-btn">Xóa tất cả</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sf-toast-region" aria-live="polite">
+    <div class="sf-toast" id="pdp-toast" role="status" hidden>
+      <span>Đã thêm vào giỏ</span>
+      <button type="button" class="sf-toast__action" id="toast-view-cart">Xem giỏ</button>
+      <button type="button" class="sf-toast__close" id="toast-close-btn" aria-label="Đóng thông báo">×</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var filledView = document.getElementById("cart-filled-view");
+      var emptyView = document.getElementById("cart-empty-view");
+      var clearBtn = document.getElementById("clear-cart-trigger");
+      var stickyBar = document.getElementById("mobile-sticky-bar");
+      var headingCount = document.getElementById("cart-heading-count");
+      var drawerBackdrop = document.getElementById("mini-cart-backdrop");
+      var clearBackdrop = document.getElementById("clear-modal-backdrop");
+      var toast = document.getElementById("pdp-toast");
+
+      function setView(mode) {
+        var isEmpty = mode === "empty";
+        filledView.classList.toggle("is-hidden", isEmpty);
+        emptyView.classList.toggle("is-hidden", !isEmpty);
+        clearBtn.classList.toggle("is-hidden", isEmpty);
+        stickyBar.classList.toggle("is-hidden", isEmpty);
+        headingCount.textContent = isEmpty ? "" : "(3)";
+        document.querySelectorAll("[data-view]").forEach(function (btn) {
+          btn.classList.toggle("is-active", btn.getAttribute("data-view") === mode);
+        });
+      }
+
+      document.querySelectorAll("[data-view]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setView(btn.getAttribute("data-view"));
+        });
+      });
+
+      function openDrawer() {
+        drawerBackdrop.hidden = false;
+        document.getElementById("drawer-close-btn").focus();
+      }
+
+      function closeDrawer() {
+        drawerBackdrop.hidden = true;
+      }
+
+      function openClearModal() {
+        clearBackdrop.hidden = false;
+        document.getElementById("clear-cancel-btn").focus();
+      }
+
+      function closeClearModal() {
+        clearBackdrop.hidden = true;
+      }
+
+      function showToast() {
+        toast.hidden = false;
+      }
+
+      document.getElementById("header-cart-trigger").addEventListener("click", openDrawer);
+      document.getElementById("drawer-close-btn").addEventListener("click", closeDrawer);
+      document.getElementById("drawer-view-cart").addEventListener("click", closeDrawer);
+      drawerBackdrop.addEventListener("click", function (event) {
+        if (event.target === drawerBackdrop) closeDrawer();
+      });
+
+      clearBtn.addEventListener("click", openClearModal);
+      document.getElementById("clear-cancel-btn").addEventListener("click", closeClearModal);
+      document.getElementById("clear-confirm-btn").addEventListener("click", function () {
+        closeClearModal();
+        setView("empty");
+      });
+      clearBackdrop.addEventListener("click", function (event) {
+        if (event.target === clearBackdrop) closeClearModal();
+      });
+
+      document.querySelectorAll("[data-action='open-drawer']").forEach(function (btn) {
+        btn.addEventListener("click", openDrawer);
+      });
+      document.querySelectorAll("[data-action='open-clear']").forEach(function (btn) {
+        btn.addEventListener("click", openClearModal);
+      });
+      document.querySelectorAll("[data-action='show-toast']").forEach(function (btn) {
+        btn.addEventListener("click", showToast);
+      });
+
+      document.getElementById("toast-view-cart").addEventListener("click", function () {
+        toast.hidden = true;
+        openDrawer();
+      });
+      document.getElementById("toast-close-btn").addEventListener("click", function () {
+        toast.hidden = true;
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          closeDrawer();
+          closeClearModal();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
