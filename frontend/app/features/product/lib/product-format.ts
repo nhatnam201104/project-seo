@@ -39,3 +39,9 @@ export function formatProductGender(gender: string | null): string {
   if (!gender) return "";
   return GENDER_LABELS[gender.trim().toUpperCase()] ?? gender;
 }
+
+const SIZE_BOX_SEPARATOR = /\s*\u25a1\s*/g;
+
+export function formatProductSize(size: string): string {
+  return size.replace(SIZE_BOX_SEPARATOR, "–");
+}

@@ -4,13 +4,22 @@ import type { ReactNode } from "react";
 
 export type AccountSection = "overview" | "orders" | "saved" | "addresses" | "settings";
 
-const NAV: { key: AccountSection; label: string; to: string }[] = [
-  { key: "overview", label: "Tổng quan", to: "/account" },
-  { key: "orders", label: "Đơn hàng", to: "/account#orders" },
-  { key: "saved", label: "Đã lưu", to: "/account#saved" },
+const NAV: {
+  key: AccountSection;
+  label: string;
+  to: string;
+  sameRouteTab?: boolean;
+}[] = [
+  { key: "overview", label: "Tổng quan", to: "/account", sameRouteTab: true },
+  { key: "orders", label: "Đơn hàng", to: "/account?tab=orders", sameRouteTab: true },
+  { key: "saved", label: "Đã lưu", to: "/account?tab=saved", sameRouteTab: true },
   { key: "addresses", label: "Địa chỉ", to: "/account/addresses" },
   { key: "settings", label: "Cài đặt", to: "/account/profile" },
 ];
+
+function isAccountHomeSection(section: AccountSection): boolean {
+  return section === "overview" || section === "orders" || section === "saved";
+}
 
 function initialsOf(name: string | null | undefined, email: string): string {
   const parts = (name?.trim() || email).split(/\s+/).filter(Boolean);
@@ -22,6 +31,7 @@ function initialsOf(name: string | null | undefined, email: string): string {
 /** Khung trang tài khoản: sidebar (desktop) / tab ngang (mobile) + nội dung. */
 export function AccountShell({ active, children }: { active: AccountSection; children: ReactNode }) {
   const user = useRouteLoaderData<typeof rootLoader>("root")?.user ?? null;
+  const isAccountHome = isAccountHomeSection(active);
   return (
     <div className="sp-account">
       <nav className="sp-account__nav" aria-label="Điều hướng tài khoản">
@@ -35,7 +45,12 @@ export function AccountShell({ active, children }: { active: AccountSection; chi
           </div>
         ) : null}
         {NAV.map((item) => (
-          <Link key={item.key} to={item.to} aria-current={item.key === active ? "page" : undefined}>
+          <Link
+            key={item.key}
+            to={item.to}
+            preventScrollReset={Boolean(item.sameRouteTab && isAccountHome)}
+            aria-current={item.key === active ? "page" : undefined}
+          >
             {item.label}
           </Link>
         ))}
