@@ -27,16 +27,26 @@ export function AdminSidebar({
   onCloseMobile,
 }: AdminSidebarProps) {
   const sidebarRef = useRef<HTMLElement>(null);
+  const onCloseMobileRef = useRef(onCloseMobile);
+  const collapseLabel = collapsed ? "Mở rộng menu" : "Thu gọn menu";
 
   useEffect(() => {
-    if (!mobileOpen) return;
+    onCloseMobileRef.current = onCloseMobile;
+  }, [onCloseMobile]);
+
+  useEffect(() => {
+    if (!mobileOpen) {
+      return undefined;
+    }
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     sidebarRef.current?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onCloseMobile();
+      if (event.key === "Escape") {
+        onCloseMobileRef.current();
+      }
     }
 
     document.addEventListener("keydown", onKeyDown);
@@ -44,7 +54,7 @@ export function AdminSidebar({
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [mobileOpen, onCloseMobile]);
+  }, [mobileOpen]);
 
   return (
     <>
@@ -57,6 +67,7 @@ export function AdminSidebar({
         onClick={onCloseMobile}
       />
       <aside
+        id="admin-sidebar"
         ref={sidebarRef}
         className="admin-sidebar"
         data-collapsed={collapsed}
@@ -88,7 +99,13 @@ export function AdminSidebar({
               end={"end" in item && item.end}
               title={collapsed ? item.label : undefined}
               onClick={onCloseMobile}
-              className={({ isActive }) => (isActive ? "is-active" : undefined)}
+              className={({ isActive, isPending }) => {
+                const classes = [
+                  isActive ? "is-active" : "",
+                  isPending ? "is-pending" : "",
+                ].filter(Boolean);
+                return classes.length > 0 ? classes.join(" ") : undefined;
+              }}
             >
               <span className="admin-sidebar__icon" aria-hidden="true">
                 {item.icon}
@@ -106,9 +123,11 @@ export function AdminSidebar({
             type="button"
             onClick={onCollapseToggle}
             aria-expanded={!collapsed}
+            aria-label={collapseLabel}
+            title={collapseLabel}
           >
             <span aria-hidden="true">{collapsed ? "→" : "←"}</span>
-            <span className="admin-sidebar__label">Thu gọn menu</span>
+            <span className="admin-sidebar__label">{collapseLabel}</span>
           </button>
         </div>
       </aside>
