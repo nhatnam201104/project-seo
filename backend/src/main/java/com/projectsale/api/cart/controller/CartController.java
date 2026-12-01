@@ -128,6 +128,13 @@ public class CartController {
     return ApiResponse.ok(cartService.getSavedItems(userId));
   }
 
+  @PostMapping("/saved")
+  public ApiResponse<CartResponse.SavedItem> saveProduct(
+      @Valid @RequestBody CartRequest.SaveProduct body, HttpServletRequest request) {
+    UUID userId = requireMemberUserId(request);
+    return ApiResponse.ok(cartService.saveProduct(userId, body));
+  }
+
   @PostMapping("/saved/{productId}/move-to-cart")
   public ApiResponse<CartResponse.MoveToCartResult> moveSavedToCart(
       @PathVariable UUID productId,

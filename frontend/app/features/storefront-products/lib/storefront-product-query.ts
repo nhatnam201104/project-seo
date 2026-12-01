@@ -42,19 +42,28 @@ const ALLOWED_STOREFRONT_SORTS = new Set<string>(
   STOREFRONT_PRODUCT_SORT_OPTIONS.map((option) => option.value),
 );
 
+const ALLOWED_GENDERS = new Set<ProductGender>(["UNISEX", "MALE", "FEMALE"]);
+
 const MAX_PRICE_VALUE = 9_999_999_999;
+const MAX_MULTI_VALUES = 10;
 
 export const DEFAULT_PRODUCT_LIST_DESCRIPTION =
-  "Khám phá bộ sưu tập gọng kính, kính mát chính hãng tại ProjectSale. Lọc theo danh mục, thương hiệu, khoảng giá và chọn đúng phom kính cho bạn.";
+  "Khám phá bộ sưu tập gọng kính, kính mát chính hãng tại ProjectSale. Lọc tức thì theo danh mục, màu sắc, chất liệu, dáng mặt, thương hiệu và khoảng giá.";
 
 export type StorefrontProductQuery = {
   q: string;
   category: string;
   brand: string;
-  gender: "" | ProductGender;
+  brands: string[];
+  gender: string;
+  genders: ProductGender[];
+  colors: string[];
+  materials: string[];
+  faceTags: string[];
   minPrice: number | null;
   maxPrice: number | null;
   priceRangeSwapped: boolean;
+  inStock: boolean | null;
   sort: StorefrontProductSort;
   page: number;
   apiPage: number;
@@ -72,16 +81,60 @@ function parsePriceParam(raw: string | null): number | null {
   return parsed;
 }
 
+function parseMultiParam(
+  rawValues: string[],
+  maxLength: number,
+  maxItems = MAX_MULTI_VALUES,
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of rawValues) {
+    for (const part of raw.split(",")) {
+      const cleaned = part.trim().slice(0, maxLength);
+      if (!cleaned) continue;
+      const key = cleaned.normalize("NFC").toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(cleaned);
+      if (result.length >= maxItems) {
+        return result;
+      }
+    }
+  }
+  return result;
+}
+
+function parseGenderMultiParam(rawValues: string[]): ProductGender[] {
+  const seen = new Set<ProductGender>();
+  const result: ProductGender[] = [];
+  for (const raw of rawValues) {
+    for (const part of raw.split(",")) {
+      const upper = part.trim().toUpperCase() as ProductGender;
+      if (ALLOWED_GENDERS.has(upper) && !seen.has(upper)) {
+        seen.add(upper);
+        result.push(upper);
+      }
+    }
+  }
+  return result;
+}
+
+function parseInStockParam(raw: string | null): boolean | null {
+  if (!raw) return null;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "true") return true;
+  if (normalized === "false") return false;
+  return null;
+}
+
 export function parseStorefrontProductQuery(url: URL): StorefrontProductQuery {
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
   const category = (url.searchParams.get("category") ?? "").trim().slice(0, 120);
-  const brand = (url.searchParams.get("brand") ?? "").trim().slice(0, 120);
-
-  const rawGender = (url.searchParams.get("gender") ?? "").trim().toUpperCase();
-  const gender: "" | ProductGender =
-    rawGender === "MALE" || rawGender === "FEMALE" || rawGender === "UNISEX"
-      ? rawGender
-      : "";
+  const brands = parseMultiParam(url.searchParams.getAll("brand"), 120);
+  const genders = parseGenderMultiParam(url.searchParams.getAll("gender"));
+  const colors = parseMultiParam(url.searchParams.getAll("color"), 60);
+  const materials = parseMultiParam(url.searchParams.getAll("material"), 60);
+  const faceTags = parseMultiParam(url.searchParams.getAll("faceTag"), 32);
 
   let minPrice = parsePriceParam(url.searchParams.get("minPrice"));
   let maxPrice = parsePriceParam(url.searchParams.get("maxPrice"));
@@ -92,6 +145,8 @@ export function parseStorefrontProductQuery(url: URL): StorefrontProductQuery {
     minPrice = swappedMin;
     priceRangeSwapped = true;
   }
+
+  const inStock = parseInStockParam(url.searchParams.get("inStock"));
 
   const rawSort = (url.searchParams.get("sort") ?? "").trim();
   const sort: StorefrontProductSort = ALLOWED_STOREFRONT_SORTS.has(rawSort)
@@ -113,11 +168,17 @@ export function parseStorefrontProductQuery(url: URL): StorefrontProductQuery {
   return {
     q,
     category,
-    brand,
-    gender,
+    brand: brands.join(","),
+    brands,
+    gender: genders.join(","),
+    genders,
+    colors,
+    materials,
+    faceTags,
     minPrice,
     maxPrice,
     priceRangeSwapped,
+    inStock,
     sort,
     page,
     apiPage: page - 1,
@@ -128,18 +189,70 @@ export function parseStorefrontProductQuery(url: URL): StorefrontProductQuery {
 export function hasActiveStorefrontProductFilters(
   query: Pick<
     StorefrontProductQuery,
-    "q" | "category" | "brand" | "gender" | "minPrice" | "maxPrice" | "sort"
+    | "q"
+    | "category"
+    | "brands"
+    | "genders"
+    | "colors"
+    | "materials"
+    | "faceTags"
+    | "minPrice"
+    | "maxPrice"
+    | "inStock"
+    | "sort"
   >,
 ): boolean {
   return Boolean(
     query.q ||
       query.category ||
-      query.brand ||
-      query.gender ||
+      query.brands.length > 0 ||
+      query.genders.length > 0 ||
+      query.colors.length > 0 ||
+      query.materials.length > 0 ||
+      query.faceTags.length > 0 ||
       query.minPrice !== null ||
       query.maxPrice !== null ||
+      query.inStock !== null ||
       query.sort !== DEFAULT_STOREFRONT_PRODUCT_SORT,
   );
+}
+
+export function countActiveStorefrontFilters(
+  query: Pick<
+    StorefrontProductQuery,
+    | "category"
+    | "brands"
+    | "genders"
+    | "colors"
+    | "materials"
+    | "faceTags"
+    | "minPrice"
+    | "maxPrice"
+    | "inStock"
+  >,
+): number {
+  let count = 0;
+  if (query.category) count += 1;
+  count += query.brands.length;
+  count += query.genders.length;
+  count += query.colors.length;
+  count += query.materials.length;
+  count += query.faceTags.length;
+  if (query.minPrice !== null || query.maxPrice !== null) count += 1;
+  if (query.inStock !== null) count += 1;
+  return count;
+}
+
+export function toggleMultiValue<T extends string>(
+  list: readonly T[],
+  value: T,
+): T[] {
+  const target = value.normalize("NFC").toLowerCase();
+  const exists = list.some((item) => item.normalize("NFC").toLowerCase() === target);
+  if (exists) {
+    return list.filter((item) => item.normalize("NFC").toLowerCase() !== target);
+  }
+  return [...list, value].slice(0, MAX_MULTI_VALUES);
 }
 
 export function buildStorefrontProductsHref(
@@ -148,9 +261,15 @@ export function buildStorefrontProductsHref(
     q: string;
     category: string;
     brand: string;
-    gender: "" | ProductGender;
+    brands: string[];
+    gender: string;
+    genders: ProductGender[];
+    colors: string[];
+    materials: string[];
+    faceTags: string[];
     minPrice: number | null;
     maxPrice: number | null;
+    inStock: boolean | null;
     sort: ProductSort;
     page: number;
     size: number;
@@ -159,14 +278,30 @@ export function buildStorefrontProductsHref(
   const nextQ = overrides.q !== undefined ? overrides.q : query.q;
   const nextCategory =
     overrides.category !== undefined ? overrides.category : query.category;
-  const nextBrand =
-    overrides.brand !== undefined ? overrides.brand : query.brand;
-  const nextGender =
-    overrides.gender !== undefined ? overrides.gender : query.gender;
+  const nextBrands =
+    overrides.brands !== undefined
+      ? overrides.brands
+      : overrides.brand !== undefined
+        ? parseMultiParam([overrides.brand], 120)
+        : query.brands;
+  const nextGenders =
+    overrides.genders !== undefined
+      ? overrides.genders
+      : overrides.gender !== undefined
+        ? parseGenderMultiParam([overrides.gender])
+        : query.genders;
+  const nextColors =
+    overrides.colors !== undefined ? overrides.colors : query.colors;
+  const nextMaterials =
+    overrides.materials !== undefined ? overrides.materials : query.materials;
+  const nextFaceTags =
+    overrides.faceTags !== undefined ? overrides.faceTags : query.faceTags;
   const nextMinPrice =
     overrides.minPrice !== undefined ? overrides.minPrice : query.minPrice;
   const nextMaxPrice =
     overrides.maxPrice !== undefined ? overrides.maxPrice : query.maxPrice;
+  const nextInStock =
+    overrides.inStock !== undefined ? overrides.inStock : query.inStock;
   const nextSort = overrides.sort !== undefined ? overrides.sort : query.sort;
   const nextPage = overrides.page !== undefined ? overrides.page : query.page;
   const nextSize = overrides.size !== undefined ? overrides.size : query.size;
@@ -174,10 +309,14 @@ export function buildStorefrontProductsHref(
   const params = new URLSearchParams();
   if (nextQ) params.set("q", nextQ);
   if (nextCategory) params.set("category", nextCategory);
-  if (nextBrand) params.set("brand", nextBrand);
-  if (nextGender) params.set("gender", nextGender);
+  if (nextBrands.length > 0) params.set("brand", nextBrands.join(","));
+  if (nextGenders.length > 0) params.set("gender", nextGenders.join(","));
+  if (nextColors.length > 0) params.set("color", nextColors.join(","));
+  if (nextMaterials.length > 0) params.set("material", nextMaterials.join(","));
+  if (nextFaceTags.length > 0) params.set("faceTag", nextFaceTags.join(","));
   if (nextMinPrice !== null) params.set("minPrice", String(nextMinPrice));
   if (nextMaxPrice !== null) params.set("maxPrice", String(nextMaxPrice));
+  if (nextInStock !== null) params.set("inStock", String(nextInStock));
   if (nextSort !== DEFAULT_STOREFRONT_PRODUCT_SORT) {
     params.set("sort", nextSort);
   }

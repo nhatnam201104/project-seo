@@ -17,6 +17,7 @@ import com.projectsale.api.product.mapper.ProductMapper;
 import com.projectsale.api.product.repository.ProductImageRepository;
 import com.projectsale.api.product.repository.ProductRepository;
 import com.projectsale.api.product.repository.ProductVariantRepository;
+import com.projectsale.api.review.repository.ReviewRepository;
 import com.projectsale.common.exception.AppException;
 import com.projectsale.common.exception.ErrorCode;
 import com.projectsale.entity.Brand;
@@ -24,6 +25,9 @@ import com.projectsale.entity.Category;
 import com.projectsale.entity.Product;
 import com.projectsale.entity.ProductImage;
 import com.projectsale.entity.ProductVariant;
+import com.projectsale.entity.Review;
+import com.projectsale.entity.User;
+import com.projectsale.enums.ReviewStatusEnum;
 import com.projectsale.enums.StatusEnum;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -51,6 +55,7 @@ class ProductServiceTest {
   private ProductRepository productRepository;
   private ProductVariantRepository productVariantRepository;
   private ProductImageRepository productImageRepository;
+  private ReviewRepository reviewRepository;
   private BrandRepository brandRepository;
   private CategoryRepository categoryRepository;
   private ProductService productService;
@@ -60,12 +65,14 @@ class ProductServiceTest {
     productRepository = mock(ProductRepository.class);
     productVariantRepository = mock(ProductVariantRepository.class);
     productImageRepository = mock(ProductImageRepository.class);
+    reviewRepository = mock(ReviewRepository.class);
     brandRepository = mock(BrandRepository.class);
     categoryRepository = mock(CategoryRepository.class);
     productService = new ProductService(
         productRepository,
         productVariantRepository,
         productImageRepository,
+        reviewRepository,
         brandRepository,
         categoryRepository,
         new ProductSlugGenerator(),
@@ -143,11 +150,19 @@ class ProductServiceTest {
     Brand brand = brand(1L, "Atelier Mira", "atelier-mira", StatusEnum.ACTIVE);
     Category category = category(2L, "/1/2/", "Gọng kính tròn", "gong-kinh-tron", StatusEnum.ACTIVE);
     Product product = product(10L, brand, category, "Gọng kính tròn", "gong-kinh-tron", StatusEnum.ACTIVE);
+    ProductVariant v1 = variant(101L, product, "PS-1", "Đen hổ phách", "48□20", "Acetate", "Chỉ gọng", 1290000L, 10);
+    ProductVariant v2 = variant(102L, product, "PS-2", "Đen hổ phách", "50□20", "Acetate", "Chỉ gọng", 1390000L, 5);
+    ProductVariant v3 = variant(103L, product, "PS-3", "Xám khói", "48□20", "Titanium", "Chỉ gọng", 1490000L, 10);
+    ProductVariant v4 = variant(104L, product, "PS-4", "Xám khói", "50□20", "Titanium", "Chỉ gọng", 1590000L, 0);
+    ProductImage img1 = image(201L, product, "/landing/panel-shell-800.webp", "Ảnh Đen hổ phách góc chính", 0);
+    ProductImage img2 = image(202L, product, "/landing/panel-boot-800.webp", "Ảnh Xám khói góc nghiêng", 1);
 
     when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of(product)));
-    when(productVariantRepository.summarizeByProductIds(List.of(10L)))
-        .thenReturn(List.of(summary(10L, 4L, 25L)));
+    when(productVariantRepository.findAllByProductIdInAndDeletedAtIsNullOrderByProductIdAscIdAsc(List.of(10L)))
+        .thenReturn(List.of(v1, v2, v3, v4));
+    when(productImageRepository.findAllByProductIdInOrderByProductIdAscSortOrderAscIdAsc(List.of(10L)))
+        .thenReturn(List.of(img1, img2));
 
     Page<ProductResponse.Item> page = productService.list(
         null, null, null, null, null, null, "INACTIVE", "minPrice,asc", 0, 12);
@@ -157,7 +172,20 @@ class ProductServiceTest {
       assertThat(item.inStock()).isTrue();
       assertThat(item.variantCount()).isEqualTo(4L);
       assertThat(item.totalStock()).isNull();
+      assertThat(item.secondaryImageUrl()).isEqualTo("/landing/panel-boot-800.webp");
+      assertThat(item.colorSwatches()).hasSize(2);
+      assertThat(item.colorSwatches().get(0).color()).isEqualTo("Đen hổ phách");
+      assertThat(item.colorSwatches().get(0).imageUrl()).isEqualTo("/landing/panel-shell-800.webp");
+      assertThat(item.colorSwatches().get(0).inStock()).isTrue();
+      assertThat(item.colorSwatches().get(1).color()).isEqualTo("Xám khói");
+      assertThat(item.colorSwatches().get(1).imageUrl()).isEqualTo("/landing/panel-boot-800.webp");
+      assertThat(item.quickVariants()).hasSize(4);
     });
+
+    verify(productVariantRepository, times(1))
+        .findAllByProductIdInAndDeletedAtIsNullOrderByProductIdAscIdAsc(List.of(10L));
+    verify(productImageRepository, times(1))
+        .findAllByProductIdInOrderByProductIdAscSortOrderAscIdAsc(List.of(10L));
 
     ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
     verify(productRepository).findAll(any(Specification.class), pageableCaptor.capture());
@@ -172,11 +200,15 @@ class ProductServiceTest {
     Brand brand = brand(1L, "Atelier Mira", "atelier-mira", StatusEnum.ACTIVE);
     Category category = category(2L, "/1/2/", "Gọng kính tròn", "gong-kinh-tron", StatusEnum.ACTIVE);
     Product product = product(10L, brand, category, "Nháp", "nhap-01", StatusEnum.INACTIVE);
+    ProductVariant v1 = variant(101L, product, "PS-1", "Đen", "48□20", "Acetate", "Chỉ gọng", 1290000L, 10);
+    ProductVariant v2 = variant(102L, product, "PS-2", "Xám", "50□20", "Titanium", "Chỉ gọng", 1390000L, 5);
 
     when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of(product)));
-    when(productVariantRepository.summarizeByProductIds(List.of(10L)))
-        .thenReturn(List.of(summary(10L, 2L, 15L)));
+    when(productVariantRepository.findAllByProductIdInAndDeletedAtIsNullOrderByProductIdAscIdAsc(List.of(10L)))
+        .thenReturn(List.of(v1, v2));
+    when(productImageRepository.findAllByProductIdInOrderByProductIdAscSortOrderAscIdAsc(List.of(10L)))
+        .thenReturn(List.of());
 
     Page<ProductResponse.Item> adminPage = productService.list(
         null, null, null, null, null, null, "INACTIVE", null, 0, 20);
@@ -189,6 +221,213 @@ class ProductServiceTest {
     Page<ProductResponse.Item> emptyByCat = productService.list(
         null, "missing-cat", null, null, null, null, null, null, 0, 20);
     assertThat(emptyByCat.getContent()).isEmpty();
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void listSupportsMultiValueFiltersAndValidatesLimits() {
+    Brand brand1 = brand(1L, "Atelier Mira", "atelier-mira", StatusEnum.ACTIVE);
+    Brand brand2 = brand(2L, "Kuro Optics", "kuro-optics", StatusEnum.ACTIVE);
+    Category cat = category(2L, "/1/2/", "Gọng kính tròn", "gong-kinh-tron", StatusEnum.ACTIVE);
+    Product p = product(10L, brand1, cat, "Gọng tròn", "gong-tron", StatusEnum.ACTIVE);
+
+    when(brandRepository.findBySlugAndDeletedAtIsNull("atelier-mira")).thenReturn(Optional.of(brand1));
+    when(brandRepository.findBySlugAndDeletedAtIsNull("kuro-optics")).thenReturn(Optional.of(brand2));
+    when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(p)));
+    when(productVariantRepository.findAllByProductIdInAndDeletedAtIsNullOrderByProductIdAscIdAsc(List.of(10L)))
+        .thenReturn(List.of(variant(1L, p, "PS-1", "Đen", "48□20", "Acetate", null, 1290000L, 3)));
+    when(productImageRepository.findAllByProductIdInOrderByProductIdAscSortOrderAscIdAsc(List.of(10L)))
+        .thenReturn(List.of());
+
+    Page<ProductResponse.Item> result = productService.list(
+        null, null, "atelier-mira,kuro-optics", 500000L, 2000000L,
+        "UNISEX,MALE", "Đen,Xám", "Acetate,Titanium", "Mặt tròn,Mặt vuông",
+        Boolean.TRUE, null, null, 0, 12);
+    assertThat(result.getContent()).hasSize(1);
+    assertThat(result.getContent().get(0).secondaryImageUrl()).isNull();
+    assertThat(result.getContent().get(0).colorSwatches().get(0).imageUrl())
+        .isEqualTo("/landing/panel-shell-800.webp");
+
+    assertThatThrownBy(() -> productService.list(
+        null, null, null, null, null, null,
+        "c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11", null, null, null, null, null, 0, 12))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+
+    assertThatThrownBy(() -> productService.list(
+        null, null, null, null, null, null,
+        null, null, "a".repeat(33), null, null, null, 0, 12))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+
+    assertThatThrownBy(() -> productService.list(
+        null, null, null, null, 10_000_000_000L, null,
+        null, null, null, null, null, null, 0, 12))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+  }
+
+  @Test
+  void getFacetsRollsUpVisibleCategoriesExcludesHiddenAncestorsAndReturnsAllEightGroups() {
+    Category root = category(1L, "/1/", "Gọng kính", "gong-kinh", StatusEnum.ACTIVE);
+    Category child = category(11L, "/1/11/", "Gọng kính tròn", "gong-kinh-tron", StatusEnum.ACTIVE);
+    Category hiddenRoot = category(2L, "/2/", "Ẩn", "an", StatusEnum.INACTIVE);
+    Category hiddenChild = category(21L, "/2/21/", "Con của ẩn", "con-an", StatusEnum.ACTIVE);
+
+    when(categoryRepository.findAllByDeletedAtIsNull())
+        .thenReturn(List.of(root, child, hiddenRoot, hiddenChild));
+    when(productRepository.countPublicProductsByVisibleCategoryIds(List.of(1L, 11L)))
+        .thenReturn(List.of(catCount(1L, 2L), catCount(11L, 5L)));
+    UUID brandUuid = UUID.randomUUID();
+    when(productRepository.findPublicBrandFacets(List.of(1L, 11L)))
+        .thenReturn(List.of(brandFacetRow(brandUuid.toString(), "atelier-mira", "Atelier Mira", 4L)));
+    when(productRepository.findPublicColorFacets(List.of(1L, 11L)))
+        .thenReturn(List.of(valueFacetRow("Đen hổ phách", 3L)));
+    when(productRepository.findPublicMaterialFacets(List.of(1L, 11L)))
+        .thenReturn(List.of(valueFacetRow("Acetate", 5L)));
+    when(productRepository.findPublicFaceTagFacets(List.of(1L, 11L)))
+        .thenReturn(List.of(valueFacetRow("Mặt tròn", 6L)));
+    when(productRepository.findPublicGenderFacets(List.of(1L, 11L)))
+        .thenReturn(List.of(valueFacetRow("FEMALE", 2L), valueFacetRow("UNISEX", 5L)));
+    when(productRepository.findPublicPriceAndStockSummary(List.of(1L, 11L)))
+        .thenReturn(priceAndStock(7L, BigDecimal.valueOf(490000L), BigDecimal.valueOf(3290000L), 6L));
+
+    ProductResponse.Facets facets = productService.getFacets();
+
+    assertThat(facets.categories()).hasSize(2);
+    assertThat(facets.categories().get(0).slug()).isEqualTo("gong-kinh");
+    assertThat(facets.categories().get(0).depth()).isEqualTo(0);
+    assertThat(facets.categories().get(0).count()).isEqualTo(7L);
+    assertThat(facets.categories().get(1).slug()).isEqualTo("gong-kinh-tron");
+    assertThat(facets.categories().get(1).depth()).isEqualTo(1);
+    assertThat(facets.categories().get(1).count()).isEqualTo(5L);
+    assertThat(facets.brands()).singleElement().satisfies(b -> {
+      assertThat(b.id()).isEqualTo(brandUuid);
+      assertThat(b.count()).isEqualTo(4L);
+    });
+    assertThat(facets.colors()).extracting(ProductResponse.ValueFacet::value).containsExactly("Đen hổ phách");
+    assertThat(facets.materials()).extracting(ProductResponse.ValueFacet::value).containsExactly("Acetate");
+    assertThat(facets.faceTags()).extracting(ProductResponse.ValueFacet::value).containsExactly("Mặt tròn");
+    assertThat(facets.genders()).extracting(ProductResponse.ValueFacet::value).containsExactly("UNISEX", "FEMALE");
+    assertThat(facets.priceRange().min()).isEqualTo(490000L);
+    assertThat(facets.priceRange().max()).isEqualTo(3290000L);
+    assertThat(facets.stock().inStockCount()).isEqualTo(6L);
+    assertThat(facets.stock().outOfStockCount()).isEqualTo(1L);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void getRelatedScoresCandidatesExcludesSelfAndNeverExposesTotalStock() {
+    Brand brand1 = brand(1L, "Atelier Mira", "atelier-mira", StatusEnum.ACTIVE);
+    Brand brand2 = brand(2L, "Kuro Optics", "kuro-optics", StatusEnum.ACTIVE);
+    Category root1 = category(1L, "/1/", "Gọng kính", "gong-kinh", StatusEnum.ACTIVE);
+    Category cat11 = category(11L, "/1/11/", "Gọng tròn", "gong-tron", StatusEnum.ACTIVE);
+    Category cat12 = category(12L, "/1/12/", "Gọng vuông", "gong-vuong", StatusEnum.ACTIVE);
+    Category cat21 = category(21L, "/2/21/", "Kính mát", "kinh-mat", StatusEnum.ACTIVE);
+
+    Product target = product(10L, brand1, cat11, "Target", "target-slug", StatusEnum.ACTIVE);
+    Product bestMatch = product(11L, brand1, cat11, "Best", "best-slug", StatusEnum.ACTIVE);
+    Product mediumMatch = product(12L, brand2, cat12, "Medium", "medium-slug", StatusEnum.ACTIVE);
+    Product lowMatch = product(13L, brand2, cat21, "Low", "low-slug", StatusEnum.ACTIVE);
+
+    when(productRepository.findBySlugAndDeletedAtIsNull("target-slug")).thenReturn(Optional.of(target));
+    when(categoryRepository.findAllByIdIn(List.of(1L))).thenReturn(List.of(root1));
+    when(productRepository.findAll(any(Specification.class)))
+        .thenReturn(List.of(lowMatch, mediumMatch, bestMatch));
+    when(productRepository.findFaceTagsByProductIds(List.of(10L, 13L, 12L, 11L)))
+        .thenReturn(List.of(
+            faceTagRow(10L, "Mặt tròn"),
+            faceTagRow(11L, "Mặt tròn"),
+            faceTagRow(12L, "Mặt tròn")));
+    when(productVariantRepository.summarizeByProductIds(List.of(13L, 12L, 11L)))
+        .thenReturn(List.of(summary(11L, 1L, 5L), summary(12L, 1L, 0L), summary(13L, 1L, 2L)));
+    when(productVariantRepository.findAllByProductIdInAndDeletedAtIsNullOrderByProductIdAscIdAsc(List.of(11L, 12L)))
+        .thenReturn(List.of(
+            variant(101L, bestMatch, "SKU-B", "Đen", "48□20", "Acetate", null, 1290000L, 5),
+            variant(102L, mediumMatch, "SKU-M", "Xám", "50□20", "Titanium", null, 1490000L, 0)));
+    when(productImageRepository.findAllByProductIdInOrderByProductIdAscSortOrderAscIdAsc(List.of(11L, 12L)))
+        .thenReturn(List.of());
+
+    authenticateAs("ROLE_ADMIN");
+    List<ProductResponse.Item> related = productService.getRelated("target-slug", 2);
+
+    assertThat(related).extracting(ProductResponse.Item::slug).containsExactly("best-slug", "medium-slug");
+    assertThat(related).allSatisfy(item -> assertThat(item.totalStock()).isNull());
+
+    assertThatThrownBy(() -> productService.getRelated("target-slug", 0))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+    assertThatThrownBy(() -> productService.getRelated("target-slug", 13))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+  }
+
+  @Test
+  void getReviewsReturnsOnlyPublishedPreservesOverallStarCountsAndValidatesRating() {
+    Brand activeBrand = brand(1L, "Atelier Mira", "atelier-mira", StatusEnum.ACTIVE);
+    Category rootCat = category(1L, "/1/", "Gọng kính", "gong-kinh", StatusEnum.ACTIVE);
+    Category leafCat = category(11L, "/1/11/", "Gọng tròn", "gong-tron", StatusEnum.ACTIVE);
+    Product activeProduct = product(10L, activeBrand, leafCat, "Gọng tròn", "gong-tron", StatusEnum.ACTIVE);
+
+    when(productRepository.findBySlugAndDeletedAtIsNull("gong-tron")).thenReturn(Optional.of(activeProduct));
+    when(categoryRepository.findAllByIdIn(List.of(1L))).thenReturn(List.of(rootCat));
+    when(reviewRepository.countPublishedByRating(10L))
+        .thenReturn(List.of(ratingCount((short) 5, 4L), ratingCount((short) 4, 1L)));
+
+    User reviewer = new User();
+    UUID reviewerId = UUID.randomUUID();
+    reviewer.setPublicId(reviewerId);
+    reviewer.setFullName("Trần Quốc Bảo");
+    reviewer.setEmail("secret@example.com");
+
+    Review review4 = mock(Review.class);
+    UUID reviewId = UUID.randomUUID();
+    when(review4.getPublicId()).thenReturn(reviewId);
+    when(review4.getRating()).thenReturn((short) 4);
+    when(review4.getContent()).thenReturn("Thiết kế tinh tế.");
+    when(review4.getCreatedAt()).thenReturn(Instant.parse("2026-11-21T10:20:00Z"));
+    when(review4.getUser()).thenReturn(reviewer);
+
+    when(reviewRepository.findByProductIdAndStatusAndRatingOrderByCreatedAtDescIdDesc(
+        10L, ReviewStatusEnum.PUBLISHED, (short) 4, org.springframework.data.domain.PageRequest.of(0, 5)))
+        .thenReturn(new PageImpl<>(List.of(review4), org.springframework.data.domain.PageRequest.of(0, 5), 1));
+
+    ProductService.ReviewsPageResult result = productService.getReviews("gong-tron", 4, 0, 5);
+
+    assertThat(result.payload().ratingAvg()).isEqualByComparingTo(new BigDecimal("4.8"));
+    assertThat(result.payload().totalReviews()).isEqualTo(5L);
+    assertThat(result.payload().starCounts())
+        .containsEntry("5", 4L)
+        .containsEntry("4", 1L)
+        .containsEntry("3", 0L)
+        .containsEntry("2", 0L)
+        .containsEntry("1", 0L);
+    assertThat(result.payload().items()).singleElement().satisfies(item -> {
+      assertThat(item.id()).isEqualTo(reviewId);
+      assertThat(item.rating()).isEqualTo(4);
+      assertThat(item.user().id()).isEqualTo(reviewerId);
+      assertThat(item.user().fullName()).isEqualTo("Trần Quốc Bảo");
+    });
+    assertThat(result.pagination().totalElements()).isEqualTo(1L);
+
+    assertThatThrownBy(() -> productService.getReviews("gong-tron", 0, 0, 5))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+    assertThatThrownBy(() -> productService.getReviews("gong-tron", 6, 0, 5))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+    assertThatThrownBy(() -> productService.getReviews("gong-tron", null, 0, 51))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
   }
 
   @Test
@@ -657,6 +896,112 @@ class ProductServiceTest {
       @Override
       public String getPublicId() {
         return publicId;
+      }
+    };
+  }
+
+  private static ProductRepository.CategoryProductCount catCount(Long categoryId, long count) {
+    return new ProductRepository.CategoryProductCount() {
+      @Override
+      public Long getCategoryId() {
+        return categoryId;
+      }
+
+      @Override
+      public long getProductCount() {
+        return count;
+      }
+    };
+  }
+
+  private static ProductRepository.BrandFacetRow brandFacetRow(
+      String publicId, String slug, String name, long count) {
+    return new ProductRepository.BrandFacetRow() {
+      @Override
+      public String getPublicId() {
+        return publicId;
+      }
+
+      @Override
+      public String getSlug() {
+        return slug;
+      }
+
+      @Override
+      public String getName() {
+        return name;
+      }
+
+      @Override
+      public long getProductCount() {
+        return count;
+      }
+    };
+  }
+
+  private static ProductRepository.ValueFacetRow valueFacetRow(String value, long count) {
+    return new ProductRepository.ValueFacetRow() {
+      @Override
+      public String getFacetValue() {
+        return value;
+      }
+
+      @Override
+      public long getFacetCount() {
+        return count;
+      }
+    };
+  }
+
+  private static ProductRepository.PriceAndStockSummary priceAndStock(
+      long totalCount, BigDecimal minPrice, BigDecimal maxPrice, long inStockCount) {
+    return new ProductRepository.PriceAndStockSummary() {
+      @Override
+      public Long getTotalCount() {
+        return totalCount;
+      }
+
+      @Override
+      public BigDecimal getMinPrice() {
+        return minPrice;
+      }
+
+      @Override
+      public BigDecimal getMaxPrice() {
+        return maxPrice;
+      }
+
+      @Override
+      public Long getInStockCount() {
+        return inStockCount;
+      }
+    };
+  }
+
+  private static ProductRepository.ProductFaceTagRow faceTagRow(Long productId, String faceTag) {
+    return new ProductRepository.ProductFaceTagRow() {
+      @Override
+      public Long getProductId() {
+        return productId;
+      }
+
+      @Override
+      public String getFaceTag() {
+        return faceTag;
+      }
+    };
+  }
+
+  private static ReviewRepository.RatingCountRow ratingCount(Short rating, long count) {
+    return new ReviewRepository.RatingCountRow() {
+      @Override
+      public Short getRating() {
+        return rating;
+      }
+
+      @Override
+      public long getReviewCount() {
+        return count;
       }
     };
   }

@@ -2,6 +2,7 @@ package com.projectsale.api.product.service;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
@@ -11,8 +12,8 @@ public class ProductSlugGenerator {
 
   public static final int MAX_SLUG_LENGTH = 220;
   private static final String FALLBACK_SLUG = "product";
-  private static final String RESERVED_SEGMENT = "id";
-  private static final String RESERVED_FALLBACK_SLUG = "id-product";
+  private static final Set<String> RESERVED_SEGMENTS = Set.of("id", "facets");
+  private static final String RESERVED_SUFFIX = "-product";
   private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
   private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^a-z0-9]+");
 
@@ -32,16 +33,16 @@ public class ProductSlugGenerator {
     if (normalized.isEmpty()) {
       return FALLBACK_SLUG;
     }
-    if (RESERVED_SEGMENT.equals(normalized)) {
-      return RESERVED_FALLBACK_SLUG;
+    if (RESERVED_SEGMENTS.contains(normalized)) {
+      return normalized + RESERVED_SUFFIX;
     }
     if (normalized.length() > MAX_SLUG_LENGTH) {
       normalized = trimTrailingHyphens(normalized.substring(0, MAX_SLUG_LENGTH));
       if (normalized.isEmpty()) {
         return FALLBACK_SLUG;
       }
-      if (RESERVED_SEGMENT.equals(normalized)) {
-        return RESERVED_FALLBACK_SLUG;
+      if (RESERVED_SEGMENTS.contains(normalized)) {
+        return normalized + RESERVED_SUFFIX;
       }
     }
     return normalized;

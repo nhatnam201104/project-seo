@@ -268,7 +268,7 @@ describe("Header badge CART (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () 
     fireEvent.click(incBtn);
     expect(within(stepper).getByText("3")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Thêm vào giỏ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Thêm vào giỏ hàng" }));
 
     await waitFor(() => {
       expect(

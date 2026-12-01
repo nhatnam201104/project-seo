@@ -103,3 +103,10 @@ export const apiProductReviewSchema = z.object({
 });
 
 export const productReviewSchema = apiProductReviewSchema.omit({ status: true });
+
+export const productReviewsPayloadSchema = z.object({
+  rating_avg: ratingSchema,
+  total_reviews: z.number().int().nonnegative(),
+  star_counts: z.record(z.string(), z.number().int().nonnegative()),
+  items: z.array(productReviewSchema),
+});

@@ -172,6 +172,25 @@ export async function getSavedItems(
   return unwrapData(res.data);
 }
 
+export async function saveProduct(
+  client: AxiosInstance,
+  body: { product_id: string; variant_id?: string | null },
+  signal?: AbortSignal,
+): Promise<SavedItem> {
+  const payload: { product_id: string; variant_id?: string } = {
+    product_id: body.product_id,
+  };
+  if (body.variant_id) {
+    payload.variant_id = body.variant_id;
+  }
+  const res = await client.post<ApiEnvelope<SavedItem>>(
+    `${CART_BASE}/saved`,
+    payload,
+    { signal },
+  );
+  return unwrapData(res.data);
+}
+
 export async function moveSavedToCart(
   client: AxiosInstance,
   productId: string,

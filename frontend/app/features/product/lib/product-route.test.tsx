@@ -9,6 +9,7 @@ vi.hoisted(() => {
 });
 
 import type { ApiError } from "~/core/api";
+import * as authServer from "~/lib/auth.server";
 import * as httpServer from "~/lib/http.server";
 import ProductDetailRoute, {
   ErrorBoundary,
@@ -16,6 +17,8 @@ import ProductDetailRoute, {
   meta as productMeta,
 } from "~/routes/products.$slug";
 import { PRODUCT_FIXTURES } from "../api/product.fixture";
+import { emptyProductReviewsPage } from "../api/product.types";
+import { buildPdpJsonLd, serializeJsonLd } from "./json-ld";
 
 const ROUND_FRAME = PRODUCT_FIXTURES[0]!;
 const SOLD_OUT = PRODUCT_FIXTURES[1]!;
@@ -26,37 +29,43 @@ type RouteData = RouteProps["loaderData"];
 const routeProps = (data: RouteData): RouteProps =>
   ({ loaderData: data }) as unknown as RouteProps;
 
+function unwrapLoaderResult<T>(value: T | { data: T }): T {
+  if (value && typeof value === "object" && "data" in value) {
+    return (value as { data: T }).data;
+  }
+  return value as T;
+}
+
 function routeData(product: typeof ROUND_FRAME): RouteData {
   return {
     product,
-    reviews: {
-      content: [],
-      page: 0,
-      size: 5,
-      totalElements: 0,
-      totalPages: 0,
-    },
+    relatedProducts: [],
+    reviews: emptyProductReviewsPage(5),
+    reviewRating: null,
+    reviewPage: 1,
+    savedItems: null,
     origin: "http://localhost:5180",
   };
 }
 
-function loaderArgs(slug: string) {
+function loaderArgs(slug: string, queryString = "") {
+  const suffix = queryString ? `?${queryString}` : "";
   return {
     params: { slug },
-    request: new Request(`http://localhost:5180/products/${slug}`),
+    request: new Request(`http://localhost:5180/products/${slug}${suffix}`),
     context: {},
   } as Parameters<typeof productLoader>[0];
 }
 
 const radio = (name: string) => screen.getByRole("radio", { name });
-const cartButton = () =>
-  screen.getByRole("button", { name: /thêm vào giỏ|hết hàng/i });
-const descriptionToggle = () => screen.getByLabelText(/xem thêm|thu gọn/i);
+const buyboxAddButton = () =>
+  document.querySelector<HTMLButtonElement>(".pdp-buybox__add")!;
 const stockLabel = () =>
-  document.querySelector("p.sf-buybox__stock")?.textContent ?? "";
-const hint = () => document.querySelector("p.sf-buybox__hint")?.textContent ?? "";
+  document.querySelector(".pdp-stock-pill")?.textContent ?? "";
+const hint = () =>
+  document.querySelector(".pdp-buybox__hint")?.textContent ?? "";
 const price = () =>
-  document.querySelector(".sf-buybox__price")?.textContent ?? "";
+  document.querySelector(".pdp-buybox__price")?.textContent ?? "";
 
 function renderRoute(data: RouteData) {
   return render(
@@ -68,6 +77,12 @@ function renderRoute(data: RouteData) {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  vi.spyOn(authServer, "getAuth").mockResolvedValue({
+    user: null,
+    isAuthenticated: false,
+    client: {} as never,
+    commit: async () => null,
+  } as never);
 });
 
 afterEach(() => {
@@ -75,36 +90,84 @@ afterEach(() => {
 });
 
 describe("product detail loader", () => {
-  it("loads the product from the public backend API and preserves origin", async () => {
-    const mockGet = vi.fn().mockResolvedValue({
-      data: { error: null, data: ROUND_FRAME, pagination: null },
+  it("loads product, related products and reviews from the public backend API", async () => {
+    const mockGet = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith("/related")) {
+        return Promise.resolve({
+          data: { error: null, data: [], pagination: null },
+        });
+      }
+      if (url.endsWith("/reviews")) {
+        return Promise.resolve({
+          data: {
+            error: null,
+            data: {
+              rating_avg: 4.8,
+              total_reviews: 5,
+              star_counts: { "5": 4, "4": 1, "3": 0, "2": 0, "1": 0 },
+              items: [],
+            },
+            pagination: { page: 0, size: 5, totalElements: 0, totalPages: 0 },
+          },
+        });
+      }
+      return Promise.resolve({
+        data: { error: null, data: ROUND_FRAME, pagination: null },
+      });
     });
     vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({
       get: mockGet,
     } as never);
 
-    const loaded = await productLoader(loaderArgs(ROUND_FRAME.slug));
+    const loaded = unwrapLoaderResult(
+      await productLoader(loaderArgs(ROUND_FRAME.slug, "reviewRating=4&reviewPage=2")),
+    );
+
     expect(mockGet).toHaveBeenCalledWith(
       `/products/${encodeURIComponent(ROUND_FRAME.slug)}`,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+    expect(mockGet).toHaveBeenCalledWith(
+      `/products/${encodeURIComponent(ROUND_FRAME.slug)}/related`,
+      expect.objectContaining({ params: { limit: 8 } }),
+    );
+    expect(mockGet).toHaveBeenCalledWith(
+      `/products/${encodeURIComponent(ROUND_FRAME.slug)}/reviews`,
+      expect.objectContaining({ params: { rating: 4, page: 1, size: 5 } }),
+    );
     expect(loaded.product.slug).toBe(ROUND_FRAME.slug);
     expect(loaded.product.name).toBe("Gọng kính tròn Acetate – Titanium");
-    expect(loaded.reviews.content).toEqual([]);
+    expect(loaded.reviewRating).toBe(4);
+    expect(loaded.reviewPage).toBe(2);
+    expect(loaded.reviews.total_reviews).toBe(5);
     expect(loaded.origin).toBe("http://localhost:5180");
   });
 
   it("trusts the forwarded host and protocol behind a proxy", async () => {
     vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({
-      get: vi.fn().mockResolvedValue({
-        data: { error: null, data: ROUND_FRAME, pagination: null },
+      get: vi.fn().mockImplementation((url: string) => {
+        if (url.endsWith("/related")) {
+          return Promise.resolve({ data: { error: null, data: [], pagination: null } });
+        }
+        if (url.endsWith("/reviews")) {
+          return Promise.resolve({
+            data: {
+              error: null,
+              data: { rating_avg: 0, total_reviews: 0, star_counts: {}, items: [] },
+              pagination: { page: 0, size: 5, totalElements: 0, totalPages: 0 },
+            },
+          });
+        }
+        return Promise.resolve({
+          data: { error: null, data: ROUND_FRAME, pagination: null },
+        });
       }),
     } as never);
 
     const args = loaderArgs(ROUND_FRAME.slug);
     args.request.headers.set("X-Forwarded-Host", "projectsale.vn");
     args.request.headers.set("X-Forwarded-Proto", "https");
-    const loaded = await productLoader(args);
+    const loaded = unwrapLoaderResult(await productLoader(args));
     expect(loaded.origin).toBe("https://projectsale.vn");
   });
 
@@ -114,9 +177,9 @@ describe("product detail loader", () => {
       get: vi.fn().mockRejectedValue(notFoundError),
     } as never);
 
-    await expect(productLoader(loaderArgs("khong-ton-tai"))).rejects.toMatchObject(
-      { init: { status: 404 } },
-    );
+    await expect(productLoader(loaderArgs("khong-ton-tai"))).rejects.toMatchObject({
+      init: { status: 404 },
+    });
     await expect(productLoader(loaderArgs("   "))).rejects.toMatchObject({
       init: { status: 404 },
     });
@@ -128,17 +191,17 @@ describe("product detail loader", () => {
       get: vi.fn().mockRejectedValue(serverError),
     } as never);
 
-    await expect(productLoader(loaderArgs(ROUND_FRAME.slug))).rejects.toMatchObject(
-      { init: { status: 503 } },
-    );
+    await expect(productLoader(loaderArgs(ROUND_FRAME.slug))).rejects.toMatchObject({
+      init: { status: 503 },
+    });
   });
 });
 
-describe("product detail meta", () => {
-  it("uses the product name, canonical URL and og:image", () => {
+describe("product detail meta and JSON-LD", () => {
+  it("uses fixed canonical URL without review query params and og:image", () => {
     const descriptors = productMeta({
-      loaderData: routeData(ROUND_FRAME),
-      location: new URL("http://localhost:5180/").href,
+      loaderData: { ...routeData(ROUND_FRAME), reviewRating: 4, reviewPage: 2 },
+      location: new URL("http://localhost:5180/products/gong-kinh-tron-acetate-titanium?reviewRating=4").href,
       params: {},
       matches: [],
     } as unknown as Parameters<typeof productMeta>[0]);
@@ -168,12 +231,37 @@ describe("product detail meta", () => {
       content: "noindex, follow",
     });
   });
+
+  it("escapes XSS characters in JSON-LD and omits aggregateRating when review_count is 0", () => {
+    const xssProduct = {
+      ...ROUND_FRAME,
+      name: "Gọng </script><script>alert(1)</script> & Test",
+      review_count: 0,
+    };
+    const blocks = buildPdpJsonLd({
+      origin: "https://projectsale.vn",
+      product: xssProduct,
+    });
+    const serialized = serializeJsonLd(blocks);
+    expect(serialized).not.toContain("</script>");
+    expect(serialized).toContain("\\u003c/script\\u003e");
+    expect(serialized).toContain("\\u0026");
+    expect(blocks[0]).toMatchObject({ "@type": "BreadcrumbList" });
+    expect(blocks[1]).toMatchObject({ "@type": "Product" });
+    expect(blocks[1]).not.toHaveProperty("aggregateRating");
+
+    const ratedBlocks = buildPdpJsonLd({
+      origin: "https://projectsale.vn",
+      product: ROUND_FRAME,
+    });
+    expect(ratedBlocks[1]).toHaveProperty("aggregateRating");
+  });
 });
 
 describe("product detail route across client-side navigation", () => {
-  it("resets to the new product's preselection when coming from a sold-out product", () => {
+  it("resets to the new product preselection when coming from a sold-out product", () => {
     const { rerender } = renderRoute(routeData(SOLD_OUT));
-    expect(cartButton()).toBeDisabled();
+    expect(buyboxAddButton()).toBeDisabled();
     expect(stockLabel()).toBe("Hết hàng");
 
     rerender(
@@ -190,17 +278,15 @@ describe("product detail route across client-side navigation", () => {
     expect(radio("Acetate")).toBeChecked();
     expect(radio("Chỉ gọng")).toBeChecked();
     expect(price()).toBe("1.290.000 ₫");
-    expect(screen.queryByText("Từ")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Từ$/)).not.toBeInTheDocument();
     expect(stockLabel()).toBe("Còn hàng");
     expect(hint()).toBe("");
-    expect(cartButton()).toBeEnabled();
+    expect(buyboxAddButton()).toBeEnabled();
   });
 
-  it("resets to the new product's exhausted state when coming from an in-stock product", () => {
+  it("resets to the new product exhausted state when coming from an in-stock product", () => {
     const { rerender } = renderRoute(routeData(ROUND_FRAME));
     fireEvent.click(radio("Titanium"));
-    fireEvent.click(descriptionToggle());
-    expect(descriptionToggle()).toBeChecked();
     expect(price()).toBe("1.590.000 ₫");
 
     rerender(
@@ -218,12 +304,11 @@ describe("product detail route across client-side navigation", () => {
       expect(input).not.toBeChecked();
       expect(input).toBeDisabled();
     }
-    expect(price()).toBe("Từ1.290.000 ₫");
+    expect(price()).toContain("1.290.000 ₫");
     expect(stockLabel()).toBe("Hết hàng");
     expect(hint()).toBe("Sản phẩm tạm hết hàng.");
-    expect(cartButton()).toBeDisabled();
-    expect(cartButton()).toHaveTextContent("Hết hàng");
-    expect(descriptionToggle()).not.toBeChecked();
+    expect(buyboxAddButton()).toBeDisabled();
+    expect(buyboxAddButton()).toHaveTextContent("Hết hàng");
   });
 });
 

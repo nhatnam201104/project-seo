@@ -26,6 +26,7 @@ import com.projectsale.api.auth.security.oauth2.OAuth2LoginSuccessHandler;
 import com.projectsale.api.auth.service.CustomOidcUserService;
 import com.projectsale.api.auth.service.OAuth2LoginCodeService;
 import com.projectsale.api.cart.dto.CartResponse;
+import com.projectsale.api.cart.dto.SavedItemStatus;
 import com.projectsale.api.cart.service.CartService;
 import com.projectsale.api.user.repository.UserRepository;
 import com.projectsale.common.config.PublicEndpoints;
@@ -117,6 +118,11 @@ class CartControllerSecurityTest {
         .andExpect(status().isUnauthorized());
 
     mvc.perform(get("/api/v1/cart/saved"))
+        .andExpect(status().isUnauthorized());
+
+    mvc.perform(post("/api/v1/cart/saved")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"product_id\":\"" + productId + "\"}"))
         .andExpect(status().isUnauthorized());
 
     mvc.perform(post("/api/v1/cart/items/{itemId}/save-for-later", itemId))
@@ -275,6 +281,52 @@ class CartControllerSecurityTest {
     assertThat(mergeLimit.limit()).isEqualTo(20);
     assertThat(mergeLimit.duration()).isEqualTo(1);
     assertThat(mergeLimit.keyType()).isEqualTo(RateLimit.KeyType.IP_ADDRESS);
+  }
+
+  @Test
+  void authenticatedMemberCanSaveProductDirectlyAndInvalidPayloadReturnsBadRequest()
+      throws Exception {
+    UUID userId = stubAuthenticatedMember("member-save-token");
+    UUID wishlistId = UUID.randomUUID();
+    UUID productId = UUID.randomUUID();
+    UUID variantId = UUID.randomUUID();
+    CartResponse.SavedItem savedItem = new CartResponse.SavedItem(
+        wishlistId,
+        productId,
+        "gong-kinh-tron-acetate-titanium",
+        "Gọng kính tròn Acetate – Titanium",
+        "Atelier Mira",
+        "/landing/panel-shell-800.webp",
+        variantId,
+        "PS-SEED-001",
+        "Đen hổ phách",
+        "48–20",
+        "Chỉ gọng",
+        "Đen hổ phách / 48–20 / Chỉ gọng",
+        1290000L,
+        true,
+        10,
+        SavedItemStatus.AVAILABLE,
+        Instant.parse("2026-12-01T10:35:00Z"));
+    when(cartService.saveProduct(eq(userId), any())).thenReturn(savedItem);
+
+    mvc.perform(post("/api/v1/cart/saved")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer member-save-token")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"product_id\":\"" + productId + "\",\"variant_id\":\"" + variantId + "\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.error").doesNotExist())
+        .andExpect(jsonPath("$.data.id").value(wishlistId.toString()))
+        .andExpect(jsonPath("$.data.product_id").value(productId.toString()))
+        .andExpect(jsonPath("$.data.variant_id").value(variantId.toString()))
+        .andExpect(jsonPath("$.data.status").value("AVAILABLE"));
+
+    mvc.perform(post("/api/v1/cart/saved")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer member-save-token")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.message").isNotEmpty());
   }
 
   private UUID stubAuthenticatedMember(String token) {

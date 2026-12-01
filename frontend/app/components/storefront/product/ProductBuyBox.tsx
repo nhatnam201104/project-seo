@@ -1,4 +1,4 @@
-import { useState } from "react";
+import type { RefObject } from "react";
 import { Link } from "react-router";
 import type {
   ProductDetail,
@@ -6,15 +6,12 @@ import type {
   VariantAttribute,
 } from "~/features/product/api/product.types";
 import {
-  formatProductGender,
   formatProductPrice,
   formatProductRating,
-  formatWarranty,
 } from "~/features/product/lib/product-format";
-import {
-  initialChoice,
-  resolveSelection,
-  type VariantChoice,
+import type {
+  SelectionState,
+  VariantChoice,
 } from "~/features/product/lib/product-variant";
 import { QuantityStepper } from "~/features/cart/components/QuantityStepper";
 import { ProductOptionGroups } from "./ProductOptionGroups";
@@ -22,28 +19,35 @@ import { ProductStars } from "./ProductStars";
 
 type ProductBuyBoxProps = {
   product: ProductDetail;
-  onAddToCart: (variant: ProductVariant, quantity: number) => void;
+  choice: VariantChoice;
+  selection: SelectionState;
+  quantity: number;
   adding?: boolean;
+  isSaved: boolean;
+  wishBusy?: boolean;
+  actionsRef?: RefObject<HTMLDivElement | null>;
+  onPick: (attr: VariantAttribute, value: string) => void;
+  onQuantityChange: (quantity: number) => void;
+  onAddToCart: (variant: ProductVariant, quantity: number) => void;
+  onToggleWishlist: () => void;
 };
-
-const UNSET = "—";
 
 export function ProductBuyBox({
   product,
-  onAddToCart,
+  choice,
+  selection,
+  quantity,
   adding = false,
+  isSaved,
+  wishBusy = false,
+  actionsRef,
+  onPick,
+  onQuantityChange,
+  onAddToCart,
+  onToggleWishlist,
 }: ProductBuyBoxProps) {
-  const [choice, setChoice] = useState<VariantChoice>(() =>
-    initialChoice(product),
-  );
-  const [quantity, setQuantity] = useState(1);
-  const selection = resolveSelection(product, choice);
   const ratingLabel = formatProductRating(product.rating_avg);
   const hasReviews = product.review_count > 0;
-
-  const pick = (attr: VariantAttribute, value: string) => {
-    setChoice((current) => ({ ...current, [attr]: value }));
-  };
 
   const addCurrentVariant = () => {
     if (selection.variant && selection.inStock && !adding) {
@@ -53,101 +57,88 @@ export function ProductBuyBox({
 
   let stockLabel = "Còn hàng";
   let hint = "";
-  let buttonLabel = "Thêm vào giỏ";
+  let buttonLabel = "Thêm vào giỏ hàng";
   if (!selection.variant) {
     stockLabel = "Hết hàng";
     hint = "Sản phẩm tạm hết hàng.";
     buttonLabel = "Hết hàng";
   } else if (!selection.inStock) {
     stockLabel = "Hết hàng";
-    hint = "Tổ hợp này đã hết hàng. Hãy chọn màu hoặc size khác.";
+    hint = "Tổ hợp này đã hết hàng. Hãy chọn màu hoặc kích cỡ khác.";
     buttonLabel = "Hết hàng";
   }
 
+  const warrantyCommitment =
+    product.warranty_months > 0
+      ? `Bảo hành chính hãng ${product.warranty_months} tháng`
+      : "Kiểm định chính hãng tại ProjectSale";
+
   return (
-    <section className="sf-buybox" aria-labelledby={`${product.id}-title`}>
-      <p className="sf-buybox__brand">
+    <section className="pdp-buybox" aria-labelledby={`${product.id}-title`}>
+      <p className="pdp-buybox__brand">
         <Link to={`/brands/${encodeURIComponent(product.brand.slug)}`}>
           {product.brand.name}
         </Link>
       </p>
-      <h1 className="sf-buybox__title" id={`${product.id}-title`}>
+
+      <h1 className="pdp-buybox__title" id={`${product.id}-title`}>
         {product.name}
       </h1>
-      <div className="sf-buybox__rating">
+
+      <div className="pdp-buybox__rating">
         {hasReviews ? (
           <>
             <ProductStars
               rating={product.rating_avg}
               label={`Đánh giá ${ratingLabel}`}
             />
-            <b>{ratingLabel}</b>
-            <a href="#product-reviews">
+            <strong>{ratingLabel}</strong>
+            <a className="pdp-buybox__review-link" href="#product-reviews">
               {product.review_count.toLocaleString("vi-VN")} đánh giá
             </a>
           </>
         ) : (
-          <span className="sf-buybox__rating-empty">Chưa có đánh giá</span>
+          <span className="pdp-buybox__rating-empty">Chưa có đánh giá</span>
         )}
       </div>
 
-      <p className="sf-buybox__price">
-        {selection.variant ? null : (
-          <span className="sf-buybox__price-prefix">Từ</span>
-        )}
-        <span>
-          {formatProductPrice(
-            selection.variant?.price ?? product.min_price,
+      <div className="pdp-buybox__price-row">
+        <p className="pdp-buybox__price">
+          {selection.variant ? null : (
+            <span className="pdp-buybox__price-prefix">Từ </span>
           )}
-        </span>
-      </p>
+          <span>
+            {formatProductPrice(selection.variant?.price ?? product.min_price)}
+          </span>
+        </p>
 
-      <dl className="sf-specs">
-        <div>
-          <dt>Giới tính</dt>
-          <dd>{formatProductGender(product.gender) || UNSET}</dd>
+        <div className="pdp-buybox__stock-wrap">
+          <span
+            className={
+              selection.inStock
+                ? "pdp-stock-pill"
+                : "pdp-stock-pill pdp-stock-pill--out"
+            }
+            aria-live="polite"
+          >
+            {stockLabel}
+          </span>
+          {selection.variant ? (
+            <span className="pdp-buybox__sku">
+              Mã sản phẩm: {selection.variant.sku}
+            </span>
+          ) : null}
         </div>
-        <div>
-          <dt>Bảo hành</dt>
-          <dd>{formatWarranty(product.warranty_months)}</dd>
-        </div>
-        <div>
-          <dt>Tròng</dt>
-          <dd>
-            {product.has_lens
-              ? "Đã kèm tròng"
-              : "Chưa kèm, chọn loại tròng bên dưới"}
-          </dd>
-        </div>
-        <div>
-          <dt>Phù hợp khuôn mặt</dt>
-          <dd>{product.face_tags.join(", ") || UNSET}</dd>
-        </div>
-      </dl>
+      </div>
 
       <ProductOptionGroups
         product={product}
         choice={choice}
         unselectable={selection.unselectable}
-        onPick={pick}
+        onPick={onPick}
       />
 
-      <p
-        className={
-          selection.inStock
-            ? "sf-buybox__stock"
-            : "sf-buybox__stock sf-buybox__stock--out"
-        }
-        aria-live="polite"
-      >
-        {stockLabel}
-      </p>
-      {selection.variant ? (
-        <p className="sf-buybox__sku">
-          Mã sản phẩm: {selection.variant.sku}
-        </p>
-      ) : null}
-      <div className="sf-buybox__purchase">
+      <div className="pdp-buybox__actions" ref={actionsRef}>
         <QuantityStepper
           value={quantity}
           min={1}
@@ -155,21 +146,68 @@ export function ProductBuyBox({
           disabled={!selection.inStock || adding}
           variant="buybox"
           ariaLabel="Số lượng"
-          onChange={setQuantity}
+          onChange={onQuantityChange}
         />
+
         <button
           type="button"
-          className="sf-buybox__add"
+          className="wl-btn-primary pdp-buybox__add"
           disabled={!selection.inStock || adding}
           aria-disabled={!selection.inStock || adding}
+          aria-busy={adding}
           onClick={addCurrentVariant}
         >
           {adding ? "Đang thêm..." : buttonLabel}
         </button>
+
+        <button
+          type="button"
+          className="pdp-wish-btn"
+          aria-pressed={isSaved}
+          aria-label={
+            isSaved
+              ? "Bỏ lưu sản phẩm yêu thích"
+              : "Lưu sản phẩm yêu thích"
+          }
+          disabled={wishBusy}
+          onClick={onToggleWishlist}
+        >
+          {isSaved ? "♥" : "♡"}
+        </button>
       </div>
-      <p className="sf-buybox__hint" aria-live="polite">
-        {hint}
-      </p>
+
+      {hint ? (
+        <p className="pdp-buybox__hint" aria-live="polite">
+          {hint}
+        </p>
+      ) : null}
+
+      <ul className="pdp-trust" aria-label="Cam kết tin cậy">
+        <li>
+          <span className="pdp-trust__dot" aria-hidden="true">
+            ✓
+          </span>
+          <span>Miễn phí vận chuyển toàn quốc</span>
+        </li>
+        <li>
+          <span className="pdp-trust__dot" aria-hidden="true">
+            ✓
+          </span>
+          <span>{warrantyCommitment}</span>
+        </li>
+        <li>
+          <span className="pdp-trust__dot" aria-hidden="true">
+            ✓
+          </span>
+          <span>Đổi trả linh hoạt trong 30 ngày</span>
+        </li>
+        <li>
+          <span className="pdp-trust__dot" aria-hidden="true">
+            ✓
+          </span>
+          <span>Hỗ trợ đo mắt &amp; cắt tròng theo đơn</span>
+        </li>
+      </ul>
     </section>
   );
 }

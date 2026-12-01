@@ -53,6 +53,12 @@ export type CartContextValue = {
   applyPromotion: (code: string) => Promise<CartActionResponse>;
   removePromotion: () => Promise<CartActionResponse>;
   saveForLater: (itemId: string) => Promise<CartActionResponse>;
+  saveProduct: (
+    productId: string,
+    variantId?: string | null,
+    redirectTo?: string,
+  ) => Promise<CartActionResponse>;
+  isProductSaved: (productId: string) => boolean;
   moveSavedToCart: (
     productId: string,
     variantId?: string | null,
@@ -522,6 +528,61 @@ export function CartProvider({
     [commitServerCart, isAuthenticated, pushToast, setPending],
   );
 
+  const saveProduct = useCallback(
+    async (
+      productId: string,
+      variantId?: string | null,
+      redirectTo?: string,
+    ): Promise<CartActionResponse> => {
+      const target =
+        redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+          ? redirectTo
+          : "/products";
+      if (!isAuthenticated) {
+        return {
+          ok: false,
+          status: 401,
+          error: "Đăng nhập để lưu sản phẩm yêu thích.",
+          requiresAuth: true,
+          redirectTo: `/login?redirectTo=${encodeURIComponent(target)}`,
+        };
+      }
+      const epoch = sessionEpochRef.current;
+      setPending(`wish:${productId}`, true);
+      const response = await postCartIntent({
+        intent: "save-product",
+        productId,
+        variantId: variantId ?? undefined,
+        redirectTo: target,
+      });
+      if (sessionEpochRef.current !== epoch) {
+        return { ok: false, status: 0, error: "" };
+      }
+      setPending(`wish:${productId}`, false);
+
+      if (response.ok && response.savedItem) {
+        const savedItem = response.savedItem;
+        setSavedItems((current) => {
+          const existing = current ?? [];
+          const filtered = existing.filter(
+            (entry) => entry.product_id !== savedItem.product_id,
+          );
+          return [savedItem, ...filtered];
+        });
+      }
+      return response;
+    },
+    [isAuthenticated, setPending],
+  );
+
+  const isProductSaved = useCallback(
+    (productId: string): boolean => {
+      if (!savedItems) return false;
+      return savedItems.some((item) => item.product_id === productId);
+    },
+    [savedItems],
+  );
+
   const moveSavedToCart = useCallback(
     async (
       productId: string,
@@ -608,6 +669,8 @@ export function CartProvider({
       applyPromotion,
       removePromotion,
       saveForLater,
+      saveProduct,
+      isProductSaved,
       moveSavedToCart,
       removeSavedItem,
       notifyCheckoutComingSoon,
@@ -633,6 +696,8 @@ export function CartProvider({
       applyPromotion,
       removePromotion,
       saveForLater,
+      saveProduct,
+      isProductSaved,
       moveSavedToCart,
       removeSavedItem,
       notifyCheckoutComingSoon,

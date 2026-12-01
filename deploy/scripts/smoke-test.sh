@@ -116,8 +116,23 @@ check() {
           jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | all(.status == "ACTIVE"))' "$body.full" >/dev/null 2>&1 \
             || reason="lộ category không ACTIVE cho truy cập ẩn danh" ;;
         json-products-page)
-          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | length == 12) and (.pagination.totalElements >= 12) and (.pagination.totalPages >= 2) and (.data | all(.status == "ACTIVE" and (has("total_stock") | not)))' "$body.full" >/dev/null 2>&1 \
-            || reason="không phải ApiResponse phân trang Product công khai hợp lệ hoặc lộ total_stock" ;;
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | length == 12) and (.pagination.totalElements >= 12) and (.pagination.totalPages >= 2) and (.data | all(.status == "ACTIVE" and (has("total_stock") | not) and (.color_swatches | type == "array") and (.quick_variants | type == "array") and (.quick_variants | all(has("stock_qty") | not))))' "$body.full" >/dev/null 2>&1 \
+            || reason="không phải ApiResponse phân trang Product công khai hợp lệ hoặc lộ total_stock/stock_qty" ;;
+        json-products-instock)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | length >= 1) and (.data | all(.in_stock == true and (has("total_stock") | not)))' "$body.full" >/dev/null 2>&1 \
+            || reason="lọc inStock=true không hợp lệ hoặc có sản phẩm hết hàng" ;;
+        json-products-facets)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "object" and (.categories | type == "array") and (.brands | type == "array") and (.colors | type == "array") and (.materials | type == "array") and (.face_tags | type == "array") and (.genders | type == "array") and (.price_range | type == "object" and has("min") and has("max")) and (.stock | type == "object" and has("in_stock_count") and has("out_of_stock_count")))' "$body.full" >/dev/null 2>&1 \
+            || reason="payload /api/v1/products/facets thiếu 1 trong 8 nhóm lọc" ;;
+        json-products-related)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | length >= 1) and (.data | all(.slug != "gong-kinh-tron-acetate-titanium" and (has("total_stock") | not) and (.quick_variants | all(has("stock_qty") | not))))' "$body.full" >/dev/null 2>&1 \
+            || reason="danh sách sản phẩm liên quan không hợp lệ hoặc lộ tồn kho" ;;
+        json-product-reviews)
+          jq -e 'type == "object" and (.error == null) and (.data.total_reviews == 5) and (.data.star_counts["5"] == 4) and (.data.star_counts["4"] == 1) and (.data.items | type == "array" and length == 5) and (.data.items | all((.user | has("email") | not) and (.user | has("phone") | not)))' "$body.full" >/dev/null 2>&1 \
+            || reason="payload reviews không đúng 5 đánh giá PUBLISHED hoặc lộ PII" ;;
+        json-product-reviews-4star)
+          jq -e 'type == "object" and (.error == null) and (.data.total_reviews == 5) and (.data.items | type == "array" and length == 1) and (.data.items | all(.rating == 4))' "$body.full" >/dev/null 2>&1 \
+            || reason="lọc reviews theo rating=4 không chính xác" ;;
         json-products-page2)
           jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | length >= 1) and (.pagination.page == 1)' "$body.full" >/dev/null 2>&1 \
             || reason="phân trang Product trang 2 không hợp lệ" ;;
@@ -223,6 +238,7 @@ check be-cart-guest     "BE GET /api/v1/cart guest"        "$BACKEND_URL/api/v1/
 check be-cart-bad-token "BE GET /api/v1/cart token sai trả 400" "$BACKEND_URL/api/v1/cart" 400 "header:X-Cart-Token: invalid-cart-token" json-error
 check_post_json be-cart-merge-anon "BE POST /api/v1/cart/merge chặn ẩn danh" "$BACKEND_URL/api/v1/cart/merge" '{}' 401
 check be-cart-saved-anon "BE GET /api/v1/cart/saved chặn ẩn danh" "$BACKEND_URL/api/v1/cart/saved" 401
+check_post_json be-cart-saved-post-anon "BE POST /api/v1/cart/saved chặn ẩn danh" "$BACKEND_URL/api/v1/cart/saved" '{"product_id":"11111111-1111-4111-8111-000000000001"}' 401
 check be-brands-public  "BE GET /api/v1/brands công khai"  "$BACKEND_URL/api/v1/brands" 200 json-brands-page
 check be-brands-public-scope "BE GET /api/v1/brands?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/brands?status=INACTIVE" 200 json-brands-active-only
 check_post_json be-brands-post-anon "BE POST /api/v1/brands chặn ẩn danh" "$BACKEND_URL/api/v1/brands" '{"name":"Smoke"}' 401
@@ -235,6 +251,14 @@ check be-products-page2 "BE GET /api/v1/products phân trang trang 2" "$BACKEND_
 check be-products-public-scope "BE GET /api/v1/products?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/products?status=INACTIVE" 200 json-products-active-only
 check be-products-detail "BE GET /api/v1/products/{slug} công khai" "$BACKEND_URL/api/v1/products/gong-kinh-tron-acetate-titanium" 200 json-product-detail
 check be-products-inactive-404 "BE GET /api/v1/products/{inactive-slug} chặn ẩn danh" "$BACKEND_URL/api/v1/products/san-pham-nhap-noi-bo-01" 404 json-error
+check be-products-instock "BE GET /api/v1/products?inStock=true" "$BACKEND_URL/api/v1/products?inStock=true&size=12" 200 json-products-instock
+check be-products-filter-mat-face "BE GET /api/v1/products lọc material + faceTag" "$BACKEND_URL/api/v1/products?material=Acetate&faceTag=M%E1%BA%B7t%20tr%C3%B2n" 200 json-products-active-only
+check be-products-facets "BE GET /api/v1/products/facets công khai" "$BACKEND_URL/api/v1/products/facets" 200 json-products-facets
+check be-products-related "BE GET /api/v1/products/{slug}/related công khai" "$BACKEND_URL/api/v1/products/gong-kinh-tron-acetate-titanium/related?limit=4" 200 json-products-related
+check be-products-reviews "BE GET /api/v1/products/{slug}/reviews công khai" "$BACKEND_URL/api/v1/products/gong-kinh-tron-acetate-titanium/reviews" 200 json-product-reviews
+check be-products-reviews-4star "BE GET /api/v1/products/{slug}/reviews?rating=4" "$BACKEND_URL/api/v1/products/gong-kinh-tron-acetate-titanium/reviews?rating=4" 200 json-product-reviews-4star
+check be-products-related-inactive-404 "BE GET /api/v1/products/{inactive}/related chặn ẩn danh" "$BACKEND_URL/api/v1/products/san-pham-nhap-noi-bo-01/related" 404 json-error
+check be-products-reviews-inactive-404 "BE GET /api/v1/products/{inactive}/reviews chặn ẩn danh" "$BACKEND_URL/api/v1/products/san-pham-nhap-noi-bo-01/reviews" 404 json-error
 check_post_json be-products-post-anon "BE POST /api/v1/products chặn ẩn danh" "$BACKEND_URL/api/v1/products" '{"name":"Smoke"}' 401
 check be-me-anon        "BE /auth/me chặn khi chưa đăng nhập" "$BACKEND_URL/api/v1/auth/me" 401
 check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actuator/env" 401
