@@ -228,6 +228,64 @@ public class CartService {
   }
 
   @Transactional
+  public CartResponse.SavedItem saveProduct(
+      UUID userPublicId, CartRequest.SaveProduct request) {
+    User user = requireUserForUpdate(userPublicId);
+    Product product = productRepository
+        .findByPublicIdAndDeletedAtIsNull(request.productId())
+        .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+    if (!isProductPubliclyVisible(product)) {
+      throw new AppException(ErrorCode.PRODUCT_NOT_FOUND);
+    }
+
+    ProductVariant targetVariant = null;
+    if (request.variantId() != null) {
+      ProductVariant candidate = productVariantRepository
+          .findByPublicId(request.variantId())
+          .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_VARIANT_NOT_FOUND));
+      if (candidate.getDeletedAt() != null
+          || candidate.getProduct() == null
+          || !Objects.equals(candidate.getProduct().getId(), product.getId())) {
+        throw new AppException(ErrorCode.PRODUCT_VARIANT_NOT_FOUND);
+      }
+      targetVariant = candidate;
+    }
+
+    Instant now = Instant.now();
+    Optional<Long> existingWishlistId =
+        wishlistRepository.findIdByUserIdAndProductId(user.getId(), product.getId());
+    if (existingWishlistId.isPresent()) {
+      if (targetVariant != null) {
+        wishlistRepository.updateVariantById(
+            existingWishlistId.get(), targetVariant.getId(), now);
+      } else {
+        wishlistRepository.touchUpdatedAtById(existingWishlistId.get(), now);
+      }
+    } else {
+      wishlistRepository.saveAndFlush(Wishlist.create(user, product, targetVariant));
+    }
+
+    SavedItemHydrationRow savedRow = wishlistRepository
+        .findHydratedByUserIdAndProductPublicId(user.getId(), product.getPublicId().toString())
+        .orElseThrow(() -> new AppException(ErrorCode.SAVED_ITEM_NOT_FOUND));
+    return mapSingleSavedItem(savedRow);
+  }
+
+  private boolean isProductPubliclyVisible(Product product) {
+    if (!product.visible()) {
+      return false;
+    }
+    if (product.getBrand() == null || !product.getBrand().visible()) {
+      return false;
+    }
+    if (product.getCategory() == null || !product.getCategory().visible()) {
+      return false;
+    }
+    return !productRepository.hasHiddenCategoryAncestor(
+        product.getCategory().getId(), product.getCategory().getPath());
+  }
+
+  @Transactional
   public CartResponse.MoveToCartResult moveSavedToCart(
       UUID userPublicId, UUID productPublicId, CartRequest.MoveToCart request) {
     int quantity = (request == null || request.quantity() == null)

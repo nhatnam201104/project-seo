@@ -12,6 +12,7 @@ import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
@@ -26,15 +27,53 @@ public final class ProductSpecifications {
   public static Specification<Product> filter(
       String query,
       String categoryPathPrefix,
-      Long brandInternalId,
+      Collection<Long> brandInternalIds,
       BigDecimal minPrice,
       BigDecimal maxPrice,
-      String gender,
+      Collection<String> genders,
+      Collection<String> colorsLower,
+      Collection<String> materialsLower,
+      Collection<String> faceTagsLower,
+      Boolean inStock,
       StatusEnum status,
       boolean publicOnly) {
+    return filter(
+        query,
+        categoryPathPrefix,
+        brandInternalIds,
+        minPrice,
+        maxPrice,
+        genders,
+        colorsLower,
+        materialsLower,
+        faceTagsLower,
+        inStock,
+        status,
+        publicOnly,
+        null);
+  }
+
+  public static Specification<Product> filter(
+      String query,
+      String categoryPathPrefix,
+      Collection<Long> brandInternalIds,
+      BigDecimal minPrice,
+      BigDecimal maxPrice,
+      Collection<String> genders,
+      Collection<String> colorsLower,
+      Collection<String> materialsLower,
+      Collection<String> faceTagsLower,
+      Boolean inStock,
+      StatusEnum status,
+      boolean publicOnly,
+      Long excludeProductId) {
     return (root, criteriaQuery, builder) -> {
       List<Predicate> predicates = new ArrayList<>();
       predicates.add(builder.isNull(root.get("deletedAt")));
+
+      if (excludeProductId != null) {
+        predicates.add(builder.notEqual(root.get("id"), excludeProductId));
+      }
 
       Join<Product, Brand> brandJoin = root.join("brand", JoinType.INNER);
       Join<Product, Category> categoryJoin = root.join("category", JoinType.INNER);
@@ -70,8 +109,8 @@ public final class ProductSpecifications {
         predicates.add(builder.like(categoryJoin.<String>get("path"), pathPattern, LIKE_ESCAPE));
       }
 
-      if (brandInternalId != null) {
-        predicates.add(builder.equal(brandJoin.get("id"), brandInternalId));
+      if (brandInternalIds != null && !brandInternalIds.isEmpty()) {
+        predicates.add(brandJoin.get("id").in(brandInternalIds));
       }
 
       if (minPrice != null) {
@@ -82,8 +121,53 @@ public final class ProductSpecifications {
         predicates.add(builder.lessThanOrEqualTo(root.get("minPrice"), maxPrice));
       }
 
-      if (gender != null && !gender.isBlank()) {
-        predicates.add(builder.equal(builder.upper(root.get("gender")), gender));
+      if (genders != null && !genders.isEmpty()) {
+        predicates.add(builder.upper(root.<String>get("gender")).in(genders));
+      }
+
+      boolean hasColors = colorsLower != null && !colorsLower.isEmpty();
+      boolean hasMaterials = materialsLower != null && !materialsLower.isEmpty();
+
+      if (criteriaQuery != null && (hasColors || hasMaterials || Boolean.TRUE.equals(inStock))) {
+        Subquery<Long> variantFilterSubquery = criteriaQuery.subquery(Long.class);
+        Root<ProductVariant> variant = variantFilterSubquery.from(ProductVariant.class);
+        variantFilterSubquery.select(variant.<Long>get("id"));
+        List<Predicate> variantPredicates = new ArrayList<>();
+        variantPredicates.add(builder.equal(variant.get("product").get("id"), root.get("id")));
+        variantPredicates.add(builder.isNull(variant.get("deletedAt")));
+        if (hasColors) {
+          variantPredicates.add(builder.lower(variant.<String>get("color")).in(colorsLower));
+        }
+        if (hasMaterials) {
+          variantPredicates.add(builder.lower(variant.<String>get("material")).in(materialsLower));
+        }
+        if (Boolean.TRUE.equals(inStock)) {
+          variantPredicates.add(builder.greaterThan(variant.<Integer>get("stockQty"), 0));
+        }
+        variantFilterSubquery.where(variantPredicates.toArray(Predicate[]::new));
+        predicates.add(builder.exists(variantFilterSubquery));
+      }
+
+      if (criteriaQuery != null && Boolean.FALSE.equals(inStock)) {
+        Subquery<Long> hasStockSubquery = criteriaQuery.subquery(Long.class);
+        Root<ProductVariant> stockVariant = hasStockSubquery.from(ProductVariant.class);
+        hasStockSubquery.select(stockVariant.<Long>get("id"));
+        hasStockSubquery.where(
+            builder.equal(stockVariant.get("product").get("id"), root.get("id")),
+            builder.isNull(stockVariant.get("deletedAt")),
+            builder.greaterThan(stockVariant.<Integer>get("stockQty"), 0));
+        predicates.add(builder.not(builder.exists(hasStockSubquery)));
+      }
+
+      if (criteriaQuery != null && faceTagsLower != null && !faceTagsLower.isEmpty()) {
+        Subquery<Long> faceTagSubquery = criteriaQuery.subquery(Long.class);
+        Root<Product> subProduct = faceTagSubquery.from(Product.class);
+        Join<Product, String> faceTagJoin = subProduct.join("faceTags", JoinType.INNER);
+        faceTagSubquery.select(subProduct.<Long>get("id"));
+        faceTagSubquery.where(
+            builder.equal(subProduct.get("id"), root.get("id")),
+            builder.lower(faceTagJoin).in(faceTagsLower));
+        predicates.add(builder.exists(faceTagSubquery));
       }
 
       if (query != null && !query.isBlank()) {
