@@ -123,7 +123,30 @@ const SAMPLE_CATEGORIES: CategoryTreeNode[] = [
   makeCategory("phu-kien-mat-kinh", "Phụ kiện"),
 ];
 
+class MockPointerEvent extends MouseEvent {
+  readonly pointerId: number;
+  readonly pointerType: string;
+
+  constructor(type: string, params: PointerEventInit = {}) {
+    super(type, params);
+    this.pointerId = params.pointerId ?? 0;
+    this.pointerType = params.pointerType ?? "";
+  }
+}
+
+let hadPointerEvent = false;
+let savedPointerEvent: typeof PointerEvent | undefined;
+
 beforeEach(() => {
+  hadPointerEvent = "PointerEvent" in window;
+  savedPointerEvent = window.PointerEvent;
+  if (typeof window.PointerEvent === "undefined") {
+    Object.defineProperty(window, "PointerEvent", {
+      configurable: true,
+      writable: true,
+      value: MockPointerEvent,
+    });
+  }
   vi.restoreAllMocks();
   resetStorefrontNavCache();
   vi.spyOn(authServer, "getAuth").mockResolvedValue({
@@ -136,6 +159,15 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  if (!hadPointerEvent) {
+    delete (window as { PointerEvent?: typeof PointerEvent }).PointerEvent;
+  } else {
+    Object.defineProperty(window, "PointerEvent", {
+      configurable: true,
+      writable: true,
+      value: savedPointerEvent,
+    });
+  }
 });
 
 describe("storefront-nav.server snapshot and caching", () => {
@@ -665,8 +697,11 @@ describe("LandingPage, curated-showcase and storefront-nav edge cases", () => {
     ]);
 
     expect(groups[0]!.products.map((item) => item.id)).toContain("prod-301");
+    expect(groups[0]!.products.map((item) => item.id)).not.toContain("prod-303");
     expect(groups[1]!.products.map((item) => item.id)).toContain("prod-302");
+    expect(groups[1]!.products.map((item) => item.id)).not.toContain("prod-303");
     expect(groups[2]!.products.map((item) => item.id)).toContain("prod-303");
+    expect(groups[2]!.products.map((item) => item.id)).not.toContain("prod-301");
     for (const group of groups) {
       expect(group.products.some((item) => item.id === "prod-304")).toBe(false);
     }
@@ -711,42 +746,120 @@ describe("LandingPage, curated-showcase and storefront-nav edge cases", () => {
   });
 
   it("ignores touch and non-primary mouse drags and recovers cleanly after pointercancel", () => {
-    render(
-      <MemoryRouter initialEntries={["/"]}>
-        <CartProvider>
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <LandingPage categories={SAMPLE_CATEGORIES} products={SAMPLE_PRODUCTS} />
-              }
-            />
-            <Route path="/products/:slug" element={<ProductRouteProbe />} />
-          </Routes>
-        </CartProvider>
-      </MemoryRouter>,
+    const renderLandingRoute = () => {
+      render(
+        <MemoryRouter initialEntries={["/"]}>
+          <CartProvider>
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <LandingPage categories={SAMPLE_CATEGORIES} products={SAMPLE_PRODUCTS} />
+                }
+              />
+              <Route path="/products/:slug" element={<ProductRouteProbe />} />
+            </Routes>
+          </CartProvider>
+        </MemoryRouter>,
+      );
+      const track = screen.getByTestId("curated-carousel-track");
+      const trackLink = within(track).getAllByRole("link")[0]!;
+      return {
+        track,
+        trackLink,
+        targetHref: trackLink.getAttribute("href")!,
+      };
+    };
+
+    const touchCase = renderLandingRoute();
+    fireEvent.pointerDown(touchCase.track, {
+      pointerId: 10,
+      pointerType: "touch",
+      button: 0,
+      clientX: 100,
+    });
+    expect(touchCase.track).not.toHaveClass("is-dragging");
+    fireEvent.pointerMove(touchCase.track, {
+      pointerId: 10,
+      pointerType: "touch",
+      clientX: 20,
+    });
+    expect(touchCase.track.scrollLeft).toBe(0);
+    fireEvent.pointerUp(touchCase.track, {
+      pointerId: 10,
+      pointerType: "touch",
+      clientX: 20,
+    });
+    fireEvent.click(touchCase.trackLink);
+    expect(screen.getByTestId("test-route-path")).toHaveTextContent(touchCase.targetHref);
+
+    cleanup();
+
+    const secondaryMouseCase = renderLandingRoute();
+    fireEvent.pointerDown(secondaryMouseCase.track, {
+      pointerId: 11,
+      pointerType: "mouse",
+      button: 2,
+      clientX: 100,
+    });
+    expect(secondaryMouseCase.track).not.toHaveClass("is-dragging");
+    fireEvent.pointerMove(secondaryMouseCase.track, {
+      pointerId: 11,
+      pointerType: "mouse",
+      clientX: 20,
+    });
+    expect(secondaryMouseCase.track.scrollLeft).toBe(0);
+    fireEvent.pointerUp(secondaryMouseCase.track, {
+      pointerId: 11,
+      pointerType: "mouse",
+      clientX: 20,
+    });
+    fireEvent.click(secondaryMouseCase.trackLink);
+    expect(screen.getByTestId("test-route-path")).toHaveTextContent(
+      secondaryMouseCase.targetHref,
     );
 
-    const track = screen.getByTestId("curated-carousel-track");
-    const trackLink = within(track).getAllByRole("link")[0]!;
-    const targetHref = trackLink.getAttribute("href")!;
+    cleanup();
 
-    fireEvent.pointerDown(track, { pointerId: 10, pointerType: "touch", button: 0, clientX: 100 });
-    fireEvent.pointerMove(track, { pointerId: 10, pointerType: "touch", clientX: 220 });
-    fireEvent.pointerUp(track, { pointerId: 10, pointerType: "touch", clientX: 220 });
-
-    fireEvent.pointerDown(track, { pointerId: 11, pointerType: "mouse", button: 2, clientX: 100 });
-    fireEvent.pointerMove(track, { pointerId: 11, pointerType: "mouse", clientX: 220 });
-    fireEvent.pointerUp(track, { pointerId: 11, pointerType: "mouse", clientX: 220 });
-
-    fireEvent.pointerDown(track, { pointerId: 12, pointerType: "mouse", button: 0, clientX: 100 });
-    fireEvent.pointerMove(track, { pointerId: 12, pointerType: "mouse", clientX: 180 });
-    fireEvent.pointerCancel(track, { pointerId: 12, pointerType: "mouse", clientX: 180 });
-
-    fireEvent.pointerDown(track, { pointerId: 13, pointerType: "mouse", button: 0, clientX: 100 });
-    fireEvent.pointerUp(track, { pointerId: 13, pointerType: "mouse", clientX: 100 });
-    fireEvent.click(trackLink);
-    expect(screen.getByTestId("test-route-path")).toHaveTextContent(targetHref);
+    const cancelCase = renderLandingRoute();
+    fireEvent.pointerDown(cancelCase.track, {
+      pointerId: 12,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 100,
+    });
+    expect(cancelCase.track).toHaveClass("is-dragging");
+    fireEvent.pointerMove(cancelCase.track, {
+      pointerId: 12,
+      pointerType: "mouse",
+      clientX: 20,
+    });
+    expect(cancelCase.track.scrollLeft).toBe(80);
+    fireEvent.pointerCancel(cancelCase.track, {
+      pointerId: 12,
+      pointerType: "mouse",
+      clientX: 20,
+    });
+    expect(cancelCase.track).not.toHaveClass("is-dragging");
+    fireEvent.pointerMove(cancelCase.track, {
+      pointerId: 12,
+      pointerType: "mouse",
+      clientX: -40,
+    });
+    expect(cancelCase.track.scrollLeft).toBe(80);
+    fireEvent.pointerDown(cancelCase.track, {
+      pointerId: 13,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 100,
+    });
+    fireEvent.pointerUp(cancelCase.track, {
+      pointerId: 13,
+      pointerType: "mouse",
+      clientX: 100,
+    });
+    fireEvent.click(cancelCase.trackLink);
+    expect(screen.getByTestId("test-route-path")).toHaveTextContent(cancelCase.targetHref);
   });
 
   it("expires public nav cache after 30s, survives facet timeout, and fails open for authenticated savedItems error", async () => {
