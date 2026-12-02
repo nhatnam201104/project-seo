@@ -6,10 +6,25 @@ export type BrandStatus = EntityStatus;
 export type BrandSort =
   | "name,asc"
   | "name,desc"
+  | "productCount,desc"
   | "createdAt,desc"
   | "createdAt,asc"
   | "updatedAt,desc"
   | "updatedAt,asc";
+
+export type BrandCategoryLine = {
+  slug: string;
+  name: string;
+};
+
+export type BrandPreviewProduct = {
+  id: string;
+  slug: string;
+  name: string;
+  primary_image_url: string | null;
+  min_price: number;
+  in_stock: boolean;
+};
 
 export type BrandItem = {
   id: string;
@@ -23,6 +38,8 @@ export type BrandItem = {
   product_count: number;
   created_at: string | null;
   updated_at: string | null;
+  category_lines?: BrandCategoryLine[];
+  preview_products?: BrandPreviewProduct[];
 };
 
 export type BrandInput = {
@@ -37,4 +54,6 @@ export type BrandInput = {
 export type BrandListParams = PageParams & {
   q?: string;
   status?: BrandStatus;
+  category?: string;
+  includePreview?: boolean;
 };

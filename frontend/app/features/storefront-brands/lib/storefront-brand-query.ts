@@ -1,7 +1,14 @@
 import type { MetaDescriptor } from "react-router";
-import type { BrandItem } from "~/features/admin-brands/api/brand.types";
+import type {
+  BrandCategoryLine,
+  BrandItem,
+} from "~/features/admin-brands/api/brand.types";
 
-export type StorefrontBrandSort = "name,asc" | "name,desc" | "createdAt,desc";
+export type StorefrontBrandSort =
+  | "name,asc"
+  | "name,desc"
+  | "productCount,desc"
+  | "createdAt,desc";
 
 export const STOREFRONT_BRAND_SORT_OPTIONS: ReadonlyArray<{
   readonly value: StorefrontBrandSort;
@@ -9,7 +16,15 @@ export const STOREFRONT_BRAND_SORT_OPTIONS: ReadonlyArray<{
 }> = [
   { value: "name,asc", label: "Tên A → Z" },
   { value: "name,desc", label: "Tên Z → A" },
+  { value: "productCount,desc", label: "Nhiều sản phẩm nhất" },
   { value: "createdAt,desc", label: "Mới nhất" },
+];
+
+export const DEFAULT_BRAND_CATEGORY_PILLS: ReadonlyArray<BrandCategoryLine> = [
+  { slug: "gong-kinh", name: "Gọng kính" },
+  { slug: "kinh-mat", name: "Kính mát" },
+  { slug: "trong-kinh", name: "Tròng kính" },
+  { slug: "phu-kien-mat-kinh", name: "Phụ kiện mắt kính" },
 ];
 
 const ALLOWED_STOREFRONT_SORTS = new Set<string>(
@@ -17,10 +32,11 @@ const ALLOWED_STOREFRONT_SORTS = new Set<string>(
 );
 
 export const DEFAULT_BRAND_LIST_DESCRIPTION =
-  "Khám phá các thương hiệu mắt kính chính hãng tại ProjectSale. Lọc và tìm kiếm nhanh theo tên thương hiệu, thiết kế gọng và thông tin chi tiết.";
+  "Khám phá các thương hiệu mắt kính chính hãng tại ProjectSale. Tìm kiếm và lọc nhanh theo dòng gọng kính, kính mát, tròng kính và phụ kiện.";
 
 export type StorefrontBrandQuery = {
   q: string;
+  category: string;
   sort: StorefrontBrandSort;
   page: number;
   apiPage: number;
@@ -29,6 +45,9 @@ export type StorefrontBrandQuery = {
 
 export function parseStorefrontBrandQuery(url: URL): StorefrontBrandQuery {
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+  const category = (url.searchParams.get("category") ?? "")
+    .trim()
+    .slice(0, 150);
   const rawSort = (url.searchParams.get("sort") ?? "").trim();
   const sort: StorefrontBrandSort = ALLOWED_STOREFRONT_SORTS.has(rawSort)
     ? (rawSort as StorefrontBrandSort)
@@ -45,6 +64,7 @@ export function parseStorefrontBrandQuery(url: URL): StorefrontBrandQuery {
 
   return {
     q,
+    category,
     sort,
     page,
     apiPage: page - 1,
@@ -73,11 +93,15 @@ export function resolveRequestOrigin(request: Request): string {
 }
 
 export function buildStorefrontBrandsHref(
-  query: Pick<StorefrontBrandQuery, "q" | "sort" | "size">,
+  query: Pick<StorefrontBrandQuery, "q" | "sort" | "size"> & {
+    category?: string;
+  },
   targetPage: number,
 ): string {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
+  const category = query.category?.trim() ?? "";
+  if (category) params.set("category", category);
   if (query.sort !== "name,asc") params.set("sort", query.sort);
   if (targetPage > 1) params.set("page", String(targetPage));
   if (query.size !== 12) params.set("size", String(query.size));
@@ -88,10 +112,12 @@ export function buildStorefrontBrandsHref(
 export function buildBrandListMeta(params: {
   origin: string;
   q: string;
+  category?: string;
   sort: StorefrontBrandSort;
   page: number;
 }): MetaDescriptor[] {
   const { origin, q, sort, page } = params;
+  const category = params.category?.trim() ?? "";
   const title = q
     ? page > 1
       ? `Tìm "${q}" — Trang ${page} — Thương hiệu — ProjectSale`
@@ -101,7 +127,9 @@ export function buildBrandListMeta(params: {
       : "Thương hiệu mắt kính chính hãng — ProjectSale";
 
   const canonical =
-    !q && page > 1 ? `${origin}/brands?page=${page}` : `${origin}/brands`;
+    !q && !category && page > 1
+      ? `${origin}/brands?page=${page}`
+      : `${origin}/brands`;
 
   const descriptors: MetaDescriptor[] = [
     { title },
@@ -113,7 +141,7 @@ export function buildBrandListMeta(params: {
     { property: "og:url", content: canonical },
   ];
 
-  if (q || sort !== "name,asc") {
+  if (q || category || sort !== "name,asc") {
     descriptors.push({ name: "robots", content: "noindex, follow" });
   }
 

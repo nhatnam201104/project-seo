@@ -106,6 +106,12 @@ check() {
         json-brands-active-only)
           jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.data | all(.status == "ACTIVE"))' "$body.full" >/dev/null 2>&1 \
             || reason="lộ brand không ACTIVE cho truy cập ẩn danh" ;;
+        json-brands-public-preview)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array" and length >= 1) and (.data[0].product_count == 4) and (.data | all((.category_lines | type == "array") and (.preview_products | type == "array" and length <= 3) and (.preview_products | all((has("rating_avg") | not) and (has("review_count") | not) and (has("stock_qty") | not) and (has("total_stock") | not)))))' "$body.full" >/dev/null 2>&1 \
+            || reason="payload brands includePreview không hợp lệ hoặc lộ rating/stock_qty" ;;
+        json-brands-category-kinh-mat)
+          jq -e 'type == "object" and (.error == null) and (.data | type == "array" and length == 4) and (.data | all(.status == "ACTIVE"))' "$body.full" >/dev/null 2>&1 \
+            || reason="lọc brands?category=kinh-mat không trả đúng 4 hãng ACTIVE" ;;
         json-categories-page)
           jq -e 'type == "object" and (.error == null) and (.data | type == "array") and (.pagination != null)' "$body.full" >/dev/null 2>&1 \
             || reason="không phải ApiResponse phân trang Category hợp lệ" ;;
@@ -176,6 +182,10 @@ check() {
           grep -qiE "^${hname}:.*${hval}" "$headers" || reason="header ${hname} không chứa ${hval}" ;;
         contains:*)
           grep -qF -- "${a#contains:}" "$body.full" || reason="không thấy \"${a#contains:}\"" ;;
+        not-contains:*)
+          if grep -qF -- "${a#not-contains:}" "$body.full"; then
+            reason="không được chứa \"${a#not-contains:}\""
+          fi ;;
         location:*)
           grep -qiE "^location:.*${a#location:}" "$headers" || reason="Location không chứa ${a#location:}" ;;
       esac
@@ -240,7 +250,10 @@ check_post_json be-cart-merge-anon "BE POST /api/v1/cart/merge chặn ẩn danh"
 check be-cart-saved-anon "BE GET /api/v1/cart/saved chặn ẩn danh" "$BACKEND_URL/api/v1/cart/saved" 401
 check_post_json be-cart-saved-post-anon "BE POST /api/v1/cart/saved chặn ẩn danh" "$BACKEND_URL/api/v1/cart/saved" '{"product_id":"11111111-1111-4111-8111-000000000001"}' 401
 check be-brands-public  "BE GET /api/v1/brands công khai"  "$BACKEND_URL/api/v1/brands" 200 json-brands-page
-check be-brands-public-scope "BE GET /api/v1/brands?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/brands?status=INACTIVE" 200 json-brands-active-only
+check be-brands-preview "BE GET /api/v1/brands includePreview" "$BACKEND_URL/api/v1/brands?includePreview=true&sort=productCount,desc" 200 json-brands-public-preview
+check be-brands-category "BE GET /api/v1/brands?category=kinh-mat" "$BACKEND_URL/api/v1/brands?category=kinh-mat" 200 json-brands-category-kinh-mat
+check be-brands-public-scope "BE GET /api/v1/brands?status=INACTIVE ẩn danh" "$BACKEND_URL/api/v1/brands?status=INACTIVE&includePreview=true" 200 json-brands-active-only
+check be-brands-inactive-404 "BE GET /api/v1/brands/{inactive} trả 404" "$BACKEND_URL/api/v1/brands/archive-lab-hidden" 404 json-error
 check_post_json be-brands-post-anon "BE POST /api/v1/brands chặn ẩn danh" "$BACKEND_URL/api/v1/brands" '{"name":"Smoke"}' 401
 check be-categories-public "BE GET /api/v1/categories công khai" "$BACKEND_URL/api/v1/categories" 200 json-categories-page
 check be-categories-tree "BE GET /api/v1/categories/tree công khai" "$BACKEND_URL/api/v1/categories/tree" 200 json-categories-tree
@@ -267,7 +280,10 @@ check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actua
 check fe-healthz        "FE /healthz"                      "$FRONTEND_URL/healthz" 200 json-up
 check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc "contains:CART (0)"
 check fe-cart           "FE /cart (SSR + noindex + no-store)" "$FRONTEND_URL/cart" 200 html-title html-desc html-noindex html-single-h1 header-contains:cache-control:no-store
-check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-h1
+check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-og-title html-single-h1 contains:atelier-mira contains:application/ld+json "not-contains:LỌC THƯƠNG HIỆU" "not-contains:Lọc thương hiệu"
+check fe-brands-detail  "FE /brands/:slug (SSR + SEO)"     "$FRONTEND_URL/brands/atelier-mira" 200 html-title html-desc html-canonical html-og-title html-single-h1 contains:brand-story-hero contains:brand-featured-products "not-contains:Chưa có đánh giá"
+check fe-brands-404     "FE /brands/:slug không tồn tại trả 404" "$FRONTEND_URL/brands/non-existent-slug-smoke" 404
+check fe-brands-inactive-404 "FE /brands/:slug INACTIVE trả 404" "$FRONTEND_URL/brands/archive-lab-hidden" 404
 check fe-categories     "FE /categories (SSR + SEO)"       "$FRONTEND_URL/categories" 200 html-title html-desc html-canonical html-og-title html-single-h1
 check fe-categories-404 "FE /categories/:slug không tồn tại trả 404" "$FRONTEND_URL/categories/non-existent-slug-smoke" 404
 check fe-products       "FE /products (SSR + SEO)"         "$FRONTEND_URL/products" 200 html-title html-desc html-canonical html-og-title html-single-h1 contains:gong-kinh-tron-acetate-titanium

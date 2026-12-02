@@ -1,9 +1,16 @@
+import { useMemo } from "react";
 import { data, isRouteErrorResponse, Link } from "react-router";
 import type { Route } from "./+types/brands.$slug";
 import { isApiError } from "~/core/api";
 import * as brandApi from "~/features/admin-brands/api/brand.api";
 import type { BrandItem } from "~/features/admin-brands/api/brand.types";
+import * as productApi from "~/features/admin-products/api/product.api";
+import type { ProductListItem } from "~/features/admin-products/api/product.types";
 import { StorefrontBrandDetail } from "~/features/storefront-brands/components/StorefrontBrandDetail";
+import {
+  buildBrandDetailJsonLd,
+  serializeJsonLd,
+} from "~/features/storefront-brands/lib/brand-json-ld";
 import {
   buildBrandDetailMeta,
   resolveRequestOrigin,
@@ -32,12 +39,34 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
   const origin = resolveRequestOrigin(request);
   const api = createPublicServerApi(request, context);
-  let brand: BrandItem | null = null;
 
-  try {
-    brand = await brandApi.getBrandBySlug(api, slug, request.signal);
-  } catch (error) {
-    if (isApiError(error) && error.status === 404) {
+  const [brandResult, productsResult, otherBrandsResult] =
+    await Promise.allSettled([
+      brandApi.getBrandBySlug(api, slug, request.signal),
+      productApi.listProducts(
+        api,
+        {
+          brand: slug,
+          sort: "createdAt,desc",
+          page: 0,
+          size: 8,
+        },
+        request.signal,
+      ),
+      brandApi.listBrands(
+        api,
+        {
+          sort: "productCount,desc",
+          page: 0,
+          size: 5,
+        },
+        request.signal,
+      ),
+    ]);
+
+  if (brandResult.status === "rejected") {
+    const reason = brandResult.reason;
+    if (isApiError(reason) && reason.status === 404) {
       throw data(null, { status: 404 });
     }
     throw data(
@@ -49,15 +78,52 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     );
   }
 
+  const brand: BrandItem | null = brandResult.value;
   if (!brand) {
     throw data(null, { status: 404 });
   }
 
-  return { brand, origin };
+  const products: ProductListItem[] =
+    productsResult.status === "fulfilled"
+      ? productsResult.value.content
+      : [];
+
+  const otherBrands: BrandItem[] =
+    otherBrandsResult.status === "fulfilled"
+      ? otherBrandsResult.value.content
+          .filter((item) => item.slug !== brand.slug && item.id !== brand.id)
+          .slice(0, 4)
+      : [];
+
+  return { brand, products, otherBrands, origin };
 }
 
 export default function BrandDetailRoute({ loaderData }: Route.ComponentProps) {
-  return <StorefrontBrandDetail brand={loaderData.brand} />;
+  const jsonLdBlocks = useMemo(
+    () =>
+      buildBrandDetailJsonLd({
+        origin: loaderData.origin,
+        brand: loaderData.brand,
+      }),
+    [loaderData.origin, loaderData.brand],
+  );
+
+  return (
+    <>
+      {jsonLdBlocks.map((block, index) => (
+        <script
+          key={index}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(block) }}
+        />
+      ))}
+      <StorefrontBrandDetail
+        brand={loaderData.brand}
+        products={loaderData.products}
+        otherBrands={loaderData.otherBrands}
+      />
+    </>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
@@ -70,9 +136,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     >
       <div className="sf-brands__container">
         <div className="sf-brands__state">
-          <p className="sf-brands__eyebrow">
-            {isNotFound ? "THƯƠNG HIỆU / 404" : "THƯƠNG HIỆU / LỖI TẠM THỜI"}
-          </p>
+          <p className="sf-brands__eyebrow">— Thương hiệu</p>
           <h1 id="storefront-brand-error-heading">
             {isNotFound
               ? "Không tìm thấy thương hiệu"
