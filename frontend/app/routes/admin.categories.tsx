@@ -1,6 +1,6 @@
 import { data, redirect } from "react-router";
 import type { Route } from "./+types/admin.categories";
-import { isApiError } from "~/core/api";
+import { isApiError, rethrowIfAborted } from "~/core/api";
 import * as categoryApi from "~/features/admin-categories/api/category.api";
 import type { AdminCategoryNode } from "~/features/admin-categories/api/category.types";
 import { CategoryManagement } from "~/features/admin-categories/components/CategoryManagement";
@@ -23,6 +23,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   try {
     tree = await categoryApi.getAdminCategoryTree(auth.client, request.signal);
   } catch (error) {
+    rethrowIfAborted(error, request.signal);
     if (isApiError(error) && error.status === 401) {
       const setCookie = await auth.commit();
       throw redirect(

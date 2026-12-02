@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { NavLink } from "react-router";
+import { matchPath, NavLink, useLocation, useNavigation } from "react-router";
 
 const NAV_ITEMS = [
   { to: "/admin", label: "Tổng quan", icon: "⌁", end: true },
@@ -18,6 +18,7 @@ interface AdminSidebarProps {
   readonly mobileOpen: boolean;
   readonly onCollapseToggle: () => void;
   readonly onCloseMobile: () => void;
+  readonly inErrorBoundary?: boolean;
 }
 
 export function AdminSidebar({
@@ -25,9 +26,14 @@ export function AdminSidebar({
   mobileOpen,
   onCollapseToggle,
   onCloseMobile,
+  inErrorBoundary = false,
 }: AdminSidebarProps) {
   const sidebarRef = useRef<HTMLElement>(null);
   const onCloseMobileRef = useRef(onCloseMobile);
+  const location = useLocation();
+  const navigation = useNavigation();
+  const pendingPathname =
+    navigation.state !== "idle" ? navigation.location?.pathname : undefined;
   const collapseLabel = collapsed ? "Mở rộng menu" : "Thu gọn menu";
 
   useEffect(() => {
@@ -98,13 +104,45 @@ export function AdminSidebar({
               to={item.to}
               end={"end" in item && item.end}
               title={collapsed ? item.label : undefined}
-              onClick={onCloseMobile}
+              onClick={(event) => {
+                onCloseMobile();
+                if (
+                  inErrorBoundary ||
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                ) {
+                  return;
+                }
+                const isSameIdleRoute =
+                  navigation.state === "idle" &&
+                  location.pathname === item.to &&
+                  location.search === "";
+                const isSamePendingRoute =
+                  navigation.state === "loading" &&
+                  !navigation.formMethod &&
+                  navigation.location?.pathname === item.to &&
+                  navigation.location.search === "";
+                if (isSameIdleRoute || isSamePendingRoute) {
+                  event.preventDefault();
+                }
+              }}
               className={({ isActive, isPending }) => {
-                const classes = [
-                  isActive ? "is-active" : "",
-                  isPending ? "is-pending" : "",
-                ].filter(Boolean);
-                return classes.length > 0 ? classes.join(" ") : undefined;
+                const isTargetPending =
+                  navigation.state !== "idle" &&
+                  isPending &&
+                  pendingPathname !== undefined &&
+                  matchPath(
+                    { path: item.to, end: "end" in item && Boolean(item.end) },
+                    pendingPathname,
+                  ) !== null;
+                if (isTargetPending) {
+                  return "is-pending";
+                }
+                return isActive ? "is-active" : undefined;
               }}
             >
               <span className="admin-sidebar__icon" aria-hidden="true">

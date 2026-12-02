@@ -595,10 +595,6 @@
 }
 
 @media (max-width: 720px) {
-  .admin-preview .app-shell__main {
-    padding-inline: 14px;
-  }
-
   .adm-dashboard-header h1 {
     font-size: clamp(2.5rem, 15vw, 4.3rem);
   }

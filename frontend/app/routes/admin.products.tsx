@@ -1,6 +1,6 @@
 import { data, redirect } from "react-router";
 import type { Route } from "./+types/admin.products";
-import { emptyPage, isApiError, type Page } from "~/core/api";
+import { emptyPage, isApiError, rethrowIfAborted, type Page } from "~/core/api";
 import * as brandApi from "~/features/admin-brands/api/brand.api";
 import type { BrandItem } from "~/features/admin-brands/api/brand.types";
 import * as categoryApi from "~/features/admin-categories/api/category.api";
@@ -54,7 +54,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const categoriesPromise = categoryApi
     .getAdminCategoryTree(auth.client, request.signal)
     .then((tree) => flattenCategoryTree(tree))
-    .catch(() => [] as FlatCategoryRow[]);
+    .catch((error: unknown) => {
+      rethrowIfAborted(error, request.signal);
+      return [] as FlatCategoryRow[];
+    });
 
   const brandsPromise = brandApi
     .listBrands(
@@ -63,12 +66,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       request.signal,
     )
     .then((page) => page.content)
-    .catch(() => [] as BrandItem[]);
+    .catch((error: unknown) => {
+      rethrowIfAborted(error, request.signal);
+      return [] as BrandItem[];
+    });
 
   const editPromise = query.edit
     ? productApi
         .getProductById(auth.client, query.edit, request.signal)
         .catch((error: unknown) => {
+          rethrowIfAborted(error, request.signal);
           editLoadError = actionErrorMessage(error).message;
           return null;
         })
@@ -87,6 +94,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     brands = resolvedBrands;
     editingProduct = resolvedEdit;
   } catch (error) {
+    rethrowIfAborted(error, request.signal);
     if (isApiError(error) && error.status === 401) {
       const setCookie = await auth.commit();
       throw redirect(

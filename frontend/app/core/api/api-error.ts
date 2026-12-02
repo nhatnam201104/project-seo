@@ -22,6 +22,7 @@ export type ApiError = {
    * (vd: 404/405 trần do endpoint chưa tồn tại) và `message` chỉ là chuỗi mặc định phía client.
    */
   bare?: boolean;
+  aborted?: boolean;
   cause?: unknown;
 };
 
@@ -34,12 +35,43 @@ export function isApiError(value: unknown): value is ApiError {
   );
 }
 
+export function isAbortError(error: unknown): boolean {
+  if (isApiError(error) && error.aborted === true) {
+    return true;
+  }
+  if (axios.isCancel(error)) {
+    return true;
+  }
+  if (axios.isAxiosError(error) && error.code === "ERR_CANCELED") {
+    return true;
+  }
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    error.name === "AbortError"
+  );
+}
+
+export function rethrowIfAborted(error: unknown, signal?: AbortSignal): void {
+  if (signal?.aborted || isAbortError(error)) {
+    throw error instanceof Error && error.name === "AbortError"
+      ? error
+      : new DOMException("Yêu cầu đã bị huỷ.", "AbortError");
+  }
+}
+
 /** Chuyển bất kỳ lỗi nào (Axios / network / timeout / abort) về ApiError. */
 export function mapAxiosError(error: unknown): ApiError {
   // Retried requests may already have passed through the response interceptor.
   if (isApiError(error) && !axios.isAxiosError(error)) return error;
-  if (axios.isCancel(error)) {
-    return { status: 0, message: "Yêu cầu đã bị huỷ.", cause: error };
+  if (isAbortError(error)) {
+    return {
+      status: 0,
+      message: "Yêu cầu đã bị huỷ.",
+      aborted: true,
+      cause: error,
+    };
   }
 
   if (!axios.isAxiosError(error)) {

@@ -50,13 +50,14 @@ export function AdminResourceWorkspace({
   definition,
   service,
 }: AdminResourceWorkspaceProps) {
+  const [trackedService, setTrackedService] = useState(service);
   const [records, setRecords] = useState<ReadonlyArray<AdminResourceRecord>>(
-    [],
+    () => service.getSnapshot?.() ?? [],
   );
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !service.getSnapshot);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<AdminResourceRecord | null>(null);
   const [creating, setCreating] = useState(false);
@@ -65,7 +66,31 @@ export function AdminResourceWorkspace({
   const { register, handleSubmit, reset, watch } = useForm<FormValues>();
   const generatedSlug = toSlug(watch("title") ?? "");
 
+  if (service !== trackedService) {
+    setTrackedService(service);
+    setQuery("");
+    setStatusFilter("ALL");
+    setPage(1);
+    setError(null);
+    setSelected(null);
+    setCreating(false);
+    setFormError(null);
+    if (service.getSnapshot) {
+      setRecords(service.getSnapshot());
+      setLoading(false);
+    } else {
+      setRecords([]);
+      setLoading(true);
+    }
+  }
+
   const loadRecords = useCallback(async () => {
+    if (service.getSnapshot) {
+      setError(null);
+      setRecords(service.getSnapshot());
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -78,8 +103,31 @@ export function AdminResourceWorkspace({
   }, [service]);
 
   useEffect(() => {
-    void loadRecords();
-  }, [loadRecords]);
+    if (service.getSnapshot) {
+      return undefined;
+    }
+    let cancelled = false;
+    void service
+      .list()
+      .then((nextRecords) => {
+        if (!cancelled) {
+          setRecords(nextRecords);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("Không thể tải dữ liệu minh họa. Hãy thử lại.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service]);
 
   useEffect(() => {
     const record = selected;
@@ -126,17 +174,11 @@ export function AdminResourceWorkspace({
   }, [query, records, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
   const visibleRecords = filtered.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE,
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
   );
-
-  useEffect(() => {
-    setPage(1);
-  }, [query, statusFilter]);
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
 
   const closeDrawer = useCallback(() => {
     setSelected(null);
@@ -180,7 +222,11 @@ export function AdminResourceWorkspace({
     try {
       if (creating) await service.create(input);
       else if (selected) await service.update(selected.id, input);
-      await loadRecords();
+      if (service.getSnapshot) {
+        setRecords(service.getSnapshot());
+      } else {
+        setRecords(await service.list());
+      }
       closeDrawer();
     } catch {
       setFormError("Không thể lưu thay đổi minh họa. Hãy thử lại.");
@@ -228,7 +274,10 @@ export function AdminResourceWorkspace({
           <span className="adm-visually-hidden">Tìm kiếm</span>
           <input
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(1);
+            }}
             placeholder={definition.searchPlaceholder}
           />
         </label>
@@ -236,7 +285,10 @@ export function AdminResourceWorkspace({
           <span>Trạng thái</span>
           <select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setPage(1);
+            }}
           >
             <option value="ALL">Tất cả</option>
             {definition.statuses.map((status) => (
@@ -279,6 +331,7 @@ export function AdminResourceWorkspace({
             onClick={() => {
               setQuery("");
               setStatusFilter("ALL");
+              setPage(1);
             }}
           >
             Xóa bộ lọc
@@ -346,18 +399,18 @@ export function AdminResourceWorkspace({
           <div>
             <button
               type="button"
-              disabled={page === 1}
-              onClick={() => setPage((value) => value - 1)}
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
             >
               ← Trước
             </button>
             <span>
-              {page} / {totalPages}
+              {currentPage} / {totalPages}
             </span>
             <button
               type="button"
-              disabled={page === totalPages}
-              onClick={() => setPage((value) => value + 1)}
+              disabled={currentPage === totalPages}
+              onClick={() => setPage(currentPage + 1)}
             >
               Sau →
             </button>

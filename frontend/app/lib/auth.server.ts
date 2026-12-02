@@ -1,5 +1,5 @@
 import { redirect, type AppLoadContext } from "react-router";
-import { isApiError } from "~/core/api";
+import { isApiError, rethrowIfAborted } from "~/core/api";
 import * as authApi from "~/features/auth/api/auth.api";
 import { clearPendingVerification } from "~/features/auth/services/pending-verification.server";
 import { ROLE, type RoleCode } from "~/core/domain/enums";
@@ -134,6 +134,7 @@ async function resolveRequiredUser(
   try {
     auth.user = await authApi.getMe(auth.client, request.signal);
   } catch (error) {
+    rethrowIfAborted(error, request.signal);
     const setCookie = await auth.commit();
     const headers = new Headers();
     if (setCookie) headers.append("Set-Cookie", setCookie);
