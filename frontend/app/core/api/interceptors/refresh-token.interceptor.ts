@@ -36,7 +36,11 @@ export function applyRefreshInterceptor(
   instance.interceptors.response.use(
     (response) => response,
     async (error: unknown) => {
-      if (!axios.isAxiosError(error) || axios.isCancel(error)) {
+      if (
+        !axios.isAxiosError(error) ||
+        axios.isCancel(error) ||
+        error.code === "ERR_CANCELED"
+      ) {
         return Promise.reject(error);
       }
 

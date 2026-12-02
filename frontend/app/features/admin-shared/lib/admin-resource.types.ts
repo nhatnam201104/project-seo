@@ -18,6 +18,7 @@ export interface AdminResourceInput {
 }
 
 export interface AdminResourceService {
+  getSnapshot?: () => ReadonlyArray<AdminResourceRecord>;
   list(): Promise<ReadonlyArray<AdminResourceRecord>>;
   create(input: AdminResourceInput): Promise<AdminResourceRecord>;
   update(id: string, input: AdminResourceInput): Promise<AdminResourceRecord>;

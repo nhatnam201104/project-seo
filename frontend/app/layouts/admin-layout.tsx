@@ -4,6 +4,7 @@ import {
   isRouteErrorResponse,
   Link,
   Outlet,
+  type ShouldRevalidateFunctionArgs,
   useNavigation,
   useRevalidator,
   useRouteError,
@@ -19,6 +20,33 @@ import { requireAdmin } from "~/lib/auth.server";
 import "~/components/layout/layout.css";
 import "~/features/admin-shell/styles/admin-shell.css";
 
+function isAdminPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  formMethod,
+  actionStatus,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs): boolean {
+  if (
+    (formMethod !== undefined && formMethod.toUpperCase() !== "GET") ||
+    actionStatus !== undefined
+  ) {
+    return defaultShouldRevalidate;
+  }
+  if (
+    isAdminPath(currentUrl.pathname) &&
+    isAdminPath(nextUrl.pathname) &&
+    currentUrl.href !== nextUrl.href
+  ) {
+    return false;
+  }
+  return defaultShouldRevalidate;
+}
+
 export async function loader({ request, context }: Route.LoaderArgs) {
   const auth = await requireAdmin(request, context);
   const setCookie = await auth.commit();
@@ -28,7 +56,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   );
 }
 
-function AdminShellFrame({ children }: { readonly children: ReactNode }) {
+function AdminShellFrame({
+  children,
+  inErrorBoundary = false,
+}: {
+  readonly children: ReactNode;
+  readonly inErrorBoundary?: boolean;
+}) {
   const { theme, toggleTheme } = useAdminTheme();
   const sidebar = useAdminSidebar();
   const navigation = useNavigation();
@@ -55,6 +89,7 @@ function AdminShellFrame({ children }: { readonly children: ReactNode }) {
             mobileOpen={sidebar.isMobileOpen}
             onCollapseToggle={sidebar.toggleCollapsed}
             onCloseMobile={sidebar.closeMobile}
+            inErrorBoundary={inErrorBoundary}
           />
           <div
             className="admin-shell-content"
@@ -107,7 +142,7 @@ export function ErrorBoundary({ error }: Partial<Route.ErrorBoundaryProps>) {
   }
 
   return (
-    <AdminShellFrame>
+    <AdminShellFrame inErrorBoundary>
       <section className="admin-shell-error" role="alert">
         <h1>{heading}</h1>
         <p>{detail}</p>
