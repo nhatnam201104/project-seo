@@ -18,6 +18,8 @@ export function CategoryThumbnail({
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const trimmed = imageUrl?.trim() ?? "";
   const showImage = isValidCategoryImageUrl(trimmed) && failedUrl !== trimmed;
+  const width = variant === "hero" ? 640 : 72;
+  const height = variant === "hero" ? 420 : 72;
 
   return (
     <div className={`sf-cat-thumb sf-cat-thumb--${variant}`}>
@@ -25,6 +27,8 @@ export function CategoryThumbnail({
         <img
           src={trimmed}
           alt={name}
+          width={width}
+          height={height}
           loading="lazy"
           onError={() => setFailedUrl(trimmed)}
         />

@@ -109,7 +109,6 @@
   background: transparent;
   color: var(--sfb-ink);
   font: 500 1rem/1.2 var(--sfb-body);
-  outline: none;
 }
 
 .sf-brands__field input::placeholder {

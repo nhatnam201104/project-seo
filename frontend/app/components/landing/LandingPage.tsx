@@ -281,41 +281,66 @@ export function LandingPage({
     }
   };
 
-  const endPointerDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    const state = dragStateRef.current;
-    const track = trackRef.current;
-    if (!state.active) return;
-
-    suppressClickRef.current = state.moved;
-    const releaseVelocity = state.velocity;
-    const didMove = state.moved;
-    state.active = false;
-    state.pointerId = null;
-    setIsDraggingTrack(false);
-
+  const releaseTrackPointerCapture = (
+    track: HTMLDivElement | null,
+    pointerId: number,
+  ) => {
     if (track && typeof track.releasePointerCapture === "function") {
       try {
-        if (track.hasPointerCapture?.(event.pointerId)) {
-          track.releasePointerCapture(event.pointerId);
+        if (track.hasPointerCapture?.(pointerId)) {
+          track.releasePointerCapture(pointerId);
         }
       } catch (error) {
         void error;
       }
     }
+  };
+
+  const resetPointerDragState = (
+    event: React.PointerEvent<HTMLDivElement>,
+    suppressClick: boolean,
+  ) => {
+    const state = dragStateRef.current;
+    const track = trackRef.current;
+    if (!state.active) return null;
+
+    suppressClickRef.current = suppressClick;
+    const result = {
+      track,
+      didMove: state.moved,
+      releaseVelocity: state.velocity,
+    };
+    state.active = false;
+    state.pointerId = null;
+    state.moved = false;
+    state.velocity = 0;
+    setIsDraggingTrack(false);
+    releaseTrackPointerCapture(track, event.pointerId);
+    return result;
+  };
+
+  const endPointerDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const state = dragStateRef.current;
+    const result = resetPointerDragState(event, state.moved);
+    if (!result) return;
 
     if (
-      didMove &&
-      track &&
-      Math.abs(releaseVelocity) > 0.12 &&
+      result.didMove &&
+      result.track &&
+      Math.abs(result.releaseVelocity) > 0.12 &&
       typeof window !== "undefined" &&
       !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches &&
-      typeof track.scrollBy === "function"
+      typeof result.track.scrollBy === "function"
     ) {
-      track.scrollBy({
-        left: -Math.round(releaseVelocity * 160),
+      result.track.scrollBy({
+        left: -Math.round(result.releaseVelocity * 160),
         behavior: "smooth",
       });
     }
+  };
+
+  const cancelPointerDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    resetPointerDragState(event, false);
   };
 
   const handleTrackClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -686,7 +711,7 @@ export function LandingPage({
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={endPointerDrag}
-                  onPointerCancel={endPointerDrag}
+                  onPointerCancel={cancelPointerDrag}
                   onClickCapture={handleTrackClickCapture}
                   onDragStart={(event) => event.preventDefault()}
                 >

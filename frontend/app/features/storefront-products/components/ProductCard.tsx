@@ -234,15 +234,11 @@ export function ProductCard({
           ) : null}
         </Link>
 
-        <span
-          className={
-            product.in_stock
-              ? "plp-card__badge"
-              : "plp-card__badge plp-card__badge--out"
-          }
-        >
-          {product.in_stock ? "Còn hàng" : "Hết hàng"}
-        </span>
+        {!product.in_stock ? (
+          <span className="plp-card__badge plp-card__badge--out">
+            Tạm hết hàng
+          </span>
+        ) : null}
 
         {showWishlist ? (
           <button
