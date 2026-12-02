@@ -128,6 +128,16 @@ describe("StorefrontFooter", () => {
     expect(address).toHaveTextContent(STORE_CONTACT.address);
   });
 
+  it("links Về ProjectSale to /#curated-showcase instead of /#manifesto", () => {
+    renderFooter();
+
+    const aboutRegion = screen.getByRole("region", { name: /Giới thiệu/ });
+    expect(within(aboutRegion).getByRole("link", { name: "Về ProjectSale" })).toHaveAttribute(
+      "href",
+      "/#curated-showcase",
+    );
+  });
+
   it("does not render the oversized brand wordmark", () => {
     const { container } = renderFooter();
 

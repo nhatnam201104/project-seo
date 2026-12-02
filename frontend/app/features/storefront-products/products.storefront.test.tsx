@@ -108,6 +108,10 @@ const SAMPLE_FACETS: ProductFacets = {
     { value: "MALE", count: 4 },
     { value: "FEMALE", count: 2 },
   ],
+  lens_options: [
+    { value: "Tròng lọc ánh sáng xanh", count: 6 },
+    { value: "Đổi màu", count: 4 },
+  ],
   price_range: { min: 490_000, max: 3_290_000 },
   stock: { in_stock_count: 17, out_of_stock_count: 1 },
 };
@@ -226,7 +230,7 @@ describe("storefront product query, 8 filters, SEO meta and JSON-LD", () => {
   it("parses all 8 filter groups, sanitizes invalid URL params and swaps reversed prices", () => {
     const query = parseStorefrontProductQuery(
       new URL(
-        "https://projectsale.vn/products?category=gong-kinh&brand=atelier-mira,kuro&gender=male,unisex&color=Đen hổ phách,Xám khói&material=Acetate&faceTag=Mặt tròn&minPrice=5000000&maxPrice=1000000&inStock=true&page=-5&sort=hack",
+        "https://projectsale.vn/products?category=gong-kinh&brand=atelier-mira,kuro&gender=male,unisex&color=Đen hổ phách,Xám khói&material=Acetate&faceTag=Mặt tròn&lensOption=Đổi màu&minPrice=5000000&maxPrice=1000000&inStock=true&page=-5&sort=ratingAvg,desc",
       ),
     );
     expect(query.category).toBe("gong-kinh");
@@ -235,13 +239,14 @@ describe("storefront product query, 8 filters, SEO meta and JSON-LD", () => {
     expect(query.colors).toEqual(["Đen hổ phách", "Xám khói"]);
     expect(query.materials).toEqual(["Acetate"]);
     expect(query.faceTags).toEqual(["Mặt tròn"]);
+    expect(query.lensOptions).toEqual(["Đổi màu"]);
     expect(query.minPrice).toBe(1_000_000);
     expect(query.maxPrice).toBe(5_000_000);
     expect(query.priceRangeSwapped).toBe(true);
     expect(query.inStock).toBe(true);
     expect(query.page).toBe(1);
     expect(query.sort).toBe("createdAt,desc");
-    expect(countActiveStorefrontFilters(query)).toBe(11);
+    expect(countActiveStorefrontFilters(query)).toBe(12);
 
     const badPrice = parseStorefrontProductQuery(
       new URL("https://projectsale.vn/products?minPrice=abc&maxPrice=-10&inStock=maybe"),
@@ -326,7 +331,7 @@ describe("Storefront /products SSR loader", () => {
     const loaded = unwrapLoaderResult(
       await productsLoader({
         request: new Request(
-          "https://projectsale.vn/products?brand=atelier-mira&material=Acetate&inStock=true",
+          "https://projectsale.vn/products?brand=atelier-mira&material=Acetate&lensOption=Đổi màu&inStock=true",
         ),
         context: {},
         params: {},
@@ -339,6 +344,7 @@ describe("Storefront /products SSR loader", () => {
       expect.objectContaining({
         brand: "atelier-mira",
         material: "Acetate",
+        lensOption: "Đổi màu",
         inStock: true,
         page: 0,
         size: 12,
@@ -386,6 +392,8 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
       "utf-8",
     );
     expect(css).not.toMatch(/:root\s*\{/);
+    expect(css).toContain("min(1760px, 100%)");
+    expect(css).not.toContain("1320px");
     expect(css).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
     expect(css).toContain("grid-template-columns: repeat(3, minmax(0, 1fr))");
     expect(css).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
@@ -467,6 +475,8 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
     expect(within(drawer).getByText("6. Giới tính")).toBeInTheDocument();
     expect(within(drawer).getByText("7. Khoảng giá (VND)")).toBeInTheDocument();
     expect(within(drawer).getByText("8. Tình trạng kho")).toBeInTheDocument();
+    expect(within(drawer).getByTestId("plp-filter-lens-option")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Đánh giá cao nhất" })).toBeNull();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(

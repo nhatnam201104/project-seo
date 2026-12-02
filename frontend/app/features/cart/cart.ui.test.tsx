@@ -21,10 +21,15 @@ vi.hoisted(() => {
 
 import { StorefrontHeader } from "~/components/storefront/StorefrontHeader";
 import { Toaster } from "~/components/store/Toaster";
+import * as productApi from "~/features/admin-products/api/product.api";
 import type { ProductListItem } from "~/features/admin-products/api/product.types";
 import { PRODUCT_FIXTURES } from "~/features/product/api/product.fixture";
+import * as authServer from "~/lib/auth.server";
+import * as httpServer from "~/lib/http.server";
+import { loader as cartLoader } from "~/routes/cart";
 import ProductDetailRoute from "~/routes/products.$slug";
 import { useNotificationStore } from "~/stores/notification.store";
+import * as cartServerApi from "./api/cart.api";
 import {
   cartSummaryFromDetail,
   EMPTY_CART_DETAIL,
@@ -196,7 +201,7 @@ describe("Header badge CART (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () 
       name: "Giỏ hàng, 2 sản phẩm",
     });
     expect(cartTrigger).toHaveAttribute("href", "/cart");
-    expect(cartTrigger).toHaveTextContent("CART (2)");
+    expect(cartTrigger).toHaveTextContent("Giỏ hàng (2)");
 
     fireEvent.click(cartTrigger);
 
@@ -240,13 +245,8 @@ describe("Header badge CART (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () 
     const routeProps = {
       loaderData: {
         product,
-        reviews: {
-          content: [],
-          page: 0,
-          size: 5,
-          totalElements: 0,
-          totalPages: 0,
-        },
+        relatedProducts: [],
+        savedItems: null,
         origin: "http://localhost:3000",
       },
     } as unknown as ComponentProps<typeof ProductDetailRoute>;
@@ -273,7 +273,7 @@ describe("Header badge CART (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () 
     await waitFor(() => {
       expect(
         screen.getByRole("link", { name: "Giỏ hàng, 3 sản phẩm" }),
-      ).toHaveTextContent("CART (3)");
+      ).toHaveTextContent("Giỏ hàng (3)");
     });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
@@ -554,12 +554,10 @@ describe("/cart page Prototype v1.4 layout, stock warnings, promotion, clear dia
     expect(cartCss).toContain("prefers-reduced-motion: reduce");
 
     expect(storefrontCss).toContain(".sf-header__cart-mobile-count");
-    expect(storefrontCss).toContain(
-      'Arial, "Helvetica Neue", "Noto Sans", Helvetica, sans-serif',
-    );
+    expect(storefrontCss).toContain("Be Vietnam Pro");
   });
 
-  it("renders contiguous SSR CART (0) without React comment markers", () => {
+  it("renders contiguous SSR Giỏ hàng (0) without React comment markers", () => {
     const html = renderToString(
       <MemoryRouter initialEntries={["/"]}>
         <CartProvider>
@@ -568,9 +566,44 @@ describe("/cart page Prototype v1.4 layout, stock warnings, promotion, clear dia
       </MemoryRouter>,
     );
 
-    expect(html).toContain(">CART (0)<");
+    expect(html).toContain(">Giỏ hàng (0)<");
     expect(html).toContain(">(0)<");
-    expect(html).not.toContain("CART (<!-- -->");
+    expect(html).not.toContain("Giỏ hàng (<!-- -->");
+  });
+
+  it("loads /cart recommendations sorted by createdAt,desc instead of ratingAvg,desc", async () => {
+    vi.spyOn(authServer, "getAuth").mockResolvedValue({
+      user: null,
+      isAuthenticated: false,
+      client: {} as never,
+      commit: async () => null,
+    } as never);
+    vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({} as never);
+    vi.spyOn(cartServerApi, "getCart").mockResolvedValue(EMPTY_CART_DETAIL);
+    const listSpy = vi.spyOn(productApi, "listProducts").mockResolvedValue({
+      content: [RECOMMENDED_PRODUCT],
+      number: 0,
+      size: 4,
+      totalElements: 1,
+      totalPages: 1,
+    });
+
+    await cartLoader({
+      request: new Request("https://projectsale.vn/cart"),
+      params: {},
+      context: {},
+    } as never);
+
+    expect(listSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ sort: "createdAt,desc" }),
+      expect.anything(),
+    );
+    expect(listSpy).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ sort: "ratingAvg,desc" }),
+      expect.anything(),
+    );
   });
 
   it("resets detail, savedItems, drawer state, and debouncer when sessionKey changes on SPA logout", async () => {

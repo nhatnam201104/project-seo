@@ -124,7 +124,7 @@ class ProductControllerSecurityTest {
     ProductResponse.Detail publicDetail = sampleDetail(id, null);
 
     when(productService.list(
-        null, null, null, null, null, null, null, null, null, null, null, null, 0, 20))
+        null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20))
         .thenReturn(new PageImpl<>(List.of(publicItem), PageRequest.of(0, 20), 1));
     when(productService.getBySlug("gong-kinh-tron-acetate-titanium")).thenReturn(publicDetail);
     when(productService.getById(id)).thenReturn(publicDetail);
@@ -189,6 +189,7 @@ class ProductControllerSecurityTest {
         "Đen hổ phách",
         "Acetate",
         "Mặt tròn",
+        "Tròng lọc ánh sáng xanh",
         Boolean.TRUE,
         null,
         "minPrice,asc",
@@ -206,13 +207,28 @@ class ProductControllerSecurityTest {
             .param("color", "Đen hổ phách")
             .param("material", "Acetate")
             .param("faceTag", "Mặt tròn")
+            .param("lensOption", "Tròng lọc ánh sáng xanh")
             .param("inStock", "true")
             .param("sort", "minPrice,asc")
             .param("page", "1")
             .param("size", "12"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[0].id").value(productId.toString()))
+        .andExpect(jsonPath("$.data[0].total_stock").doesNotExist())
         .andExpect(jsonPath("$.pagination.page").value(1));
+
+    when(productService.list(
+        null, null, null, null, null, null, null, null, null,
+        "o1,o2,o3,o4,o5,o6,o7,o8,o9,o10,o11",
+        null, null, null, 0, 20))
+        .thenThrow(new AppException(ErrorCode.VALIDATION_ERROR, "Tối đa 10 lensOption"));
+
+    mvc.perform(get("/api/v1/products")
+            .param("lensOption", "o1,o2,o3,o4,o5,o6,o7,o8,o9,o10,o11"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.pagination").value(org.hamcrest.Matchers.nullValue()));
 
     ProductResponse.Facets facets = new ProductResponse.Facets(
         List.of(new ProductResponse.CategoryFacet(
@@ -223,6 +239,7 @@ class ProductControllerSecurityTest {
         List.of(new ProductResponse.ValueFacet("Acetate", 7L)),
         List.of(new ProductResponse.ValueFacet("Mặt tròn", 8L)),
         List.of(new ProductResponse.ValueFacet("UNISEX", 12L)),
+        List.of(new ProductResponse.ValueFacet("Tròng lọc ánh sáng xanh", 5L)),
         new ProductResponse.PriceRangeFacet(490000L, 3290000L),
         new ProductResponse.StockFacet(17L, 1L));
     when(productService.getFacets()).thenReturn(facets);
@@ -236,6 +253,8 @@ class ProductControllerSecurityTest {
         .andExpect(jsonPath("$.data.materials[0].value").value("Acetate"))
         .andExpect(jsonPath("$.data.face_tags[0].value").value("Mặt tròn"))
         .andExpect(jsonPath("$.data.genders[0].value").value("UNISEX"))
+        .andExpect(jsonPath("$.data.lens_options[0].value").value("Tròng lọc ánh sáng xanh"))
+        .andExpect(jsonPath("$.data.lens_options[0].count").value(5))
         .andExpect(jsonPath("$.data.price_range.min").value(490000))
         .andExpect(jsonPath("$.data.stock.in_stock_count").value(17))
         .andExpect(jsonPath("$.data.stock.out_of_stock_count").value(1));

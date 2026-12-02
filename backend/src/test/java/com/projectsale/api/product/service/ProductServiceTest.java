@@ -293,6 +293,8 @@ class ProductServiceTest {
         .thenReturn(List.of(valueFacetRow("Mặt tròn", 6L)));
     when(productRepository.findPublicGenderFacets(List.of(1L, 11L)))
         .thenReturn(List.of(valueFacetRow("FEMALE", 2L), valueFacetRow("UNISEX", 5L)));
+    when(productRepository.findPublicLensOptionFacets(List.of(1L, 11L)))
+        .thenReturn(List.of(valueFacetRow("Tròng lọc ánh sáng xanh", 4L)));
     when(productRepository.findPublicPriceAndStockSummary(List.of(1L, 11L)))
         .thenReturn(priceAndStock(7L, BigDecimal.valueOf(490000L), BigDecimal.valueOf(3290000L), 6L));
 
@@ -313,6 +315,7 @@ class ProductServiceTest {
     assertThat(facets.materials()).extracting(ProductResponse.ValueFacet::value).containsExactly("Acetate");
     assertThat(facets.faceTags()).extracting(ProductResponse.ValueFacet::value).containsExactly("Mặt tròn");
     assertThat(facets.genders()).extracting(ProductResponse.ValueFacet::value).containsExactly("UNISEX", "FEMALE");
+    assertThat(facets.lensOptions()).extracting(ProductResponse.ValueFacet::value).containsExactly("Tròng lọc ánh sáng xanh");
     assertThat(facets.priceRange().min()).isEqualTo(490000L);
     assertThat(facets.priceRange().max()).isEqualTo(3290000L);
     assertThat(facets.stock().inStockCount()).isEqualTo(6L);

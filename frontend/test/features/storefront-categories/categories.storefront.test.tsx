@@ -1106,7 +1106,7 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     );
   });
 
-  it("StorefrontHeader & StorefrontFooter render tree động trỏ /categories/:slug và fallback /categories khi rỗng", async () => {
+  it("StorefrontHeader 5 nhánh & StorefrontFooter render tree động trỏ /categories/:slug và fallback /categories khi rỗng", async () => {
     const user = userEvent.setup();
     const populatedRouter = createMemoryRouter(
       [
@@ -1124,23 +1124,15 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     );
     render(<RouterProvider router={populatedRouter} />);
 
-    await user.click(screen.getByRole("button", { name: "CATEGORY" }));
-    const megaMenu = document.getElementById("category-menu");
+    expect(screen.getByTestId("sf-nav-gong-kinh")).toHaveAttribute("href", "/categories/gong-kinh");
+    expect(screen.getByTestId("sf-nav-trong-kinh")).toHaveAttribute("href", "/categories/trong-kinh");
+    expect(screen.getByTestId("sf-nav-kinh-mat")).toHaveAttribute("href", "/categories/kinh-mat");
+    expect(screen.getByTestId("sf-nav-phu-kien")).toHaveAttribute("href", "/categories/phu-kien-mat-kinh");
+    expect(screen.getByTestId("sf-nav-about")).toHaveAttribute("href", "/#curated-showcase");
+
+    await user.hover(screen.getByTestId("sf-nav-kinh-mat"));
+    const megaMenu = await screen.findByTestId("sf-mega-menu");
     expect(megaMenu).not.toBeNull();
-    expect(
-      within(megaMenu!).getByRole("link", { name: "Mắt kính" }),
-    ).toHaveAttribute("href", "/categories/mat-kinh");
-    expect(
-      within(megaMenu!).getByRole("link", { name: "Kính râm" }),
-    ).toHaveAttribute("href", "/categories/kinh-ram");
-    expect(
-      within(megaMenu!).getByRole("link", { name: /Khám phá tất cả danh mục/ }),
-    ).toHaveAttribute("href", "/categories");
-    expect(
-      within(megaMenu!)
-        .getAllByRole("link")
-        .some((link) => (link.getAttribute("href") ?? "").includes("/products?")),
-    ).toBe(false);
 
     cleanup();
     const emptyRouter = createMemoryRouter(
@@ -1159,19 +1151,14 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     );
     render(<RouterProvider router={emptyRouter} />);
 
-    await user.click(screen.getByRole("button", { name: "CATEGORY" }));
-    const fallbackMenu = document.getElementById("category-menu");
-    expect(fallbackMenu).not.toBeNull();
+    await user.hover(screen.getByTestId("sf-nav-gong-kinh"));
+    const fallbackMenu = await screen.findByTestId("sf-mega-menu");
     expect(
-      within(fallbackMenu!).getByRole("link", {
-        name: "Khám phá tất cả danh mục →",
-      }),
-    ).toHaveAttribute("href", "/categories");
-    expect(
-      within(fallbackMenu!)
-        .getAllByRole("link")
-        .some((link) => (link.getAttribute("href") ?? "").includes("/products?")),
-    ).toBe(false);
+      within(fallbackMenu).getByRole("link", { name: /Xem tất cả/i }),
+    ).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/categories\/gong-kinh|\/products\?category=gong-kinh/),
+    );
 
     const footerCategories = within(screen.getByRole("contentinfo")).getByRole(
       "region",

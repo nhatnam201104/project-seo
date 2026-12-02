@@ -30,7 +30,7 @@ describe("application layout shells", () => {
     );
 
     expect(screen.getByRole("banner")).toHaveClass("sf-header");
-    expect(screen.getByRole("link", { name: "LOGIN" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: "Giỏ hàng, 0 sản phẩm" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("Danh sách sản phẩm");
     expect(screen.getByRole("contentinfo")).toHaveClass("sf-footer");
@@ -50,13 +50,16 @@ describe("application layout shells", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /ACCOUNT/ }));
-    expect(screen.getByRole("link", { name: "Account overview" })).toHaveAttribute("href", "/account");
-    expect(screen.getByRole("link", { name: "Administration" })).toHaveAttribute("href", "/admin");
-    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
+    await user.click(screen.getByTestId("sf-account-trigger"));
+    const menu = document.getElementById("account-menu");
+    expect(menu).not.toBeNull();
+    const menuLinks = Array.from(menu!.querySelectorAll("a")).map((a) => a.getAttribute("href"));
+    expect(menuLinks).toContain("/account");
+    expect(menuLinks).toContain("/admin");
+    expect(screen.getByRole("button", { name: /Đăng xuất|Log out/i })).toBeInTheDocument();
   });
 
-  it("opens the category menu, closes it with Escape, and focuses search", async () => {
+  it("opens the mega menu, closes it with Escape, and focuses search", async () => {
     const user = userEvent.setup();
     renderWithRouter(
       <ClientHeader
@@ -64,39 +67,55 @@ describe("application layout shells", () => {
         categories={[
           {
             id: "11111111-1111-4111-8111-111111111111",
-            name: "Kính cận",
-            slug: "kinh-can",
+            name: "Gọng kính",
+            slug: "gong-kinh",
             parent_id: null,
             path: "/1/",
-            depth: 1,
+            depth: 0,
             image_url: null,
             meta_title: null,
             meta_description: null,
             status: "ACTIVE",
-            product_count: 5,
+            product_count: 10,
             created_at: "2026-12-01T00:00:00Z",
             updated_at: "2026-12-01T00:00:00Z",
-            children: [],
+            children: [
+              {
+                id: "22222222-2222-4222-8222-222222222222",
+                name: "Gọng kính tròn",
+                slug: "gong-kinh-tron",
+                parent_id: "11111111-1111-4111-8111-111111111111",
+                path: "/1/2/",
+                depth: 1,
+                image_url: null,
+                meta_title: null,
+                meta_description: null,
+                status: "ACTIVE",
+                product_count: 5,
+                created_at: "2026-12-01T00:00:00Z",
+                updated_at: "2026-12-01T00:00:00Z",
+                children: [],
+              },
+            ],
           },
         ]}
       />,
     );
 
-    const category = screen.getByRole("button", { name: "CATEGORY" });
-    await user.click(category);
-    expect(category).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("heading", { name: "Kính cận" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Kính cận" })).toHaveAttribute(
-      "href",
-      "/categories/kinh-can",
-    );
+    const gongKinhNav = screen.getByTestId("sf-nav-gong-kinh");
+    await user.hover(gongKinhNav);
+    const megaMenu = await screen.findByTestId("sf-mega-menu");
+    expect(megaMenu).toHaveTextContent("Gọng kính tròn");
+    expect(
+      screen.getByRole("link", { name: "Gọng kính tròn" }),
+    ).toHaveAttribute("href", "/categories/gong-kinh-tron");
 
     await user.keyboard("{Escape}");
-    expect(category).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("sf-mega-menu")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Tìm kiếm" }));
     expect(screen.getByRole("dialog", { name: "Tìm kiếm sản phẩm" })).toBeInTheDocument();
-    expect(screen.getByRole("searchbox", { name: "SEARCH THE COLLECTION" })).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveFocus();
   });
 
   it("renders the dedicated admin header and footer", () => {

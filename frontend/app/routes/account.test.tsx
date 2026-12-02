@@ -233,16 +233,12 @@ describe("Account route navigation and saved tab behavior", () => {
     );
     render(<RouterProvider router={router} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /ACCOUNT/i }));
+    fireEvent.click(screen.getByTestId("sf-account-trigger"));
 
-    expect(screen.getByRole("link", { name: "My orders" })).toHaveAttribute(
-      "href",
-      "/account?tab=orders",
-    );
-    expect(screen.getByRole("link", { name: "Saved items" })).toHaveAttribute(
-      "href",
-      "/account?tab=saved",
-    );
+    const menu = document.getElementById("account-menu")!;
+    const hrefs = within(menu).getAllByRole("link").map((el) => el.getAttribute("href"));
+    expect(hrefs).toContain("/account?tab=orders");
+    expect(hrefs).toContain("/account?tab=saved");
   });
 
   it("configures preventScrollReset on same-route account tab links", () => {

@@ -250,10 +250,10 @@ describe("Admin UI & Sidebar hotfix regressions", () => {
       "Thương hiệu",
       "Khuyến mãi",
       "Bài viết",
-      "Đánh giá",
       "Người dùng",
       "Tổng quan",
     ];
+    expect(screen.queryByRole("link", { name: "Đánh giá" })).toBeNull();
     for (let index = 0; index < 110; index += 1) {
       const targetName = linkNames[index % linkNames.length]!;
       await user.click(screen.getByRole("link", { name: targetName }));

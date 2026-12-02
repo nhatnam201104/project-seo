@@ -407,27 +407,12 @@ describe("Storefront Brand UI components & navigation entrypoints", () => {
     ).toHaveAttribute("href", "/brands");
   });
 
-  it("gắn liên kết BRANDS trên StorefrontHeader và Thương hiệu trên StorefrontFooter", () => {
-    const router = createMemoryRouter(
-      [
-        {
-          path: "*",
-          element: (
-            <>
-              <StorefrontHeader user={null} />
-              <StorefrontFooter />
-            </>
-          ),
-        },
-      ],
-      { initialEntries: ["/"] },
-    );
-
     render(<RouterProvider router={router} />);
-    expect(screen.getByRole("link", { name: "BRANDS" })).toHaveAttribute(
-      "href",
-      "/brands",
-    );
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-gong-kinh"));
+    const megaMenu = await screen.findByTestId("sf-mega-menu");
+    expect(
+      megaMenu.querySelector('a[href="/products?category=gong-kinh&brand=ray-ban"]'),
+    ).not.toBeNull();
     expect(screen.getByRole("link", { name: "Thương hiệu" })).toHaveAttribute(
       "href",
       "/brands",

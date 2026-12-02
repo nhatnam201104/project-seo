@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminSidebar } from "~/features/admin-shell/components/AdminSidebar";
+import { ADMIN_PRODUCT_SORT_OPTIONS } from "~/features/admin-products/lib/product-meta";
 
 afterEach(cleanup);
 
@@ -23,7 +24,7 @@ function renderSidebar(overrides: Partial<React.ComponentProps<typeof AdminSideb
 }
 
 describe("AdminSidebar", () => {
-  it("marks the current workspace and exposes all nine destinations including Danh mục and Thương hiệu", () => {
+  it("marks the current workspace, exposes 8 destinations and hides Đánh giá", () => {
     renderSidebar();
     expect(screen.getByRole("link", { name: "Sản phẩm & kho" })).toHaveClass("is-active");
     expect(screen.getByRole("link", { name: "Danh mục" })).toHaveAttribute(
@@ -34,7 +35,11 @@ describe("AdminSidebar", () => {
       "href",
       "/admin/brands",
     );
-    expect(screen.getAllByRole("link")).toHaveLength(9);
+    expect(screen.queryByRole("link", { name: "Đánh giá" })).toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(8);
+    expect(
+      ADMIN_PRODUCT_SORT_OPTIONS.some((option) => option.value === "ratingAvg,desc"),
+    ).toBe(false);
   });
 
   it("supports collapse and Escape-close interactions", async () => {
