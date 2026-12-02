@@ -12,8 +12,12 @@ import {
 
 import type { Route } from "./+types/root";
 import { Toaster } from "~/components/store/Toaster";
-import * as categoryApi from "~/features/admin-categories/api/category.api";
 import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
+import {
+  EMPTY_PRODUCT_FACETS,
+  type ProductFacets,
+  type ProductListItem,
+} from "~/features/admin-products/api/product.types";
 import * as cartApi from "~/features/cart/api/cart.api";
 import {
   EMPTY_CART_SUMMARY,
@@ -29,16 +33,17 @@ import {
   serializeCartToken,
 } from "~/lib/cart-cookie.server";
 import { createPublicServerApi } from "~/lib/http.server";
+import { loadStorefrontCatalogSnapshot } from "~/lib/storefront-nav.server";
 import { useAuthStore } from "~/stores";
 import "./app.css";
 
-const NAV_CATEGORIES_TIMEOUT_MS = 2000;
+const NAV_TIMEOUT_MS = 2000;
 
 function createNavSignal(requestSignal: AbortSignal): AbortSignal {
   if (typeof AbortSignal.timeout !== "function") {
     return requestSignal;
   }
-  const timeoutSignal = AbortSignal.timeout(NAV_CATEGORIES_TIMEOUT_MS);
+  const timeoutSignal = AbortSignal.timeout(NAV_TIMEOUT_MS);
   return typeof AbortSignal.any === "function"
     ? AbortSignal.any([requestSignal, timeoutSignal])
     : timeoutSignal;
@@ -48,6 +53,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const auth = await getAuth(request, context);
   const { pathname } = new URL(request.url);
   let navCategories: CategoryTreeNode[] = [];
+  let navFacets: ProductFacets = EMPTY_PRODUCT_FACETS;
+  let navProducts: ProductListItem[] = [];
   let cartSummary: CartSummary = EMPTY_CART_SUMMARY;
   let guestTokenFromResponse: string | null = null;
   let guestInvalid = false;
@@ -56,16 +63,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     const guestCookie = readCartToken(request);
     guestInvalid = guestCookie.invalid;
 
-    const categoryTask = (async () => {
-      try {
-        const api = createPublicServerApi(request, context);
-        navCategories = await categoryApi.getCategoryTree(
-          api,
-          createNavSignal(request.signal),
-        );
-      } catch {
-        navCategories = [];
-      }
+    const catalogTask = (async () => {
+      const snapshot = await loadStorefrontCatalogSnapshot(request, context);
+      navCategories = snapshot.navCategories;
+      navFacets = snapshot.navFacets;
+      navProducts = snapshot.navProducts;
     })();
 
     const cartTask = (async () => {
@@ -87,7 +89,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }
     })();
 
-    await Promise.all([categoryTask, cartTask]);
+    await Promise.all([catalogTask, cartTask]);
   }
 
   const headers = new Headers();
@@ -108,13 +110,29 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   const hasHeaders = headers.getSetCookie().length > 0;
   return data(
-    { user: auth.user, navCategories, cartSummary },
+    {
+      user: auth.user,
+      navCategories,
+      navFacets,
+      navProducts,
+      cartSummary,
+    },
     hasHeaders ? { headers } : undefined,
   );
 }
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+  { rel: "preconnect", href: "https://fonts.googleapis.com" },
+  {
+    rel: "preconnect",
+    href: "https://fonts.gstatic.com",
+    crossOrigin: "anonymous",
+  },
+  {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap",
+  },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {

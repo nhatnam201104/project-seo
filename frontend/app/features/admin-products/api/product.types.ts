@@ -13,8 +13,7 @@ export type ProductSort =
   | "minPrice,asc"
   | "minPrice,desc"
   | "name,asc"
-  | "name,desc"
-  | "ratingAvg,desc";
+  | "name,desc";
 
 export type ProductBrandSummary = {
   id: string;
@@ -145,6 +144,7 @@ export type ProductFacets = {
   genders: ValueFacet[];
   price_range: PriceRangeFacet;
   stock: StockFacet;
+  lens_options: ValueFacet[];
 };
 
 export const EMPTY_PRODUCT_FACETS: ProductFacets = {
@@ -156,6 +156,7 @@ export const EMPTY_PRODUCT_FACETS: ProductFacets = {
   genders: [],
   price_range: { min: 0, max: 0 },
   stock: { in_stock_count: 0, out_of_stock_count: 0 },
+  lens_options: [],
 };
 
 export type AdminProductDetail = {
@@ -229,6 +230,7 @@ export type ProductListParams = PageParams & {
   color?: string;
   material?: string;
   faceTag?: string;
+  lensOption?: string;
   inStock?: boolean;
   status?: ProductStatus;
 };

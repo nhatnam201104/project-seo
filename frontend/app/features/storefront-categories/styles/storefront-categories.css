@@ -1,27 +1,28 @@
 .sf-cats {
-  --sfc-ink: #0a0a0a;
+  --sfc-ink: #1f2224;
   --sfc-white: #ffffff;
-  --sfc-surface: #f6f5f2;
-  --sfc-muted: #595852;
-  --sfc-rule: #d4d2c9;
-  --sfc-display: "Inter Tight", var(--sf-font-display);
-  --sfc-body: "Inter", var(--sf-font-body);
-  --sfc-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sfc-surface: #f8f6f2;
+  --sfc-muted: #555a5e;
+  --sfc-rule: rgba(31, 34, 36, 0.12);
+  --sfc-display: "Cormorant Garamond", var(--sf-font-display);
+  --sfc-body: "Be Vietnam Pro", var(--sf-font-body);
+  --sfc-mono: "Be Vietnam Pro", var(--sf-font-body);
   min-height: calc(100svh - var(--sf-header-height));
-  padding: clamp(40px, 5vw, 72px) clamp(20px, 4.5vw, 64px) clamp(64px, 7vw, 108px);
+  padding: clamp(40px, 5vw, 72px) 0 clamp(64px, 7vw, 108px);
   background: var(--sfc-surface);
   color: var(--sfc-ink);
   font-family: var(--sfc-body);
 }
 
 .sf-cats :focus-visible {
-  outline: 2px solid var(--sfc-ink);
+  outline: 2px solid #46604d;
   outline-offset: 3px;
 }
 
 .sf-cats__container {
-  width: min(1312px, 100%);
+  width: min(1760px, 100%);
   margin: 0 auto;
+  padding-inline: clamp(16px, 2.4vw, 44px);
   display: grid;
   gap: clamp(32px, 4vw, 52px);
 }

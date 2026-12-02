@@ -5,17 +5,13 @@ import type {
   ProductVariant,
   VariantAttribute,
 } from "~/features/product/api/product.types";
-import {
-  formatProductPrice,
-  formatProductRating,
-} from "~/features/product/lib/product-format";
+import { formatProductPrice } from "~/features/product/lib/product-format";
 import type {
   SelectionState,
   VariantChoice,
 } from "~/features/product/lib/product-variant";
 import { QuantityStepper } from "~/features/cart/components/QuantityStepper";
 import { ProductOptionGroups } from "./ProductOptionGroups";
-import { ProductStars } from "./ProductStars";
 
 type ProductBuyBoxProps = {
   product: ProductDetail;
@@ -46,9 +42,6 @@ export function ProductBuyBox({
   onAddToCart,
   onToggleWishlist,
 }: ProductBuyBoxProps) {
-  const ratingLabel = formatProductRating(product.rating_avg);
-  const hasReviews = product.review_count > 0;
-
   const addCurrentVariant = () => {
     if (selection.variant && selection.inStock && !adding) {
       onAddToCart(selection.variant, quantity);
@@ -84,23 +77,6 @@ export function ProductBuyBox({
       <h1 className="pdp-buybox__title" id={`${product.id}-title`}>
         {product.name}
       </h1>
-
-      <div className="pdp-buybox__rating">
-        {hasReviews ? (
-          <>
-            <ProductStars
-              rating={product.rating_avg}
-              label={`Đánh giá ${ratingLabel}`}
-            />
-            <strong>{ratingLabel}</strong>
-            <a className="pdp-buybox__review-link" href="#product-reviews">
-              {product.review_count.toLocaleString("vi-VN")} đánh giá
-            </a>
-          </>
-        ) : (
-          <span className="pdp-buybox__rating-empty">Chưa có đánh giá</span>
-        )}
-      </div>
 
       <div className="pdp-buybox__price-row">
         <p className="pdp-buybox__price">

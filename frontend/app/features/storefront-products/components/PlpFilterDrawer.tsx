@@ -24,6 +24,7 @@ interface PlpFilterDrawerProps {
       colors: string[];
       materials: string[];
       faceTags: string[];
+      lensOptions: string[];
       minPrice: number | null;
       maxPrice: number | null;
       inStock: boolean | null;
@@ -41,7 +42,8 @@ type AccordionKey =
   | "brand"
   | "gender"
   | "price"
-  | "stock";
+  | "stock"
+  | "lensOption";
 
 const PRICE_DEBOUNCE_MS = 350;
 
@@ -86,6 +88,7 @@ export function PlpFilterDrawer({
     gender: query.genders.length > 0,
     price: query.minPrice !== null || query.maxPrice !== null,
     stock: query.inStock !== null,
+    lensOption: query.lensOptions.length > 0,
   });
 
   const [minText, setMinText] = useState(
@@ -173,6 +176,10 @@ export function PlpFilterDrawer({
     query.brands.some((item) => item.toLowerCase() === slug.toLowerCase());
   const hasGenderSelected = (value: string) =>
     query.genders.includes(value.toUpperCase() as ProductGender);
+  const hasLensOptionSelected = (value: string) =>
+    query.lensOptions.some(
+      (item) => item.normalize("NFC").toLowerCase() === value.normalize("NFC").toLowerCase(),
+    );
 
   const totalStockCount =
     facets.stock.in_stock_count + facets.stock.out_of_stock_count;
@@ -686,6 +693,57 @@ export function PlpFilterDrawer({
                   </label>
                 </li>
               </ul>
+            </div>
+          </div>
+
+          <div className="plp-acc" data-testid="plp-filter-lens-option">
+            <button
+              type="button"
+              className="plp-acc__trigger"
+              aria-expanded={expanded.lensOption}
+              aria-controls="plp-acc-lensOption"
+              onClick={() => toggleGroup("lensOption")}
+            >
+              <span>9. Tính năng tròng</span>
+              <span aria-hidden="true">{expanded.lensOption ? "−" : "+"}</span>
+            </button>
+            <div
+              id="plp-acc-lensOption"
+              className="plp-acc__panel"
+              hidden={!expanded.lensOption}
+            >
+              {(facets.lens_options ?? []).length === 0 ? (
+                <p className="plp-acc__empty">Chưa có tùy chọn tính năng tròng.</p>
+              ) : (
+                <ul className="plp-opt-list">
+                  {(facets.lens_options ?? []).map((item) => (
+                    <li key={item.value}>
+                      <label className="plp-check">
+                        <span className="plp-check__left">
+                          <input
+                            type="checkbox"
+                            value={item.value}
+                            checked={hasLensOptionSelected(item.value)}
+                            onChange={() =>
+                              onUpdateQuery({
+                                lensOptions: toggleMultiValue(
+                                  query.lensOptions,
+                                  item.value,
+                                ),
+                                page: 1,
+                              })
+                            }
+                          />
+                          <span>{item.value}</span>
+                        </span>
+                        <span className="plp-check__count">
+                          {item.count.toLocaleString("vi-VN")}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </div>

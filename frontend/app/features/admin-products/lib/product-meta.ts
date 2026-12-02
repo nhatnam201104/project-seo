@@ -39,7 +39,6 @@ export const ADMIN_PRODUCT_SORT_OPTIONS: ReadonlyArray<{
   { value: "minPrice,desc", label: "Giá cao → thấp" },
   { value: "name,asc", label: "Tên A → Z" },
   { value: "name,desc", label: "Tên Z → A" },
-  { value: "ratingAvg,desc", label: "Đánh giá cao nhất" },
 ];
 
 const ALLOWED_SORTS = new Set<string>(

@@ -200,6 +200,7 @@ export function ProductCard({
           className="plp-card__media-link"
           to={detailHref}
           aria-label={product.name}
+          draggable={false}
         >
           {canShowPrimary ? (
             <img
@@ -210,6 +211,7 @@ export function ProductCard({
               height={600}
               loading={eagerImage ? "eager" : "lazy"}
               fetchPriority={highPriorityImage ? "high" : undefined}
+              draggable={false}
               onError={() => markFailed(primaryUrl)}
             />
           ) : (
@@ -226,6 +228,7 @@ export function ProductCard({
               width={800}
               height={600}
               loading="lazy"
+              draggable={false}
               onError={() => markFailed(secondaryUrl)}
             />
           ) : null}
@@ -303,18 +306,6 @@ export function ProductCard({
 
         <div className="plp-card__meta-row">
           <p className="plp-card__price">{formatVnd(activePrice)}</p>
-          <span className="plp-card__rating">
-            {product.review_count > 0 ? (
-              <>
-                <span className="plp-card__star" aria-hidden="true">
-                  ★
-                </span>{" "}
-                {product.rating_avg.toFixed(1)} ({product.review_count})
-              </>
-            ) : (
-              "Chưa có đánh giá"
-            )}
-          </span>
         </div>
 
         {showQuickAdd ? (

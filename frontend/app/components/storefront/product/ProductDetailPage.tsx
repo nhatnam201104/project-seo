@@ -5,7 +5,6 @@ import { useOptionalCart } from "~/features/cart/context/CartProvider";
 import type {
   ProductDetail,
   ProductImage,
-  ProductReviewsPage,
   ProductVariant,
   VariantAttribute,
 } from "~/features/product/api/product.types";
@@ -22,32 +21,23 @@ import { ProductFitGuide } from "./ProductFitGuide";
 import { ProductGallery } from "./ProductGallery";
 import { ProductLightbox } from "./ProductLightbox";
 import { ProductRelatedCarousel } from "./ProductRelatedCarousel";
-import { ProductReviews } from "./ProductReviews";
 import { ProductStickyCtaBar } from "./ProductStickyCtaBar";
 import { ProductStorytelling } from "./ProductStorytelling";
 import "./product.css";
 
-type ProductDetailPageProps = {
+export type ProductDetailPageProps = {
   product: ProductDetail;
-  reviews: ProductReviewsPage;
   relatedProducts?: readonly ProductListItem[];
-  activeReviewRating?: number | null;
   initialSaved?: boolean;
   onAddToCart: (variant: ProductVariant, quantity: number) => void;
-  onSelectReviewRating?: (rating: number | null) => void;
-  onSelectReviewPage?: (page: number) => void;
   adding?: boolean;
 };
 
 export function ProductDetailPage({
   product,
-  reviews,
   relatedProducts = [],
-  activeReviewRating = null,
   initialSaved = false,
   onAddToCart,
-  onSelectReviewRating,
-  onSelectReviewPage,
   adding = false,
 }: ProductDetailPageProps) {
   const cart = useOptionalCart();
@@ -181,14 +171,6 @@ export function ProductDetailPage({
         <ProductRelatedCarousel
           productId={product.id}
           products={relatedProducts}
-        />
-
-        <ProductReviews
-          product={product}
-          reviews={reviews}
-          activeRating={activeReviewRating}
-          onSelectRating={onSelectReviewRating}
-          onSelectPage={onSelectReviewPage}
         />
       </div>
 

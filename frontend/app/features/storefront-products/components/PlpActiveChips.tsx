@@ -95,6 +95,17 @@ export function PlpActiveChips({
     });
   }
 
+  for (const lensOption of query.lensOptions) {
+    chips.push({
+      key: `lensOption:${lensOption}`,
+      label: `Tính năng tròng: ${lensOption}`,
+      removeHref: buildStorefrontProductsHref(query, {
+        lensOptions: query.lensOptions.filter((item) => item !== lensOption),
+        page: 1,
+      }),
+    });
+  }
+
   for (const brandSlug of query.brands) {
     const brandName =
       facets.brands.find((b) => b.slug === brandSlug || b.id === brandSlug)

@@ -9,8 +9,7 @@ export type StorefrontProductSort =
   | "minPrice,asc"
   | "minPrice,desc"
   | "name,asc"
-  | "name,desc"
-  | "ratingAvg,desc";
+  | "name,desc";
 
 export const DEFAULT_STOREFRONT_PRODUCT_SORT: StorefrontProductSort =
   "createdAt,desc";
@@ -26,7 +25,6 @@ export const STOREFRONT_PRODUCT_SORT_OPTIONS: ReadonlyArray<{
   { value: "minPrice,desc", label: "Giá cao → thấp" },
   { value: "name,asc", label: "Tên A → Z" },
   { value: "name,desc", label: "Tên Z → A" },
-  { value: "ratingAvg,desc", label: "Đánh giá cao nhất" },
 ];
 
 export const STOREFRONT_PRODUCT_GENDER_OPTIONS: ReadonlyArray<{
@@ -60,6 +58,7 @@ export type StorefrontProductQuery = {
   colors: string[];
   materials: string[];
   faceTags: string[];
+  lensOptions: string[];
   minPrice: number | null;
   maxPrice: number | null;
   priceRangeSwapped: boolean;
@@ -135,6 +134,7 @@ export function parseStorefrontProductQuery(url: URL): StorefrontProductQuery {
   const colors = parseMultiParam(url.searchParams.getAll("color"), 60);
   const materials = parseMultiParam(url.searchParams.getAll("material"), 60);
   const faceTags = parseMultiParam(url.searchParams.getAll("faceTag"), 32);
+  const lensOptions = parseMultiParam(url.searchParams.getAll("lensOption"), 60);
 
   let minPrice = parsePriceParam(url.searchParams.get("minPrice"));
   let maxPrice = parsePriceParam(url.searchParams.get("maxPrice"));
@@ -175,6 +175,7 @@ export function parseStorefrontProductQuery(url: URL): StorefrontProductQuery {
     colors,
     materials,
     faceTags,
+    lensOptions,
     minPrice,
     maxPrice,
     priceRangeSwapped,
@@ -196,6 +197,7 @@ export function hasActiveStorefrontProductFilters(
     | "colors"
     | "materials"
     | "faceTags"
+    | "lensOptions"
     | "minPrice"
     | "maxPrice"
     | "inStock"
@@ -210,6 +212,7 @@ export function hasActiveStorefrontProductFilters(
       query.colors.length > 0 ||
       query.materials.length > 0 ||
       query.faceTags.length > 0 ||
+      query.lensOptions.length > 0 ||
       query.minPrice !== null ||
       query.maxPrice !== null ||
       query.inStock !== null ||
@@ -226,6 +229,7 @@ export function countActiveStorefrontFilters(
     | "colors"
     | "materials"
     | "faceTags"
+    | "lensOptions"
     | "minPrice"
     | "maxPrice"
     | "inStock"
@@ -238,6 +242,7 @@ export function countActiveStorefrontFilters(
   count += query.colors.length;
   count += query.materials.length;
   count += query.faceTags.length;
+  count += query.lensOptions.length;
   if (query.minPrice !== null || query.maxPrice !== null) count += 1;
   if (query.inStock !== null) count += 1;
   return count;
@@ -267,6 +272,7 @@ export function buildStorefrontProductsHref(
     colors: string[];
     materials: string[];
     faceTags: string[];
+    lensOptions: string[];
     minPrice: number | null;
     maxPrice: number | null;
     inStock: boolean | null;
@@ -296,6 +302,10 @@ export function buildStorefrontProductsHref(
     overrides.materials !== undefined ? overrides.materials : query.materials;
   const nextFaceTags =
     overrides.faceTags !== undefined ? overrides.faceTags : query.faceTags;
+  const nextLensOptions =
+    overrides.lensOptions !== undefined
+      ? overrides.lensOptions
+      : query.lensOptions;
   const nextMinPrice =
     overrides.minPrice !== undefined ? overrides.minPrice : query.minPrice;
   const nextMaxPrice =
@@ -314,6 +324,9 @@ export function buildStorefrontProductsHref(
   if (nextColors.length > 0) params.set("color", nextColors.join(","));
   if (nextMaterials.length > 0) params.set("material", nextMaterials.join(","));
   if (nextFaceTags.length > 0) params.set("faceTag", nextFaceTags.join(","));
+  if (nextLensOptions.length > 0) {
+    params.set("lensOption", nextLensOptions.join(","));
+  }
   if (nextMinPrice !== null) params.set("minPrice", String(nextMinPrice));
   if (nextMaxPrice !== null) params.set("maxPrice", String(nextMaxPrice));
   if (nextInStock !== null) params.set("inStock", String(nextInStock));
