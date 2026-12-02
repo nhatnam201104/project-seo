@@ -13,6 +13,11 @@ interface PlpActiveChipsProps {
   readonly query: StorefrontProductQuery;
   readonly facets: ProductFacets;
   readonly categoryName?: string | null;
+  readonly hideCategoryChip?: boolean;
+  readonly buildHref?: (
+    overrides: Parameters<typeof buildStorefrontProductsHref>[1],
+  ) => string;
+  readonly clearAllHref?: string;
 }
 
 type ActiveChip = {
@@ -39,18 +44,26 @@ export function PlpActiveChips({
   query,
   facets,
   categoryName = null,
+  hideCategoryChip = false,
+  buildHref,
+  clearAllHref = "/products",
 }: PlpActiveChipsProps) {
+  const resolveHref =
+    buildHref ??
+    ((overrides: Parameters<typeof buildStorefrontProductsHref>[1]) =>
+      buildStorefrontProductsHref(query, overrides));
+
   const chips: ActiveChip[] = [];
 
   if (query.q) {
     chips.push({
       key: `q:${query.q}`,
       label: `Từ khóa: "${query.q}"`,
-      removeHref: buildStorefrontProductsHref(query, { q: "", page: 1 }),
+      removeHref: resolveHref({ q: "", page: 1 }),
     });
   }
 
-  if (query.category) {
+  if (query.category && !hideCategoryChip) {
     const resolvedCategory =
       categoryName ||
       facets.categories.find((c) => c.slug === query.category)?.name ||
@@ -58,7 +71,7 @@ export function PlpActiveChips({
     chips.push({
       key: `category:${query.category}`,
       label: `Danh mục: ${resolvedCategory}`,
-      removeHref: buildStorefrontProductsHref(query, { category: "", page: 1 }),
+      removeHref: resolveHref({ category: "", page: 1 }),
     });
   }
 
@@ -66,7 +79,7 @@ export function PlpActiveChips({
     chips.push({
       key: `color:${color}`,
       label: `Màu sắc: ${color}`,
-      removeHref: buildStorefrontProductsHref(query, {
+      removeHref: resolveHref({
         colors: query.colors.filter((item) => item !== color),
         page: 1,
       }),
@@ -77,7 +90,7 @@ export function PlpActiveChips({
     chips.push({
       key: `material:${material}`,
       label: `Chất liệu: ${material}`,
-      removeHref: buildStorefrontProductsHref(query, {
+      removeHref: resolveHref({
         materials: query.materials.filter((item) => item !== material),
         page: 1,
       }),
@@ -88,7 +101,7 @@ export function PlpActiveChips({
     chips.push({
       key: `faceTag:${faceTag}`,
       label: `Dáng mặt: ${faceTag}`,
-      removeHref: buildStorefrontProductsHref(query, {
+      removeHref: resolveHref({
         faceTags: query.faceTags.filter((item) => item !== faceTag),
         page: 1,
       }),
@@ -102,7 +115,7 @@ export function PlpActiveChips({
     chips.push({
       key: `brand:${brandSlug}`,
       label: `Thương hiệu: ${brandName}`,
-      removeHref: buildStorefrontProductsHref(query, {
+      removeHref: resolveHref({
         brands: query.brands.filter((item) => item !== brandSlug),
         page: 1,
       }),
@@ -113,8 +126,21 @@ export function PlpActiveChips({
     chips.push({
       key: `gender:${gender}`,
       label: `Giới tính: ${genderLabel(gender)}`,
-      removeHref: buildStorefrontProductsHref(query, {
+      removeHref: resolveHref({
         genders: query.genders.filter((item) => item !== gender),
+        page: 1,
+      }),
+    });
+  }
+
+  for (const lensOption of query.lensOptions ?? []) {
+    chips.push({
+      key: `lensOption:${lensOption}`,
+      label: `Tròng kính: ${lensOption}`,
+      removeHref: resolveHref({
+        lensOptions: (query.lensOptions ?? []).filter(
+          (item) => item !== lensOption,
+        ),
         page: 1,
       }),
     });
@@ -124,7 +150,7 @@ export function PlpActiveChips({
     chips.push({
       key: `minPrice:${query.minPrice}`,
       label: `Từ: ${formatVnd(query.minPrice)}`,
-      removeHref: buildStorefrontProductsHref(query, {
+      removeHref: resolveHref({
         minPrice: null,
         page: 1,
       }),
@@ -135,7 +161,7 @@ export function PlpActiveChips({
     chips.push({
       key: `maxPrice:${query.maxPrice}`,
       label: `Đến: ${formatVnd(query.maxPrice)}`,
-      removeHref: buildStorefrontProductsHref(query, {
+      removeHref: resolveHref({
         maxPrice: null,
         page: 1,
       }),
@@ -146,7 +172,7 @@ export function PlpActiveChips({
     chips.push({
       key: `inStock:${String(query.inStock)}`,
       label: query.inStock ? "Tình trạng: Còn hàng" : "Tình trạng: Tạm hết hàng",
-      removeHref: buildStorefrontProductsHref(query, {
+      removeHref: resolveHref({
         inStock: null,
         page: 1,
       }),
@@ -157,7 +183,7 @@ export function PlpActiveChips({
     chips.push({
       key: `sort:${query.sort}`,
       label: `Sắp xếp: ${sortLabel(query.sort)}`,
-      removeHref: buildStorefrontProductsHref(query, {
+      removeHref: resolveHref({
         sort: DEFAULT_STOREFRONT_PRODUCT_SORT,
         page: 1,
       }),
@@ -185,7 +211,7 @@ export function PlpActiveChips({
             </span>
           </Link>
         ))}
-        <Link className="plp-chips__clear" to="/products" preventScrollReset>
+        <Link className="plp-chips__clear" to={clearAllHref} preventScrollReset>
           Xóa tất cả
         </Link>
       </div>

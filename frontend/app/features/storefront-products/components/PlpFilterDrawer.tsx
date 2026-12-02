@@ -15,6 +15,7 @@ interface PlpFilterDrawerProps {
   readonly query: StorefrontProductQuery;
   readonly facets: ProductFacets;
   readonly totalElements: number;
+  readonly hideCategorySection?: boolean;
   readonly onClose: () => void;
   readonly onUpdateQuery: (
     overrides: Partial<{
@@ -24,6 +25,7 @@ interface PlpFilterDrawerProps {
       colors: string[];
       materials: string[];
       faceTags: string[];
+      lensOptions: string[];
       minPrice: number | null;
       maxPrice: number | null;
       inStock: boolean | null;
@@ -40,6 +42,7 @@ type AccordionKey =
   | "faceTag"
   | "brand"
   | "gender"
+  | "lensOption"
   | "price"
   | "stock";
 
@@ -70,6 +73,7 @@ export function PlpFilterDrawer({
   query,
   facets,
   totalElements,
+  hideCategorySection = false,
   onClose,
   onUpdateQuery,
   onResetAll,
@@ -84,6 +88,7 @@ export function PlpFilterDrawer({
     faceTag: query.faceTags.length > 0,
     brand: query.brands.length > 0,
     gender: query.genders.length > 0,
+    lensOption: (query.lensOptions?.length ?? 0) > 0,
     price: query.minPrice !== null || query.maxPrice !== null,
     stock: query.inStock !== null,
   });
@@ -159,15 +164,23 @@ export function PlpFilterDrawer({
 
   const hasColorSelected = (value: string) =>
     query.colors.some(
-      (item) => item.normalize("NFC").toLowerCase() === value.normalize("NFC").toLowerCase(),
+      (item) =>
+        item.normalize("NFC").toLowerCase() === value.normalize("NFC").toLowerCase(),
     );
   const hasMaterialSelected = (value: string) =>
     query.materials.some(
-      (item) => item.normalize("NFC").toLowerCase() === value.normalize("NFC").toLowerCase(),
+      (item) =>
+        item.normalize("NFC").toLowerCase() === value.normalize("NFC").toLowerCase(),
     );
   const hasFaceTagSelected = (value: string) =>
     query.faceTags.some(
-      (item) => item.normalize("NFC").toLowerCase() === value.normalize("NFC").toLowerCase(),
+      (item) =>
+        item.normalize("NFC").toLowerCase() === value.normalize("NFC").toLowerCase(),
+    );
+  const hasLensOptionSelected = (value: string) =>
+    (query.lensOptions ?? []).some(
+      (item) =>
+        item.normalize("NFC").toLowerCase() === value.normalize("NFC").toLowerCase(),
     );
   const hasBrandSelected = (slug: string) =>
     query.brands.some((item) => item.toLowerCase() === slug.toLowerCase());
@@ -176,6 +189,8 @@ export function PlpFilterDrawer({
 
   const totalStockCount =
     facets.stock.in_stock_count + facets.stock.out_of_stock_count;
+  const lensOptions = facets.lens_options ?? [];
+  const sectionNumberOffset = hideCategorySection ? 0 : 1;
 
   if (!open) {
     return null;
@@ -183,9 +198,11 @@ export function PlpFilterDrawer({
 
   return (
     <>
-      <div
+      <button
+        type="button"
         className="plp-drawer-backdrop"
-        aria-hidden="true"
+        aria-label="Đóng bộ lọc"
+        tabIndex={-1}
         onClick={onClose}
       />
       <aside
@@ -211,75 +228,77 @@ export function PlpFilterDrawer({
         </div>
 
         <div className="plp-drawer__body">
-          <div className="plp-acc">
-            <button
-              type="button"
-              className="plp-acc__trigger"
-              aria-expanded={expanded.category}
-              aria-controls="plp-acc-category"
-              onClick={() => toggleGroup("category")}
-            >
-              <span>1. Danh mục</span>
-              <span aria-hidden="true">{expanded.category ? "−" : "+"}</span>
-            </button>
-            <div
-              id="plp-acc-category"
-              className="plp-acc__panel"
-              hidden={!expanded.category}
-            >
-              <ul className="plp-opt-list">
-                <li>
-                  <label className="plp-check">
-                    <span className="plp-check__left">
-                      <input
-                        type="radio"
-                        name="plp-category"
-                        value=""
-                        checked={query.category === ""}
-                        onChange={() =>
-                          onUpdateQuery({ category: "", page: 1 })
-                        }
-                      />
-                      <span>Tất cả danh mục</span>
-                    </span>
-                    {totalStockCount > 0 ? (
-                      <span className="plp-check__count">
-                        {totalStockCount.toLocaleString("vi-VN")}
-                      </span>
-                    ) : null}
-                  </label>
-                </li>
-                {facets.categories.map((cat) => (
-                  <li
-                    key={cat.id}
-                    style={
-                      cat.depth > 0
-                        ? { paddingLeft: `${Math.min(cat.depth, 3) * 14}px` }
-                        : undefined
-                    }
-                  >
+          {!hideCategorySection ? (
+            <div className="plp-acc">
+              <button
+                type="button"
+                className="plp-acc__trigger"
+                aria-expanded={expanded.category}
+                aria-controls="plp-acc-category"
+                onClick={() => toggleGroup("category")}
+              >
+                <span>1. Danh mục</span>
+                <span aria-hidden="true">{expanded.category ? "−" : "+"}</span>
+              </button>
+              <div
+                id="plp-acc-category"
+                className="plp-acc__panel"
+                hidden={!expanded.category}
+              >
+                <ul className="plp-opt-list">
+                  <li>
                     <label className="plp-check">
                       <span className="plp-check__left">
                         <input
                           type="radio"
                           name="plp-category"
-                          value={cat.slug}
-                          checked={query.category === cat.slug}
+                          value=""
+                          checked={query.category === ""}
                           onChange={() =>
-                            onUpdateQuery({ category: cat.slug, page: 1 })
+                            onUpdateQuery({ category: "", page: 1 })
                           }
                         />
-                        <span>{cat.name}</span>
+                        <span>Tất cả danh mục</span>
                       </span>
-                      <span className="plp-check__count">
-                        {cat.count.toLocaleString("vi-VN")}
-                      </span>
+                      {totalStockCount > 0 ? (
+                        <span className="plp-check__count">
+                          {totalStockCount.toLocaleString("vi-VN")}
+                        </span>
+                      ) : null}
                     </label>
                   </li>
-                ))}
-              </ul>
+                  {facets.categories.map((cat) => (
+                    <li
+                      key={cat.id}
+                      style={
+                        cat.depth > 0
+                          ? { paddingLeft: `${Math.min(cat.depth, 3) * 14}px` }
+                          : undefined
+                      }
+                    >
+                      <label className="plp-check">
+                        <span className="plp-check__left">
+                          <input
+                            type="radio"
+                            name="plp-category"
+                            value={cat.slug}
+                            checked={query.category === cat.slug}
+                            onChange={() =>
+                              onUpdateQuery({ category: cat.slug, page: 1 })
+                            }
+                          />
+                          <span>{cat.name}</span>
+                        </span>
+                        <span className="plp-check__count">
+                          {cat.count.toLocaleString("vi-VN")}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </div>
+          ) : null}
 
           <div className="plp-acc">
             <button
@@ -289,7 +308,7 @@ export function PlpFilterDrawer({
               aria-controls="plp-acc-color"
               onClick={() => toggleGroup("color")}
             >
-              <span>2. Màu sắc</span>
+              <span>{sectionNumberOffset + 1}. Màu sắc</span>
               <span aria-hidden="true">{expanded.color ? "−" : "+"}</span>
             </button>
             <div
@@ -347,7 +366,7 @@ export function PlpFilterDrawer({
               aria-controls="plp-acc-material"
               onClick={() => toggleGroup("material")}
             >
-              <span>3. Chất liệu gọng</span>
+              <span>{sectionNumberOffset + 2}. Chất liệu gọng</span>
               <span aria-hidden="true">{expanded.material ? "−" : "+"}</span>
             </button>
             <div
@@ -398,7 +417,7 @@ export function PlpFilterDrawer({
               aria-controls="plp-acc-faceTag"
               onClick={() => toggleGroup("faceTag")}
             >
-              <span>4. Phù hợp dáng mặt</span>
+              <span>{sectionNumberOffset + 3}. Phù hợp dáng mặt</span>
               <span aria-hidden="true">{expanded.faceTag ? "−" : "+"}</span>
             </button>
             <div
@@ -449,7 +468,7 @@ export function PlpFilterDrawer({
               aria-controls="plp-acc-brand"
               onClick={() => toggleGroup("brand")}
             >
-              <span>5. Thương hiệu</span>
+              <span>{sectionNumberOffset + 4}. Thương hiệu</span>
               <span aria-hidden="true">{expanded.brand ? "−" : "+"}</span>
             </button>
             <div
@@ -500,7 +519,7 @@ export function PlpFilterDrawer({
               aria-controls="plp-acc-gender"
               onClick={() => toggleGroup("gender")}
             >
-              <span>6. Giới tính</span>
+              <span>{sectionNumberOffset + 5}. Giới tính</span>
               <span aria-hidden="true">{expanded.gender ? "−" : "+"}</span>
             </button>
             <div
@@ -558,7 +577,7 @@ export function PlpFilterDrawer({
               aria-controls="plp-acc-price"
               onClick={() => toggleGroup("price")}
             >
-              <span>7. Khoảng giá (VND)</span>
+              <span>{sectionNumberOffset + 6}. Khoảng giá (VND)</span>
               <span aria-hidden="true">{expanded.price ? "−" : "+"}</span>
             </button>
             <div
@@ -619,7 +638,7 @@ export function PlpFilterDrawer({
               aria-controls="plp-acc-stock"
               onClick={() => toggleGroup("stock")}
             >
-              <span>8. Tình trạng kho</span>
+              <span>{sectionNumberOffset + 7}. Tình trạng kho</span>
               <span aria-hidden="true">{expanded.stock ? "−" : "+"}</span>
             </button>
             <div
@@ -688,6 +707,55 @@ export function PlpFilterDrawer({
               </ul>
             </div>
           </div>
+
+          {lensOptions.length > 0 ? (
+            <div className="plp-acc">
+              <button
+                type="button"
+                className="plp-acc__trigger"
+                aria-expanded={expanded.lensOption}
+                aria-controls="plp-acc-lens"
+                onClick={() => toggleGroup("lensOption")}
+              >
+                <span>{sectionNumberOffset + 8}. Tròng kính</span>
+                <span aria-hidden="true">{expanded.lensOption ? "−" : "+"}</span>
+              </button>
+              <div
+                id="plp-acc-lens"
+                className="plp-acc__panel"
+                hidden={!expanded.lensOption}
+              >
+                <ul className="plp-opt-list">
+                  {lensOptions.map((item) => (
+                    <li key={item.value}>
+                      <label className="plp-check">
+                        <span className="plp-check__left">
+                          <input
+                            type="checkbox"
+                            value={item.value}
+                            checked={hasLensOptionSelected(item.value)}
+                            onChange={() =>
+                              onUpdateQuery({
+                                lensOptions: toggleMultiValue(
+                                  query.lensOptions ?? [],
+                                  item.value,
+                                ),
+                                page: 1,
+                              })
+                            }
+                          />
+                          <span>{item.value}</span>
+                        </span>
+                        <span className="plp-check__count">
+                          {item.count.toLocaleString("vi-VN")}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div className="plp-drawer__foot">
