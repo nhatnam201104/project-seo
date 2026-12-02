@@ -96,7 +96,7 @@ class BrandControllerSecurityTest {
   void anonymousCanReadPublicBrandEndpointsWithSnakeCaseContract() throws Exception {
     UUID id = UUID.randomUUID();
     BrandResponse.Item item = sampleItem(id);
-    when(brandService.list(null, null, null, 0, 20))
+    when(brandService.list(null, null, null, null, false, 0, 20))
         .thenReturn(new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1));
     when(brandService.getBySlug("ray-ban")).thenReturn(item);
     when(brandService.getById(id)).thenReturn(item);
@@ -111,6 +111,8 @@ class BrandControllerSecurityTest {
         .andExpect(jsonPath("$.data[0].product_count").value(12))
         .andExpect(jsonPath("$.data[0].created_at").value("2026-11-30T10:15:00Z"))
         .andExpect(jsonPath("$.data[0].updated_at").value("2026-11-30T11:20:00Z"))
+        .andExpect(jsonPath("$.data[0].category_lines").doesNotExist())
+        .andExpect(jsonPath("$.data[0].preview_products").doesNotExist())
         .andExpect(jsonPath("$.pagination.page").value(0))
         .andExpect(jsonPath("$.pagination.size").value(20))
         .andExpect(jsonPath("$.pagination.totalElements").value(1))
@@ -118,11 +120,108 @@ class BrandControllerSecurityTest {
 
     mvc.perform(get("/api/v1/brands/ray-ban"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.slug").value("ray-ban"));
+        .andExpect(jsonPath("$.data.slug").value("ray-ban"))
+        .andExpect(jsonPath("$.data.category_lines").doesNotExist())
+        .andExpect(jsonPath("$.data.preview_products").doesNotExist());
 
     mvc.perform(get("/api/v1/brands/id/{id}", id))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.id").value(id.toString()));
+  }
+
+  @Test
+  void anonymousListSupportsCategorySortProductCountAndIncludePreviewWithoutLeakingRatingOrStock() throws Exception {
+    UUID brandId = UUID.randomUUID();
+    UUID productId = UUID.randomUUID();
+    BrandResponse.Item item = new BrandResponse.Item(
+        brandId,
+        "Atelier Mira",
+        "atelier-mira",
+        "/landing/panel-shell-800.webp",
+        "Gọng kính thủ công",
+        "Atelier Mira",
+        "Atelier Mira desc",
+        StatusEnum.ACTIVE,
+        4L,
+        Instant.parse("2026-11-01T08:00:00Z"),
+        Instant.parse("2026-11-01T08:00:00Z"),
+        List.of(new BrandResponse.CategoryLine("gong-kinh", "Gọng kính")),
+        List.of(new BrandResponse.PreviewProduct(
+            productId,
+            "gong-kinh-tron-acetate-titanium",
+            "Gọng kính tròn Acetate – Titanium",
+            "/landing/panel-shell-800.webp",
+            1290000L,
+            true)));
+    when(brandService.list("atelier", null, "kinh-mat", "productCount,desc", true, 0, 12))
+        .thenReturn(new PageImpl<>(List.of(item), PageRequest.of(0, 12), 1));
+
+    mvc.perform(get("/api/v1/brands")
+            .param("q", "atelier")
+            .param("category", "kinh-mat")
+            .param("sort", "productCount,desc")
+            .param("includePreview", "true")
+            .param("page", "0")
+            .param("size", "12"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].slug").value("atelier-mira"))
+        .andExpect(jsonPath("$.data[0].category_lines[0].slug").value("gong-kinh"))
+        .andExpect(jsonPath("$.data[0].category_lines[0].name").value("Gọng kính"))
+        .andExpect(jsonPath("$.data[0].preview_products[0].id").value(productId.toString()))
+        .andExpect(jsonPath("$.data[0].preview_products[0].slug").value("gong-kinh-tron-acetate-titanium"))
+        .andExpect(jsonPath("$.data[0].preview_products[0].name").value("Gọng kính tròn Acetate – Titanium"))
+        .andExpect(jsonPath("$.data[0].preview_products[0].primary_image_url").value("/landing/panel-shell-800.webp"))
+        .andExpect(jsonPath("$.data[0].preview_products[0].min_price").value(1290000))
+        .andExpect(jsonPath("$.data[0].preview_products[0].in_stock").value(true))
+        .andExpect(jsonPath("$.data[0].preview_products[0].rating_avg").doesNotExist())
+        .andExpect(jsonPath("$.data[0].preview_products[0].review_count").doesNotExist())
+        .andExpect(jsonPath("$.data[0].preview_products[0].stock_qty").doesNotExist())
+        .andExpect(jsonPath("$.data[0].preview_products[0].total_stock").doesNotExist());
+
+    verify(brandService).list("atelier", null, "kinh-mat", "productCount,desc", true, 0, 12);
+  }
+
+  @Test
+  void anonymousListWithIncludePreviewTrueSerializesEmptyArraysWhenBrandHasNoProducts() throws Exception {
+    UUID brandId = UUID.randomUUID();
+    BrandResponse.Item emptyPreviewItem = new BrandResponse.Item(
+        brandId,
+        "Minimal Lab",
+        "minimal-lab",
+        null,
+        null,
+        null,
+        null,
+        StatusEnum.ACTIVE,
+        0L,
+        Instant.parse("2026-11-01T08:00:00Z"),
+        Instant.parse("2026-11-01T08:00:00Z"),
+        List.of(),
+        List.of());
+    when(brandService.list(null, null, null, null, true, 0, 20))
+        .thenReturn(new PageImpl<>(List.of(emptyPreviewItem), PageRequest.of(0, 20), 1));
+
+    mvc.perform(get("/api/v1/brands").param("includePreview", "true"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].category_lines").isArray())
+        .andExpect(jsonPath("$.data[0].category_lines").isEmpty())
+        .andExpect(jsonPath("$.data[0].preview_products").isArray())
+        .andExpect(jsonPath("$.data[0].preview_products").isEmpty());
+  }
+
+  @Test
+  void listRejectsInvalidIncludePreviewAndUnknownSlugReturnsNotFound() throws Exception {
+    mvc.perform(get("/api/v1/brands").param("includePreview", "abc"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.message").isNotEmpty());
+    verifyNoInteractions(brandService);
+
+    when(brandService.getBySlug("archive-lab-hidden"))
+        .thenThrow(new AppException(ErrorCode.BRAND_NOT_FOUND, "Không tìm thấy thương hiệu"));
+
+    mvc.perform(get("/api/v1/brands/archive-lab-hidden"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.message").isNotEmpty());
   }
 
   @Test

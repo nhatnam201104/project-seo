@@ -545,7 +545,7 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
     );
 
     expect(
-      screen.getByRole("link", { name: "Xem sản phẩm Atelier Mira" }),
+      screen.getByRole("link", { name: "Xem toàn bộ trên cửa hàng →" }),
     ).toHaveAttribute("href", "/products?brand=atelier-mira");
     expect(
       screen.getByRole("link", { name: "Xem sản phẩm Gọng kính" }),
