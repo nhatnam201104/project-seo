@@ -143,6 +143,7 @@ export type ProductFacets = {
   materials: ValueFacet[];
   face_tags: ValueFacet[];
   genders: ValueFacet[];
+  lens_options?: ValueFacet[];
   price_range: PriceRangeFacet;
   stock: StockFacet;
 };
@@ -229,6 +230,7 @@ export type ProductListParams = PageParams & {
   color?: string;
   material?: string;
   faceTag?: string;
+  lensOption?: string;
   inStock?: boolean;
   status?: ProductStatus;
 };
