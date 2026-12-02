@@ -134,6 +134,7 @@ public class ProductService {
         null,
         null,
         null,
+        null,
         statusParam,
         sortParam,
         page,
@@ -156,6 +157,41 @@ public class ProductService {
       String sortParam,
       int page,
       int size) {
+    return list(
+        query,
+        categoryParam,
+        brandParam,
+        minPrice,
+        maxPrice,
+        genderParam,
+        colorParam,
+        materialParam,
+        faceTagParam,
+        null,
+        inStock,
+        statusParam,
+        sortParam,
+        page,
+        size);
+  }
+
+  @Transactional(readOnly = true)
+  public Page<ProductResponse.Item> list(
+      String query,
+      String categoryParam,
+      String brandParam,
+      Long minPrice,
+      Long maxPrice,
+      String genderParam,
+      String colorParam,
+      String materialParam,
+      String faceTagParam,
+      String lensOptionParam,
+      Boolean inStock,
+      String statusParam,
+      String sortParam,
+      int page,
+      int size) {
     validatePagination(page, size);
     String normalizedQuery = normalizeQuery(query);
     validatePriceRange(minPrice, maxPrice);
@@ -166,6 +202,8 @@ public class ProductService {
         materialParam, MAX_COLOR_OR_MATERIAL_LENGTH, "Chất liệu lọc");
     List<String> normalizedFaceTags = normalizeMultiFilterValues(
         faceTagParam, MAX_FACE_TAG_LENGTH, "Thẻ dáng mặt lọc");
+    List<String> normalizedLensOptions = normalizeMultiFilterValues(
+        lensOptionParam, MAX_COLOR_OR_MATERIAL_LENGTH, "Tùy chọn tròng lọc");
     List<String> brandTokens = parseCommaTokens(brandParam, "Thương hiệu lọc");
     Sort sort = resolveSort(sortParam);
     boolean admin = isAdmin();
@@ -209,10 +247,12 @@ public class ProductService {
             normalizedGenders,
             normalizedColors,
             normalizedMaterials,
+            normalizedLensOptions,
             normalizedFaceTags,
             inStock,
             effectiveStatus,
-            !admin),
+            !admin,
+            null),
         pageable);
 
     if (productPage.isEmpty()) {
@@ -285,6 +325,8 @@ public class ProductService {
         productRepository.findPublicMaterialFacets(visibleCategoryIds));
     List<ProductResponse.ValueFacet> faceTagFacets = mapValueFacets(
         productRepository.findPublicFaceTagFacets(visibleCategoryIds));
+    List<ProductResponse.ValueFacet> lensOptionFacets = mapValueFacets(
+        productRepository.findPublicLensOptionFacets(visibleCategoryIds));
 
     Map<String, Long> genderCounts = new HashMap<>();
     for (ProductRepository.ValueFacetRow row :
@@ -325,7 +367,8 @@ public class ProductService {
         faceTagFacets,
         List.copyOf(genderFacets),
         new ProductResponse.PriceRangeFacet(minPrice, maxPrice),
-        new ProductResponse.StockFacet(inStockCount, outOfStockCount));
+        new ProductResponse.StockFacet(inStockCount, outOfStockCount),
+        lensOptionFacets);
   }
 
   @Transactional(readOnly = true)
@@ -899,7 +942,8 @@ public class ProductService {
         List.of(),
         List.of(),
         new ProductResponse.PriceRangeFacet(0L, 0L),
-        new ProductResponse.StockFacet(0L, 0L));
+        new ProductResponse.StockFacet(0L, 0L),
+        List.of());
   }
 
   private static List<ProductResponse.ValueFacet> mapValueFacets(
@@ -1051,17 +1095,29 @@ public class ProductService {
 
   private static List<String> normalizeMultiFilterValues(
       String raw, int maxItemLength, String fieldLabel) {
-    List<String> tokens = parseCommaTokens(raw, fieldLabel);
-    if (tokens.isEmpty()) {
+    String trimmed = normalizeOptional(raw);
+    if (trimmed == null) {
       return List.of();
     }
-    List<String> normalized = new ArrayList<>(tokens.size());
-    for (String token : tokens) {
+    String[] parts = trimmed.split(",");
+    Set<String> normalized = new LinkedHashSet<>();
+    for (String part : parts) {
+      String token = normalizeOptional(part);
+      if (token != null) {
+        normalized.add(normalizeNfcLower(token));
+        if (normalized.size() > MAX_MULTI_FILTER_VALUES) {
+          throw AppException.validation(fieldLabel + " chỉ hỗ trợ tối đa 10 giá trị");
+        }
+      }
+    }
+    if (normalized.isEmpty()) {
+      return List.of();
+    }
+    for (String token : normalized) {
       if (token.length() > maxItemLength) {
         throw AppException.validation(
             fieldLabel + " có giá trị vượt quá " + maxItemLength + " ký tự");
       }
-      normalized.add(normalizeNfcLower(token));
     }
     return List.copyOf(normalized);
   }
