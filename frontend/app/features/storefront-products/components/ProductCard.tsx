@@ -51,7 +51,6 @@ export function ProductCard({
   initialSaved = false,
   showQuickAdd = true,
   showWishlist = true,
-  showRating = true,
   outOfStockLabel = "Hết hàng",
 }: ProductCardProps) {
   const cart = useOptionalCart();
@@ -235,15 +234,11 @@ export function ProductCard({
           ) : null}
         </Link>
 
-        <span
-          className={
-            product.in_stock
-              ? "plp-card__badge"
-              : "plp-card__badge plp-card__badge--out"
-          }
-        >
-          {product.in_stock ? "Còn hàng" : outOfStockLabel}
-        </span>
+        {!product.in_stock ? (
+          <span className="plp-card__badge plp-card__badge--out">
+            Tạm hết hàng
+          </span>
+        ) : null}
 
         {showWishlist ? (
           <button
@@ -307,20 +302,6 @@ export function ProductCard({
 
         <div className="plp-card__meta-row">
           <p className="plp-card__price">{formatVnd(activePrice)}</p>
-          {showRating ? (
-            <span className="plp-card__rating">
-              {product.review_count > 0 ? (
-                <>
-                  <span className="plp-card__star" aria-hidden="true">
-                    ★
-                  </span>{" "}
-                  {product.rating_avg.toFixed(1)} ({product.review_count})
-                </>
-              ) : (
-                "Chưa có đánh giá"
-              )}
-            </span>
-          ) : null}
         </div>
 
         {showQuickAdd ? (
