@@ -10,7 +10,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.projectsale.api.brand.dto.BrandResponse;
@@ -139,7 +141,7 @@ class BrandServiceEdgeCaseTest {
         eq("%100\\%\\_atelier\\\\%"), anyCollection(), any(Pageable.class));
 
     assertThat(BrandSpecifications.toQueryPattern("   ")).isNull();
-    assertThat(BrandSpecifications.toQueryPattern("100%_a\\b")).isEqualTo("%100\\%\\_a\\\\%");
+    assertThat(BrandSpecifications.toQueryPattern("100%_a\\b")).isEqualTo("%100\\%\\_a\\\\b%");
   }
 
   @Test
@@ -254,8 +256,9 @@ class BrandServiceEdgeCaseTest {
     assertThat(adminPage.getContent().get(0).productCount()).isEqualTo(9L);
     assertThat(adminPage.getContent().get(0).categoryLines()).isEmpty();
     assertThat(adminPage.getContent().get(0).previewProducts()).isEmpty();
-    verify(productRepository, never()).findPublicDistinctBrandCategoryIds(anyCollection(), anyCollection());
-    verify(productRepository, never()).findPublicPreviewProductsByBrandIds(anyCollection(), anyCollection(), anyInt());
+
+    Category activeRoot = category(10L, "Gọng kính", "gong-kinh", "/10/", StatusEnum.ACTIVE);
+    when(categoryRepository.findAllByDeletedAtIsNull()).thenReturn(List.of(activeRoot, hidden));
 
     when(brandRepository.findAdminOrderByProductCountDesc(
         nullable(String.class), eq("ACTIVE"), any(Pageable.class)))
@@ -267,6 +270,24 @@ class BrandServiceEdgeCaseTest {
     assertThat(emptyOutOfRange.getContent()).isEmpty();
     assertThat(emptyOutOfRange.getTotalElements()).isEqualTo(25L);
     assertThat(emptyOutOfRange.getTotalPages()).isEqualTo(3);
+
+    SecurityContextHolder.clearContext();
+    when(brandRepository.findPublicOrderByProductCountDesc(
+        nullable(String.class), eq(List.of(10L)), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(), PageRequest.of(5, 10), 25));
+
+    Page<BrandResponse.Item> publicEmptyOutOfRange = brandService.list(
+        null, null, null, "productCount,desc", true, 5, 10);
+
+    assertThat(publicEmptyOutOfRange.getContent()).isEmpty();
+    assertThat(publicEmptyOutOfRange.getTotalElements()).isEqualTo(25L);
+    assertThat(publicEmptyOutOfRange.getTotalPages()).isEqualTo(3);
+
+    verify(productRepository, times(1)).countActiveAndInactiveByBrandIds(anyCollection());
+    verify(productRepository, never()).countByBrandIdsAndStatusAndCategoryIds(anyCollection(), any(), anyCollection());
+    verify(productRepository, never()).findPublicDistinctBrandCategoryIds(anyCollection(), anyCollection());
+    verify(productRepository, never()).findPublicPreviewProductsByBrandIds(anyCollection(), anyCollection(), anyInt());
+    verifyNoMoreInteractions(productRepository);
   }
 
   private static ProductRepository.BrandPreviewProductRow previewRow(

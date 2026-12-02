@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { createMemoryRouter, RouterProvider, useLoaderData } from "react-router";
+import { createMemoryRouter, RouterProvider, useLoaderData, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
@@ -265,6 +265,26 @@ describe("storefront-brands query, proxy origin, SEO & JSON-LD edge cases", () =
   });
 });
 
+function StatefulDirectoryHarness() {
+  const location = useLocation();
+  const query = parseStorefrontBrandQuery(
+    new URL(`http://localhost${location.pathname}${location.search}`),
+  );
+  return (
+    <StorefrontBrandDirectory
+      pageData={{
+        content: [makeBrand()],
+        totalElements: 24,
+        totalPages: 2,
+        number: query.apiPage,
+        size: query.size,
+      }}
+      query={query}
+      loadError={null}
+    />
+  );
+}
+
 describe("StorefrontBrandDirectory debounce cancellation, toggle, recovery & visual boundaries", () => {
   it("cancels pending 300ms debounce on Enter submit, category toggle, sort change, and unmount", async () => {
     vi.useFakeTimers();
@@ -272,26 +292,7 @@ describe("StorefrontBrandDirectory debounce cancellation, toggle, recovery & vis
       [
         {
           path: "/brands",
-          element: (
-            <StorefrontBrandDirectory
-              pageData={{
-                content: [makeBrand()],
-                totalElements: 1,
-                totalPages: 1,
-                number: 0,
-                size: 12,
-              }}
-              query={{
-                q: "",
-                category: "kinh-mat",
-                sort: "name,asc",
-                page: 1,
-                apiPage: 0,
-                size: 12,
-              }}
-              loadError={null}
-            />
-          ),
+          element: <StatefulDirectoryHarness />,
         },
       ],
       { initialEntries: ["/brands?category=kinh-mat"] },
@@ -304,6 +305,14 @@ describe("StorefrontBrandDirectory debounce cancellation, toggle, recovery & vis
     fireEvent.submit(screen.getByRole("search", { name: "Tìm kiếm thương hiệu" }));
     expect(router.state.location.search).toBe("?q=veloce&category=kinh-mat");
 
+    fireEvent.click(screen.getByRole("link", { name: "Trang sau →" }));
+    expect(router.state.location.search).toBe("?q=veloce&category=kinh-mat&page=2");
+
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(router.state.location.search).toBe("?q=veloce&category=kinh-mat&page=2");
+
     fireEvent.change(searchInput, { target: { value: "kuro" } });
     fireEvent.change(screen.getByTestId("brand-sort-select"), {
       target: { value: "productCount,desc" },
@@ -315,15 +324,52 @@ describe("StorefrontBrandDirectory debounce cancellation, toggle, recovery & vis
       vi.advanceTimersByTime(350);
     });
     expect(router.state.location.search).toContain("q=kuro");
+    expect(router.state.location.search).toContain("sort=productCount%2Cdesc");
+    expect(router.state.location.search).toContain("category=kinh-mat");
 
-    fireEvent.click(screen.getByTestId("brand-category-pill-kinh-mat"));
-    expect(router.state.location.search).not.toContain("category=");
-
+    fireEvent.change(searchInput, { target: { value: "solis" } });
     fireEvent.click(screen.getByTestId("brand-category-pill-gong-kinh"));
     expect(router.state.location.search).toContain("category=gong-kinh");
+    expect(router.state.location.search).toContain("q=solis");
 
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(router.state.location.search).toContain("category=gong-kinh");
+    expect(router.state.location.search).toContain("q=solis");
+    expect(router.state.location.search).toContain("sort=productCount%2Cdesc");
+
+    fireEvent.click(screen.getByTestId("brand-category-pill-gong-kinh"));
+    expect(router.state.location.search).not.toContain("category=");
+
+    fireEvent.click(screen.getByTestId("brand-category-pill-kinh-mat"));
+    expect(router.state.location.search).toContain("category=kinh-mat");
+
+    fireEvent.change(searchInput, { target: { value: "lumiere" } });
     fireEvent.click(screen.getByTestId("brand-category-pill-all"));
     expect(router.state.location.search).not.toContain("category=");
+    expect(router.state.location.search).toContain("q=lumiere");
+
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(router.state.location.search).not.toContain("category=");
+    expect(router.state.location.search).toContain("q=lumiere");
+
+    fireEvent.change(searchInput, { target: { value: "pending-clear" } });
+    fireEvent.click(screen.getByTestId("brand-search-clear"));
+    expect(router.state.location.search).not.toContain("q=");
+
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(router.state.location.search).not.toContain("q=");
+
+    fireEvent.change(searchInput, { target: { value: "temp" } });
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(router.state.location.search).toContain("q=temp");
 
     fireEvent.change(searchInput, { target: { value: "   " } });
     expect(screen.getByTestId("brand-search-clear")).toBeInTheDocument();

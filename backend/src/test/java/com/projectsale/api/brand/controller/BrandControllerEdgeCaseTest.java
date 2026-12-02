@@ -1,5 +1,6 @@
 package com.projectsale.api.brand.controller;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -145,8 +146,11 @@ class BrandControllerEdgeCaseTest {
             .param("size", "12"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[0].slug").value("sora-eyewear"))
+        .andExpect(jsonPath("$.data[0].category_lines[0].slug").value("trong-kinh"))
+        .andExpect(jsonPath("$.data[0].category_lines[0].name").value("Tròng kính"))
         .andExpect(jsonPath("$.data[0].preview_products[0].id").value(prodId.toString()))
-        .andExpect(jsonPath("$.data[0].preview_products[0].primary_image_url").doesNotExist())
+        .andExpect(jsonPath("$.data[0].preview_products[0].name").value("Tròng kính chống ánh sáng xanh — Đặc biệt"))
+        .andExpect(jsonPath("$.data[0].preview_products[0].primary_image_url").value(nullValue()))
         .andExpect(jsonPath("$.data[0].preview_products[0].min_price").value(0))
         .andExpect(jsonPath("$.data[0].preview_products[0].in_stock").value(false))
         .andExpect(jsonPath("$.data[0].preview_products[0].rating_avg").doesNotExist())
