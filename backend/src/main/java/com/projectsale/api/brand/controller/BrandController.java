@@ -32,10 +32,13 @@ public class BrandController {
   public ApiResponse<List<BrandResponse.Item>> list(
       @RequestParam(name = "q", required = false) String query,
       @RequestParam(name = "status", required = false) String status,
+      @RequestParam(name = "category", required = false) String category,
       @RequestParam(name = "sort", required = false) String sort,
+      @RequestParam(name = "includePreview", defaultValue = "false") boolean includePreview,
       @RequestParam(name = "page", defaultValue = "0") int page,
       @RequestParam(name = "size", defaultValue = "20") int size) {
-    return ApiResponse.page(brandService.list(query, status, sort, page, size));
+    return ApiResponse.page(
+        brandService.list(query, status, category, sort, includePreview, page, size));
   }
 
   @GetMapping("/id/{id}")
