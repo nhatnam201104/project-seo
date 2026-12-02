@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 let server: Server;
 let auth: typeof import("~/lib/auth.server");
+let refreshFlight: typeof import("~/lib/refresh-flight.server");
 let sessions: typeof import("~/lib/session.server");
 let account: typeof import("~/routes/account");
 let logout: typeof import("~/routes/logout");
@@ -40,15 +41,25 @@ beforeAll(async () => {
   vi.stubEnv("API_BASE_URL", `http://127.0.0.1:${address.port}/api/v1`);
   vi.stubEnv("SESSION_SECRET", "test-session-secret-at-least-32-characters");
   auth = await import("~/lib/auth.server");
+  refreshFlight = await import("~/lib/refresh-flight.server");
   sessions = await import("~/lib/session.server");
   account = await import("~/routes/account");
   logout = await import("~/routes/logout");
 });
 afterAll(async () => { await new Promise<void>((resolve) => server.close(() => resolve())); vi.unstubAllEnvs(); });
-beforeEach(() => { mode = "rotate"; activeUser = user; calls.length = 0; });
+beforeEach(() => {
+  mode = "rotate";
+  activeUser = user;
+  calls.length = 0;
+  refreshFlight.clearRefreshFlightCache();
+});
 
-async function sessionRequest(path = "/account", targetUser: typeof user | typeof adminUser = user) {
-  const response = await auth.createUserSession({ accessToken: "old-access", refreshToken: "old-refresh", user: targetUser, deviceId: targetUser.id, redirectTo: path });
+async function sessionRequest(
+  path = "/account",
+  targetUser: typeof user | typeof adminUser = user,
+  refreshToken = "old-refresh",
+) {
+  const response = await auth.createUserSession({ accessToken: "old-access", refreshToken, user: targetUser, deviceId: targetUser.id, redirectTo: path });
   return new Request(`http://frontend${path}`, { method: path === "/logout" ? "POST" : "GET", headers: { Cookie: response.headers.get("Set-Cookie")! } });
 }
 
@@ -138,7 +149,7 @@ describe("SSR auth bridge against an HTTP backend", () => {
     expect(calls.filter((call) => call.path.endsWith("/refresh"))).toHaveLength(1);
 
     activeUser = adminUser;
-    const adminReq = await sessionRequest("/admin/brands", adminUser);
+    const adminReq = await sessionRequest("/admin/brands", adminUser, "old-refresh-admin");
     const isolatedAdmin = await auth.requireAdmin(adminReq, { clientIp: "127.0.0.2" });
     expect(isolatedAdmin.user).toEqual(adminUser);
     expect(calls.filter((call) => call.path.endsWith("/refresh"))).toHaveLength(2);
