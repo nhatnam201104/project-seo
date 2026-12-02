@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
@@ -356,6 +356,11 @@ describe("curated showcase helper", () => {
   });
 });
 
+function ProductRouteProbe() {
+  const location = useLocation();
+  return <p data-testid="test-route-path">{location.pathname}</p>;
+}
+
 describe("LandingPage 5-section Warm Minimalist Optical rendering & interactions", () => {
   it("renders SSR with single h1, 5 sections, Tất cả tab active immediately without useEffect flicker, and zero stars", () => {
     const html = renderToString(
@@ -402,7 +407,15 @@ describe("LandingPage 5-section Warm Minimalist Optical rendering & interactions
     render(
       <MemoryRouter initialEntries={["/"]}>
         <CartProvider>
-          <LandingPage categories={SAMPLE_CATEGORIES} products={SAMPLE_PRODUCTS} />
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <LandingPage categories={SAMPLE_CATEGORIES} products={SAMPLE_PRODUCTS} />
+              }
+            />
+            <Route path="/products/:slug" element={<ProductRouteProbe />} />
+          </Routes>
           <StorefrontFooter categories={SAMPLE_CATEGORIES} />
         </CartProvider>
       </MemoryRouter>,
@@ -499,25 +512,26 @@ describe("LandingPage 5-section Warm Minimalist Optical rendering & interactions
     fireEvent.keyDown(track, { key: "ArrowLeft" });
     expect(track.scrollBy).toHaveBeenCalledTimes(2);
 
-    fireEvent.pointerDown(track, { pointerId: 1, pointerType: "mouse", button: 0, clientX: 100 });
-    fireEvent.pointerMove(track, { pointerId: 1, pointerType: "mouse", clientX: 130 });
-    fireEvent.pointerUp(track, { pointerId: 1, pointerType: "mouse", clientX: 130 });
-    const trackLink = within(track).getAllByRole("link")[0]!;
-    const clickEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
-    trackLink.dispatchEvent(clickEvent);
-    expect(clickEvent.defaultPrevented).toBe(true);
-
-    fireEvent.pointerDown(track, { pointerId: 2, pointerType: "mouse", button: 0, clientX: 100 });
-    fireEvent.pointerMove(track, { pointerId: 2, pointerType: "mouse", clientX: 103 });
-    fireEvent.pointerUp(track, { pointerId: 2, pointerType: "mouse", clientX: 103 });
-    const normalClick = new MouseEvent("click", { bubbles: true, cancelable: true });
-    trackLink.dispatchEvent(normalClick);
-    expect(normalClick.defaultPrevented).toBe(false);
-
     expect(screen.getByRole("link", { name: /Về ProjectSale/ })).toHaveAttribute(
       "href",
       "/#curated-showcase",
     );
+
+    fireEvent.pointerDown(track, { pointerId: 1, pointerType: "mouse", button: 0, clientX: 100 });
+    fireEvent.pointerMove(track, { pointerId: 1, pointerType: "mouse", clientX: 130 });
+    fireEvent.pointerUp(track, { pointerId: 1, pointerType: "mouse", clientX: 130 });
+    const trackLink = within(track).getAllByRole("link")[0]!;
+    const targetHref = trackLink.getAttribute("href");
+    const clickEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
+    trackLink.dispatchEvent(clickEvent);
+    expect(clickEvent.defaultPrevented).toBe(true);
+    expect(screen.queryByTestId("test-route-path")).not.toBeInTheDocument();
+
+    fireEvent.pointerDown(track, { pointerId: 2, pointerType: "mouse", button: 0, clientX: 100 });
+    fireEvent.pointerMove(track, { pointerId: 2, pointerType: "mouse", clientX: 103 });
+    fireEvent.pointerUp(track, { pointerId: 2, pointerType: "mouse", clientX: 103 });
+    fireEvent.click(trackLink);
+    expect(screen.getByTestId("test-route-path")).toHaveTextContent(targetHref!);
   });
 
   it("removes GSAP ScrollTrigger/Lenis/obsolete sections and enforces landing CSS responsive, palette, reduced-motion & 1760px rules", () => {
@@ -576,5 +590,245 @@ describe("LandingPage 5-section Warm Minimalist Optical rendering & interactions
       existsSync(resolve(process.cwd(), "app/components/landing/ShowcaseSection.tsx")) &&
         landingTsx.includes("ShowcaseSection"),
     ).toBe(false);
+  });
+});
+
+describe("LandingPage, curated-showcase and storefront-nav edge cases", () => {
+  it("renders SSR and client cleanly with omitted, empty, or all-inactive product lists", () => {
+    const emptySsrHtml = renderToString(
+      <MemoryRouter initialEntries={["/"]}>
+        <CartProvider>
+          <LandingPage />
+        </CartProvider>
+      </MemoryRouter>,
+    );
+    expect((emptySsrHtml.match(/<h1\b/g) ?? []).length).toBe(1);
+    expect(emptySsrHtml).toContain("Chưa có sản phẩm phù hợp trong nhóm này.");
+
+    const inactiveOnly = [
+      makeProduct(901, { name: "Gọng ẩn", categorySlug: "gong-kinh", status: "INACTIVE" }),
+    ];
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <CartProvider>
+          <LandingPage categories={[]} products={inactiveOnly} />
+        </CartProvider>
+      </MemoryRouter>,
+    );
+
+    const grid = screen.getByTestId("home-featured-grid");
+    expect(within(grid).queryByText("Gọng ẩn")).not.toBeInTheDocument();
+    expect(within(grid).getByRole("link", { name: "Xem toàn bộ sản phẩm" })).toHaveAttribute(
+      "href",
+      "/products",
+    );
+    expect(screen.getByTestId("curated-pager")).toHaveTextContent("1 / 4");
+    expect(
+      within(screen.getByTestId("curated-carousel-track")).queryAllByRole("link"),
+    ).toHaveLength(0);
+  });
+
+  it("normalizes NFD/mixed-case inputs, ignores missing quick_variants, and excludes INACTIVE items in curated groups", () => {
+    const nfdBlueLight: ProductListItem = {
+      ...makeProduct(301, {
+        name: "Gọng kính thanh lịch",
+        categorySlug: "trong-kinh",
+        lensOption: "Lo\u0323c a\u0301nh sa\u0301ng xanh",
+      }),
+    };
+    const mixedCaseTitanium: ProductListItem = {
+      ...makeProduct(302, {
+        name: "Kính gọng TiTanIum",
+        categorySlug: "gong-kinh",
+        material: "BETA-TITANIUM",
+      }),
+    };
+    const noVariantsOutdoor: ProductListItem = {
+      ...makeProduct(303, {
+        name: "Kính mát Uv400 ngoài trời",
+        categorySlug: "kinh-mat",
+      }),
+      quick_variants: undefined as unknown as ProductListItem["quick_variants"],
+    };
+    const inactiveMatch = makeProduct(304, {
+      name: "Tròng lọc ánh sáng xanh ẩn",
+      categorySlug: "trong-chong-anh-sang-xanh",
+      lensOption: "Lọc ánh sáng xanh",
+      status: "INACTIVE",
+    });
+
+    const groups = buildCuratedShowcaseGroups([
+      nfdBlueLight,
+      mixedCaseTitanium,
+      noVariantsOutdoor,
+      inactiveMatch,
+    ]);
+
+    expect(groups[0]!.products.map((item) => item.id)).toContain("prod-301");
+    expect(groups[1]!.products.map((item) => item.id)).toContain("prod-302");
+    expect(groups[2]!.products.map((item) => item.id)).toContain("prod-303");
+    for (const group of groups) {
+      expect(group.products.some((item) => item.id === "prod-304")).toBe(false);
+    }
+  });
+
+  it("supports fail-open category slug prefix filtering, skeleton transition lifecycle, and empty tab state", () => {
+    const products: ProductListItem[] = [
+      makeProduct(401, { name: "Gọng tròn cổ điển", categorySlug: "gong-kinh-tron" }),
+      makeProduct(402, { name: "Tròng chống chói", categorySlug: "trong-doi-mau" }),
+    ];
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <CartProvider>
+          <LandingPage categories={[]} products={products} />
+        </CartProvider>
+      </MemoryRouter>,
+    );
+
+    const tabList = screen.getByTestId("home-featured-tabs");
+    const skeleton = screen.getByTestId("home-featured-skeleton");
+    expect(skeleton).not.toHaveClass("is-active");
+
+    fireEvent.click(within(tabList).getByRole("tab", { name: "Tất cả" }));
+    expect(skeleton).not.toHaveClass("is-active");
+
+    fireEvent.click(within(tabList).getByRole("tab", { name: "Gọng kính" }));
+    expect(skeleton).toHaveClass("is-active");
+    fireEvent.animationEnd(skeleton);
+    expect(skeleton).not.toHaveClass("is-active");
+
+    const grid = screen.getByTestId("home-featured-grid");
+    expect(within(grid).getByText("Gọng tròn cổ điển")).toBeInTheDocument();
+    expect(within(grid).queryByText("Tròng chống chói")).not.toBeInTheDocument();
+
+    fireEvent.click(within(tabList).getByRole("tab", { name: "Phụ kiện" }));
+    expect(
+      within(screen.getByTestId("home-featured-grid")).getByText(
+        "Chưa có sản phẩm phù hợp trong nhóm này.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("ignores touch and non-primary mouse drags and recovers cleanly after pointercancel", () => {
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <CartProvider>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <LandingPage categories={SAMPLE_CATEGORIES} products={SAMPLE_PRODUCTS} />
+              }
+            />
+            <Route path="/products/:slug" element={<ProductRouteProbe />} />
+          </Routes>
+        </CartProvider>
+      </MemoryRouter>,
+    );
+
+    const track = screen.getByTestId("curated-carousel-track");
+    const trackLink = within(track).getAllByRole("link")[0]!;
+    const targetHref = trackLink.getAttribute("href")!;
+
+    fireEvent.pointerDown(track, { pointerId: 10, pointerType: "touch", button: 0, clientX: 100 });
+    fireEvent.pointerMove(track, { pointerId: 10, pointerType: "touch", clientX: 220 });
+    fireEvent.pointerUp(track, { pointerId: 10, pointerType: "touch", clientX: 220 });
+
+    fireEvent.pointerDown(track, { pointerId: 11, pointerType: "mouse", button: 2, clientX: 100 });
+    fireEvent.pointerMove(track, { pointerId: 11, pointerType: "mouse", clientX: 220 });
+    fireEvent.pointerUp(track, { pointerId: 11, pointerType: "mouse", clientX: 220 });
+
+    fireEvent.pointerDown(track, { pointerId: 12, pointerType: "mouse", button: 0, clientX: 100 });
+    fireEvent.pointerMove(track, { pointerId: 12, pointerType: "mouse", clientX: 180 });
+    fireEvent.pointerCancel(track, { pointerId: 12, pointerType: "mouse", clientX: 180 });
+
+    fireEvent.pointerDown(track, { pointerId: 13, pointerType: "mouse", button: 0, clientX: 100 });
+    fireEvent.pointerUp(track, { pointerId: 13, pointerType: "mouse", clientX: 100 });
+    fireEvent.click(trackLink);
+    expect(screen.getByTestId("test-route-path")).toHaveTextContent(targetHref);
+  });
+
+  it("expires public nav cache after 30s, survives facet timeout, and fails open for authenticated savedItems error", async () => {
+    vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({} as never);
+    const catSpy = vi.spyOn(categoryApi, "getCategoryTree").mockResolvedValue(SAMPLE_CATEGORIES);
+    const facetSpy = vi
+      .spyOn(productApi, "getProductFacets")
+      .mockResolvedValue(EMPTY_PRODUCT_FACETS);
+    const listSpy = vi.spyOn(productApi, "listProducts").mockResolvedValue({
+      content: SAMPLE_PRODUCTS.slice(0, 2),
+      number: 0,
+      size: 48,
+      totalElements: 2,
+      totalPages: 1,
+    });
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+
+    await loadStorefrontCatalogSnapshot(
+      new Request("https://projectsale.vn/"),
+      {},
+      { forceCache: true },
+    );
+
+    nowSpy.mockReturnValue(1_029_999);
+    await loadStorefrontCatalogSnapshot(
+      new Request("https://projectsale.vn/"),
+      {},
+      { forceCache: true },
+    );
+    expect(catSpy).toHaveBeenCalledTimes(1);
+    expect(listSpy).toHaveBeenCalledTimes(1);
+
+    nowSpy.mockReturnValue(1_030_001);
+    await loadStorefrontCatalogSnapshot(
+      new Request("https://projectsale.vn/"),
+      {},
+      { forceCache: true },
+    );
+    expect(catSpy).toHaveBeenCalledTimes(2);
+    expect(listSpy).toHaveBeenCalledTimes(2);
+
+    resetStorefrontNavCache();
+    facetSpy.mockRejectedValueOnce(new DOMException("Aborted", "TimeoutError"));
+    const timedOutSnapshot = await loadStorefrontCatalogSnapshot(
+      new Request("https://projectsale.vn/"),
+      {},
+      { forceCache: true },
+    );
+    expect(timedOutSnapshot.navFacets).toEqual(EMPTY_PRODUCT_FACETS);
+    expect(timedOutSnapshot.navCategories).toHaveLength(4);
+    expect(timedOutSnapshot.navProducts).toHaveLength(2);
+
+    await loadStorefrontCatalogSnapshot(
+      new Request("https://projectsale.vn/"),
+      {},
+      { forceCache: true },
+    );
+    expect(facetSpy).toHaveBeenCalledTimes(4);
+
+    const commitSpy = vi.fn().mockResolvedValue("session=rotated; Path=/");
+    vi.spyOn(authServer, "getAuth").mockResolvedValue({
+      user: {
+        id: "u-1",
+        email: "khach@projectsale.vn",
+        full_name: "An",
+        phone: null,
+        role: "USER",
+      },
+      isAuthenticated: true,
+      client: {} as never,
+      commit: commitSpy,
+    } as never);
+    vi.spyOn(cartApi, "getSavedItems").mockRejectedValueOnce(new Error("SAVED_TIMEOUT"));
+
+    const authedLoaded = (await landingLoader({
+      request: new Request("https://projectsale.vn/"),
+      context: {},
+      params: {},
+    } as never)) as {
+      data: { savedItems: unknown[] };
+    };
+    expect(authedLoaded.data.savedItems).toEqual([]);
+    expect(commitSpy).toHaveBeenCalledTimes(1);
   });
 });

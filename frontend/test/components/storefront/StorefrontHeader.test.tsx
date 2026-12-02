@@ -478,3 +478,203 @@ describe("StorefrontHeader 5-branch navigation, Mega Menu, accessibility and CSS
     expect(storefrontCss).not.toMatch(/outline:\s*none/i);
   });
 });
+
+describe("StorefrontHeader & mega-menu edge cases", () => {
+  it("excludes inactive subtrees from mega-menu columns and products and shows all column fallbacks when facets are empty", () => {
+    const categoriesWithHiddenBranch: CategoryTreeNode[] = [
+      {
+        ...SAMPLE_CATEGORIES[0]!,
+        children: [
+          ...SAMPLE_CATEGORIES[0]!.children,
+          {
+            id: "cat-hidden-sub",
+            name: "Nhánh con ẩn",
+            slug: "hidden-sub-cat",
+            parent_id: "cat-root-1",
+            path: "/1/99/",
+            depth: 2,
+            image_url: null,
+            meta_title: null,
+            meta_description: null,
+            status: "INACTIVE",
+            product_count: 3,
+            created_at: null,
+            updated_at: null,
+            children: [
+              {
+                id: "cat-hidden-grandchild",
+                name: "Nhánh cháu lộ lỗi nếu không chặn",
+                slug: "hidden-grandchild-cat",
+                parent_id: "cat-hidden-sub",
+                path: "/1/99/100/",
+                depth: 3,
+                image_url: null,
+                meta_title: null,
+                meta_description: null,
+                status: "ACTIVE",
+                product_count: 1,
+                created_at: null,
+                updated_at: null,
+                children: [],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    const products = [
+      makeProduct(10, "hidden-grandchild-cat", "ACTIVE"),
+      makeProduct(11, "hidden-sub-cat", "ACTIVE"),
+      makeProduct(12, "gong-kinh-tron", "INACTIVE"),
+    ];
+    const data = buildMegaMenuData(
+      "gong-kinh",
+      categoriesWithHiddenBranch,
+      EMPTY_PRODUCT_FACETS,
+      products,
+    );
+
+    expect(data.styleLinks.some((l) => l.href.includes("hidden-sub-cat"))).toBe(false);
+    expect(data.styleLinks.some((l) => l.href.includes("hidden-grandchild-cat"))).toBe(false);
+    expect(data.featuredProducts).toHaveLength(0);
+
+    const failOpenData = buildMegaMenuData(
+      "gong-kinh",
+      [],
+      EMPTY_PRODUCT_FACETS,
+      [makeProduct(13, "gong-kinh-tron", "ACTIVE"), makeProduct(14, "gong-kinh-tron", "INACTIVE")],
+    );
+    expect(failOpenData.featuredProducts.map((p) => p.slug)).toEqual(["san-pham-13"]);
+
+    const router = createMemoryRouter(
+      [
+        {
+          path: "*",
+          element: (
+            <CartProvider>
+              <StorefrontHeader
+                user={null}
+                categories={[]}
+                facets={EMPTY_PRODUCT_FACETS}
+                featuredProducts={[]}
+              />
+            </CartProvider>
+          ),
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+    render(<RouterProvider router={router} />);
+
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-gong-kinh"));
+    const menu = screen.getByTestId("sf-mega-menu");
+    expect(within(menu).getByRole("link", { name: "Khám phá Gọng kính" })).toHaveAttribute(
+      "href",
+      "/categories/gong-kinh",
+    );
+    expect(within(menu).getByRole("link", { name: "Lọc theo chất liệu" })).toHaveAttribute(
+      "href",
+      "/products?category=gong-kinh",
+    );
+    expect(within(menu).getByRole("link", { name: "Tất cả thương hiệu" })).toHaveAttribute(
+      "href",
+      "/brands",
+    );
+    expect(within(menu).getByRole("link", { name: "Tất cả tùy chọn" })).toHaveAttribute(
+      "href",
+      "/products?category=gong-kinh",
+    );
+  });
+
+  it("caps column links and featured cards, encodes special chars safely, and handles null thumbnail_url", () => {
+    const overloadedFacets: ProductFacets = {
+      ...EMPTY_PRODUCT_FACETS,
+      materials: Array.from({ length: 10 }, (_, idx) => ({
+        value: `Chất liệu ${idx}`,
+        count: 10 - idx,
+      })),
+      brands: Array.from({ length: 10 }, (_, idx) => ({
+        id: `brand-${idx}`,
+        slug: idx === 0 ? "archive-lab-hidden" : `thuong-hieu-${idx}`,
+        name: idx === 0 ? "Ẩn" : `Thương hiệu ${idx}`,
+        count: 5,
+      })),
+      lens_options: [
+        { value: "UV420 + Blue-Cut / Chống chói", count: 8 },
+        { value: "<script>alert(1)</script>", count: 2 },
+      ],
+    };
+    const nullThumbProduct: ProductListItem = {
+      ...makeProduct(77, "gong-kinh", "ACTIVE"),
+      thumbnail_url: null,
+    };
+
+    const data = buildMegaMenuData(
+      "gong-kinh",
+      SAMPLE_CATEGORIES,
+      overloadedFacets,
+      [nullThumbProduct, ...SAMPLE_PRODUCTS],
+    );
+    expect(data.materialLinks).toHaveLength(6);
+    expect(data.brandLinks).toHaveLength(6);
+    expect(data.brandLinks.some((b) => b.href.includes("archive-lab-hidden"))).toBe(false);
+    expect(data.featuredProducts).toHaveLength(3);
+    expect(data.featureLinks[0]!.href).toContain(
+      `lensOption=${encodeURIComponent("UV420 + Blue-Cut / Chống chói")}`,
+    );
+
+    const router = createMemoryRouter(
+      [
+        {
+          path: "*",
+          element: (
+            <CartProvider>
+              <StorefrontHeader
+                user={null}
+                categories={SAMPLE_CATEGORIES}
+                facets={overloadedFacets}
+                featuredProducts={[nullThumbProduct]}
+              />
+            </CartProvider>
+          ),
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+    const { container } = render(<RouterProvider router={router} />);
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-gong-kinh"));
+
+    expect(container.querySelector("script")).toBeNull();
+    const featureCol = screen.getByTestId("sf-mega-col-feature");
+    expect(within(featureCol).getByText("<script>alert(1)</script>")).toBeInTheDocument();
+    expect(within(screen.getByTestId("sf-mega-featured")).getByText("Kính mẫu số 77")).toBeInTheDocument();
+  });
+
+  it("prioritizes Escape for active search dialog, closes overlays on outside mousedown, and closes mega menu on About hover", async () => {
+    const user = userEvent.setup();
+    renderHeader({ user: ADMIN_USER });
+
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-gong-kinh"));
+    expect(screen.getByTestId("sf-mega-menu")).toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-about"));
+    expect(screen.queryByTestId("sf-mega-menu")).not.toBeInTheDocument();
+
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-trong-kinh"));
+    expect(screen.getByTestId("sf-mega-menu")).toBeInTheDocument();
+
+    const searchBtn = screen.getByTestId("sf-search-trigger");
+    await user.click(searchBtn);
+    expect(screen.queryByTestId("sf-mega-menu")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Tìm kiếm sản phẩm" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Tìm kiếm sản phẩm" })).not.toBeInTheDocument();
+    expect(searchBtn).toHaveFocus();
+
+    await user.click(screen.getByTestId("sf-account-trigger"));
+    expect(screen.getByRole("link", { name: "Tổng quan tài khoản" })).toBeInTheDocument();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("link", { name: "Tổng quan tài khoản" })).not.toBeInTheDocument();
+  });
+});

@@ -20,9 +20,10 @@ import { StorefrontFooter } from "~/components/storefront/StorefrontFooter";
 import type { BrandItem } from "~/features/admin-brands/api/brand.types";
 import type { CategoryDetail } from "~/features/admin-categories/api/category.types";
 import * as productApi from "~/features/admin-products/api/product.api";
-import type {
-  ProductFacets,
-  ProductListItem,
+import {
+  EMPTY_PRODUCT_FACETS,
+  type ProductFacets,
+  type ProductListItem,
 } from "~/features/admin-products/api/product.types";
 import { CartProvider } from "~/features/cart/context/CartProvider";
 import { buildPlpJsonLd, serializeJsonLd } from "~/features/product/lib/json-ld";
@@ -591,5 +592,97 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
     expect(
       screen.getByRole("link", { name: "Sản phẩm" }),
     ).toHaveAttribute("href", "/products");
+  });
+});
+
+describe("lensOption query, drawer and chip edge cases", () => {
+  it("ignores whitespace/comma-only lensOption, deduplicates NFC/case duplicates, and enforces 10-item & 60-char caps", () => {
+    const emptyLensQuery = parseStorefrontProductQuery(
+      new URL("https://projectsale.vn/products?lensOption=%20,%20,,&sort=ratingAvg,desc"),
+    );
+    expect(emptyLensQuery.lensOptions).toEqual([]);
+    expect(emptyLensQuery.sort).toBe("createdAt,desc");
+    expect(hasActiveStorefrontProductFilters(emptyLensQuery)).toBe(false);
+    expect(countActiveStorefrontFilters(emptyLensQuery)).toBe(0);
+    const metaNoFilter = buildProductListMeta({
+      origin: "https://projectsale.vn",
+      query: emptyLensQuery,
+    });
+    expect(metaNoFilter).not.toContainEqual({
+      name: "robots",
+      content: "noindex, follow",
+    });
+
+    const deduped = parseStorefrontProductQuery(
+      new URL(
+        "https://projectsale.vn/products?lensOption=L%E1%BB%8Dc%20%C3%A1nh%20s%C3%A1ng%20xanh,lo%CC%A3c%20a%CC%81nh%20sa%CC%81ng%20xanh&lensOption=L%E1%BB%8CC%20%C3%81NH%20S%C3%81NG%20XANH",
+      ),
+    );
+    expect(deduped.lensOptions).toEqual(["Lọc ánh sáng xanh"]);
+
+    const capped = parseStorefrontProductQuery(
+      new URL(
+        `https://projectsale.vn/products?lensOption=${Array.from({ length: 12 }, (_, idx) => `opt-${idx}`).join(",")},${"x".repeat(75)}`,
+      ),
+    );
+    expect(capped.lensOptions).toHaveLength(10);
+
+    const longSingle = parseStorefrontProductQuery(
+      new URL(`https://projectsale.vn/products?lensOption=${"a".repeat(80)}`),
+    );
+    expect(longSingle.lensOptions).toEqual(["a".repeat(60)]);
+  });
+
+  it("renders empty lens_options notice in drawer and escapes XSS payloads in active chips while resetting page", () => {
+    const xssValue = "<img src=x onerror=alert(1)>";
+    const query = parseStorefrontProductQuery(
+      new URL(
+        `https://projectsale.vn/products?lensOption=${encodeURIComponent(xssValue)},Ch%E1%BB%89%20g%E1%BB%8Dng&page=3`,
+      ),
+    );
+
+    const Stub = createRoutesStub([
+      {
+        path: "/products",
+        Component: () => (
+          <CartProvider isAuthenticated={false}>
+            <StorefrontProductCatalog
+              pageData={{
+                content: [],
+                number: 2,
+                size: 12,
+                totalElements: 0,
+                totalPages: 0,
+              }}
+              query={query}
+              facets={{ ...EMPTY_PRODUCT_FACETS, lens_options: [] }}
+            />
+          </CartProvider>
+        ),
+      },
+    ]);
+
+    const { container } = render(
+      <Stub
+        initialEntries={[
+          `/products?lensOption=${encodeURIComponent(xssValue)},Ch%E1%BB%89%20g%E1%BB%8Dng&page=3`,
+        ]}
+      />,
+    );
+
+    expect(container.querySelector("img[src='x']")).toBeNull();
+    const removeXssChip = screen.getByRole("link", {
+      name: `Xóa bộ lọc Tính năng tròng: ${xssValue}`,
+    });
+    expect(removeXssChip).toHaveAttribute(
+      "href",
+      "/products?lensOption=Ch%E1%BB%89+g%E1%BB%8Dng",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Bộ lọc/i }));
+    const lensGroup = screen.getByTestId("plp-filter-lens-option");
+    expect(
+      within(lensGroup).getByText("Chưa có tùy chọn tính năng tròng."),
+    ).toBeInTheDocument();
   });
 });

@@ -82,6 +82,25 @@ describe("policy and service routes", () => {
     }
 
     expect(thrown).toMatchObject({ init: { status: 404 } });
+
+    for (const invalidSlug of ["", "   ", "<script>alert(1)</script>"]) {
+      let edgeThrown: unknown;
+      try {
+        load(invalidSlug);
+      } catch (error) {
+        edgeThrown = error;
+      }
+      expect(edgeThrown).toMatchObject({ init: { status: 404 } });
+    }
+
+    const notFoundMeta = meta({ loaderData: undefined } as never);
+    expect(notFoundMeta).toContainEqual({
+      title: "Không tìm thấy chính sách — ProjectSale",
+    });
+    expect(notFoundMeta).toContainEqual({
+      name: "robots",
+      content: "noindex, follow",
+    });
   });
 
   it("renders a not-found page that links to policy destinations", () => {

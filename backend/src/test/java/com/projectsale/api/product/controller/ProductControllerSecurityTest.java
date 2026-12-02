@@ -257,6 +257,37 @@ class ProductControllerSecurityTest {
   }
 
   @Test
+  void publicListHandlesWhitespaceLensOptionAndLegacyReviewQueryParamsWithoutExposingStock()
+      throws Exception {
+    UUID id = UUID.randomUUID();
+    ProductResponse.Item publicItem = sampleItem(id, null);
+    ProductResponse.Detail publicDetail = sampleDetail(id, null);
+
+    when(productService.list(
+        null, null, null, null, null, null, null, null, null, "  , , ", null, null, null, 0, 20))
+        .thenReturn(new PageImpl<>(List.of(publicItem), PageRequest.of(0, 20), 1));
+    when(productService.getBySlug("gong-kinh-tron-acetate-titanium")).thenReturn(publicDetail);
+
+    mvc.perform(get("/api/v1/products").param("lensOption", "  , , "))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.error").doesNotExist())
+        .andExpect(jsonPath("$.data[0].id").value(id.toString()))
+        .andExpect(jsonPath("$.data[0].total_stock").doesNotExist());
+
+    String detailJson = mvc.perform(
+            get("/api/v1/products/gong-kinh-tron-acetate-titanium")
+                .param("reviewRating", "5")
+                .param("reviewPage", "2"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.slug").value("gong-kinh-tron-acetate-titanium"))
+        .andExpect(jsonPath("$.data.variants[0].stock_qty").doesNotExist())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    assertThat(detailJson).doesNotContain("\"stock_qty\"");
+  }
+
+  @Test
   void anonymousCanReadFacetsRelatedReviewsAndExtendedFilterParams() throws Exception {
     UUID productId = UUID.randomUUID();
     ProductResponse.Item relatedItem = sampleItem(productId, null);

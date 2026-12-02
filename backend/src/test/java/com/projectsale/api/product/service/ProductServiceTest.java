@@ -373,7 +373,7 @@ class ProductServiceTest {
         .isEqualTo(ErrorCode.VALIDATION_ERROR);
 
     assertThat(ProductSpecifications.filter(
-        null, null, null, null, null, null, null, null, StatusEnum.ACTIVE, true, null, null))
+        null, null, null, null, null, null, null, null, null, null, StatusEnum.ACTIVE, true))
         .isNotNull();
     assertThat(ProductSpecifications.filter(
         null, null, null, null, null, null, null, null, null, null, StatusEnum.ACTIVE, true, null))
@@ -402,6 +402,53 @@ class ProductServiceTest {
         new ProductResponse.PriceRangeFacet(0L, 0L),
         new ProductResponse.StockFacet(0L, 0L));
     assertThat(legacyFacets.lensOptions()).isEmpty();
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void listHandlesNullAndEmptyLensOptionsAndGetFacetsTrimsAndFiltersBlankLensRows() {
+    Brand brand1 = brand(1L, "Atelier Mira", "atelier-mira", StatusEnum.ACTIVE);
+    Category cat = category(1L, "/1/", "Gọng kính", "gong-kinh", StatusEnum.ACTIVE);
+    Product p = product(10L, brand1, cat, "Gọng tròn", "gong-tron", StatusEnum.ACTIVE);
+
+    when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(p)));
+    when(productVariantRepository.findAllByProductIdInAndDeletedAtIsNullOrderByProductIdAscIdAsc(List.of(10L)))
+        .thenReturn(List.of(variant(1L, p, "PS-1", "Đen", "48□20", "Acetate", "Lọc ánh sáng xanh", 1290000L, 3)));
+    when(productImageRepository.findAllByProductIdInOrderByProductIdAscSortOrderAscIdAsc(List.of(10L)))
+        .thenReturn(List.of());
+
+    Page<ProductResponse.Item> nullLens = productService.list(
+        null, null, null, null, null, null, null, null, null,
+        null, null, null, null, 0, 12);
+    assertThat(nullLens.getContent()).hasSize(1);
+
+    Page<ProductResponse.Item> emptyLens = productService.list(
+        null, null, null, null, null, null, null, null, null,
+        "", null, null, null, 0, 12);
+    assertThat(emptyLens.getContent()).hasSize(1);
+
+    when(categoryRepository.findAllByDeletedAtIsNull()).thenReturn(List.of(cat));
+    when(productRepository.countPublicProductsByVisibleCategoryIds(List.of(1L)))
+        .thenReturn(List.of(catCount(1L, 1L)));
+    when(productRepository.findPublicBrandFacets(List.of(1L))).thenReturn(List.of());
+    when(productRepository.findPublicColorFacets(List.of(1L))).thenReturn(List.of());
+    when(productRepository.findPublicMaterialFacets(List.of(1L))).thenReturn(List.of());
+    when(productRepository.findPublicFaceTagFacets(List.of(1L))).thenReturn(List.of());
+    when(productRepository.findPublicGenderFacets(List.of(1L))).thenReturn(List.of());
+    when(productRepository.findPublicPriceAndStockSummary(List.of(1L)))
+        .thenReturn(priceAndStock(1L, BigDecimal.valueOf(1290000L), BigDecimal.valueOf(1290000L), 1L));
+    when(productRepository.findPublicLensOptionFacets(List.of(1L)))
+        .thenReturn(List.of(
+            valueFacetRow(null, 5L),
+            valueFacetRow("   ", 3L),
+            valueFacetRow("  Lọc ánh sáng xanh  ", 2L)));
+
+    ProductResponse.Facets facets = productService.getFacets();
+    assertThat(facets.lensOptions()).singleElement().satisfies(item -> {
+      assertThat(item.value()).isEqualTo("Lọc ánh sáng xanh");
+      assertThat(item.count()).isEqualTo(2L);
+    });
   }
 
   @Test
