@@ -8,7 +8,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { createRoutesStub, MemoryRouter } from "react-router";
+import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
@@ -454,6 +454,11 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
     const filterBtn = screen.getByRole("button", { name: /Bộ lọc/i });
     fireEvent.click(filterBtn);
     const drawer = screen.getByRole("dialog", { name: "Bộ lọc sản phẩm" });
+    expect(document.querySelector("button.plp-drawer-backdrop")).not.toBeNull();
+    expect(document.querySelector("div.plp-drawer-backdrop")).toBeNull();
+    expect(
+      within(drawer).getByRole("button", { name: "Đóng bộ lọc" }),
+    ).toBeInTheDocument();
     expect(within(drawer).getByText("1. Danh mục")).toBeInTheDocument();
     expect(within(drawer).getByText("2. Màu sắc")).toBeInTheDocument();
     expect(within(drawer).getByText("3. Chất liệu gọng")).toBeInTheDocument();
@@ -509,6 +514,19 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
     expect(
       toasts.some((t) => t.message.includes("Đăng nhập để lưu sản phẩm yêu thích")),
     ).toBe(true);
+
+    expect(document.querySelector(".plp-card__rating")).toBeNull();
+    expect(screen.queryByText(/★/)).toBeNull();
+    expect(screen.queryByText("Chưa có đánh giá")).toBeNull();
+    expect(within(firstCard).queryByText("Còn hàng")).toBeNull();
+
+    const outOfStockCard = document.querySelector<HTMLElement>(
+      '[data-product-id="11111111-1111-4111-8111-000000000002"]',
+    )!;
+    expect(within(outOfStockCard).getByText("Tạm hết hàng")).toBeInTheDocument();
+    expect(
+      within(outOfStockCard).getByRole("button", { name: "Hết hàng" }),
+    ).toBeDisabled();
   });
 
   it("links to /products from Brand detail, Category detail and Footer", () => {
@@ -536,20 +554,27 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
       children: [],
     };
 
-    render(
-      <MemoryRouter>
-        <StorefrontBrandDetail brand={SAMPLE_BRAND} />
-        <StorefrontCategoryDetail category={categoryDetail} />
-        <StorefrontFooter />
-      </MemoryRouter>,
-    );
+    const Stub = createRoutesStub([
+      {
+        path: "/categories/:slug",
+        Component: () => (
+          <CartProvider isAuthenticated={false}>
+            <StorefrontBrandDetail brand={SAMPLE_BRAND} />
+            <StorefrontCategoryDetail category={categoryDetail} />
+            <StorefrontFooter />
+          </CartProvider>
+        ),
+      },
+    ]);
+
+    render(<Stub initialEntries={["/categories/gong-kinh"]} />);
 
     expect(
       screen.getByRole("link", { name: "Xem sản phẩm Atelier Mira" }),
     ).toHaveAttribute("href", "/products?brand=atelier-mira");
     expect(
-      screen.getByRole("link", { name: "Xem sản phẩm Gọng kính" }),
-    ).toHaveAttribute("href", "/products?category=gong-kinh");
+      screen.getByRole("link", { name: "Xem tất cả sản phẩm" }),
+    ).toHaveAttribute("href", "/products");
     expect(
       screen.getByRole("link", { name: "Sản phẩm" }),
     ).toHaveAttribute("href", "/products");

@@ -9,8 +9,6 @@
   --wl-cta-hover: #334047;
   --wl-cta-text: #ffffff;
   --wl-accent: #3f5a45;
-  --wl-star: #a86f1a;
-  --wl-star-empty: #d5cfc4;
   --wl-success: #245b3e;
   --wl-success-bg: #e8f2ec;
   --wl-danger: #9e2a2b;
@@ -556,19 +554,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sf-prods .plp-card__rating {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--wl-ink-muted);
-  font-size: 0.76rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.sf-prods .plp-card__star {
-  color: var(--wl-star);
-}
-
 .sf-prods .plp-card__quick-wrap {
   position: relative;
   margin-top: 6px;
@@ -737,8 +722,13 @@
   position: fixed;
   inset: 0;
   z-index: 200;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
   background: rgb(28 27 24 / 45%);
   backdrop-filter: blur(3px);
+  cursor: pointer;
 }
 
 .sf-prods .plp-drawer {
