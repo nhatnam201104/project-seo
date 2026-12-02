@@ -16,6 +16,7 @@ import com.projectsale.api.product.dto.ProductResponse;
 import com.projectsale.api.product.mapper.ProductMapper;
 import com.projectsale.api.product.repository.ProductImageRepository;
 import com.projectsale.api.product.repository.ProductRepository;
+import com.projectsale.api.product.repository.ProductSpecifications;
 import com.projectsale.api.product.repository.ProductVariantRepository;
 import com.projectsale.api.review.repository.ReviewRepository;
 import com.projectsale.common.exception.AppException;
@@ -295,6 +296,8 @@ class ProductServiceTest {
         .thenReturn(List.of(valueFacetRow("FEMALE", 2L), valueFacetRow("UNISEX", 5L)));
     when(productRepository.findPublicPriceAndStockSummary(List.of(1L, 11L)))
         .thenReturn(priceAndStock(7L, BigDecimal.valueOf(490000L), BigDecimal.valueOf(3290000L), 6L));
+    when(productRepository.findPublicLensOptionFacets(List.of(1L, 11L)))
+        .thenReturn(List.of(valueFacetRow("Lọc ánh sáng xanh", 4L), valueFacetRow("Đổi màu xám khói", 2L)));
 
     ProductResponse.Facets facets = productService.getFacets();
 
@@ -317,6 +320,88 @@ class ProductServiceTest {
     assertThat(facets.priceRange().max()).isEqualTo(3290000L);
     assertThat(facets.stock().inStockCount()).isEqualTo(6L);
     assertThat(facets.stock().outOfStockCount()).isEqualTo(1L);
+    assertThat(facets.lensOptions()).extracting(ProductResponse.ValueFacet::value)
+        .containsExactly("Lọc ánh sáng xanh", "Đổi màu xám khói");
+    assertThat(facets.lensOptions()).extracting(ProductResponse.ValueFacet::count)
+        .containsExactly(4L, 2L);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void listSupports15ArgLensOptionNormalizationLimitsAndBackwardOverloads() {
+    Brand brand1 = brand(1L, "Atelier Mira", "atelier-mira", StatusEnum.ACTIVE);
+    Category cat = category(1L, "/1/", "Gọng kính", "gong-kinh", StatusEnum.ACTIVE);
+    Product p = product(10L, brand1, cat, "Gọng tròn", "gong-tron", StatusEnum.ACTIVE);
+
+    when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(p)));
+    when(productVariantRepository.findAllByProductIdInAndDeletedAtIsNullOrderByProductIdAscIdAsc(List.of(10L)))
+        .thenReturn(List.of(variant(1L, p, "PS-1", "Đen", "48□20", "Acetate", "Lọc ánh sáng xanh", 1290000L, 3)));
+    when(productImageRepository.findAllByProductIdInOrderByProductIdAscSortOrderAscIdAsc(List.of(10L)))
+        .thenReturn(List.of());
+
+    Page<ProductResponse.Item> nfcDedupWithin10 = productService.list(
+        null, null, null, null, null, null, null, null, null,
+        " l1 , l2 , l3 , l4 , l5 , l6 , l7 , l8 , l9 , e\u0302 , \u00ea , \u00ca ",
+        null, null, null, 0, 12);
+    assertThat(nfcDedupWithin10.getContent()).hasSize(1);
+
+    Page<ProductResponse.Item> blankIgnored = productService.list(
+        null, null, null, null, null, null, null, null, null,
+        "  , , ", null, null, null, 0, 12);
+    assertThat(blankIgnored.getContent()).hasSize(1);
+
+    Page<ProductResponse.Item> maxLengthOk = productService.list(
+        null, null, null, null, null, null, null, null, null,
+        "a".repeat(60), null, null, null, 0, 12);
+    assertThat(maxLengthOk.getContent()).hasSize(1);
+
+    assertThatThrownBy(() -> productService.list(
+        null, null, null, null, null, null, null, null, null,
+        "l1,l2,l3,l4,l5,l6,l7,l8,l9,l10,l11", null, null, null, 0, 12))
+        .isInstanceOf(AppException.class)
+        .hasMessage("Tùy chọn tròng lọc chỉ hỗ trợ tối đa 10 giá trị")
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+
+    assertThatThrownBy(() -> productService.list(
+        null, null, null, null, null, null, null, null, null,
+        "a".repeat(61), null, null, null, 0, 12))
+        .isInstanceOf(AppException.class)
+        .hasMessage("Tùy chọn tròng lọc có giá trị vượt quá 60 ký tự")
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.VALIDATION_ERROR);
+
+    assertThat(ProductSpecifications.filter(
+        null, null, null, null, null, null, null, null, StatusEnum.ACTIVE, true, null, null))
+        .isNotNull();
+    assertThat(ProductSpecifications.filter(
+        null, null, null, null, null, null, null, null, null, null, StatusEnum.ACTIVE, true, null))
+        .isNotNull();
+    assertThat(ProductSpecifications.filter(
+        null, null, null, null, null, null, null, null, List.of("lọc ánh sáng xanh"), null, Boolean.TRUE, StatusEnum.ACTIVE, true, null))
+        .isNotNull();
+  }
+
+  @Test
+  void getFacetsReturnsEmptyLensOptionsWhenNoVisibleCategoriesAndSupports8ArgConstructor() {
+    when(categoryRepository.findAllByDeletedAtIsNull()).thenReturn(List.of());
+
+    ProductResponse.Facets emptyFacets = productService.getFacets();
+
+    assertThat(emptyFacets.lensOptions()).isEmpty();
+    verify(productRepository, never()).findPublicLensOptionFacets(any());
+
+    ProductResponse.Facets legacyFacets = new ProductResponse.Facets(
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        new ProductResponse.PriceRangeFacet(0L, 0L),
+        new ProductResponse.StockFacet(0L, 0L));
+    assertThat(legacyFacets.lensOptions()).isEmpty();
   }
 
   @Test

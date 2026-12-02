@@ -1,4 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +23,7 @@ vi.mock("~/lib/http.server", () => ({
 
 import { StorefrontFooter } from "~/components/storefront/StorefrontFooter";
 import { StorefrontHeader } from "~/components/storefront/StorefrontHeader";
+import { EMPTY_PRODUCT_FACETS } from "~/features/admin-products/api/product.types";
 import type { BrandItem } from "~/features/admin-brands/api/brand.types";
 import { StorefrontBrandDetail } from "~/features/storefront-brands/components/StorefrontBrandDetail";
 import { StorefrontBrandDirectory } from "~/features/storefront-brands/components/StorefrontBrandDirectory";
@@ -407,14 +410,27 @@ describe("Storefront Brand UI components & navigation entrypoints", () => {
     ).toHaveAttribute("href", "/brands");
   });
 
-  it("gắn liên kết BRANDS trên StorefrontHeader và Thương hiệu trên StorefrontFooter", () => {
+  it("hiển thị thương hiệu ACTIVE trong Mega Menu StorefrontHeader và giữ Thương hiệu trên StorefrontFooter", () => {
     const router = createMemoryRouter(
       [
         {
           path: "*",
           element: (
             <>
-              <StorefrontHeader user={null} />
+              <StorefrontHeader
+                user={null}
+                facets={{
+                  ...EMPTY_PRODUCT_FACETS,
+                  brands: [
+                    {
+                      id: sampleBrand.id,
+                      slug: sampleBrand.slug,
+                      name: sampleBrand.name,
+                      count: 12,
+                    },
+                  ],
+                }}
+              />
               <StorefrontFooter />
             </>
           ),
@@ -424,13 +440,20 @@ describe("Storefront Brand UI components & navigation entrypoints", () => {
     );
 
     render(<RouterProvider router={router} />);
-    expect(screen.getByRole("link", { name: "BRANDS" })).toHaveAttribute(
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-gong-kinh"));
+    const brandCol = screen.getByTestId("sf-mega-col-brand");
+    expect(within(brandCol).getByRole("link", { name: "Ray-Ban" })).toHaveAttribute(
       "href",
-      "/brands",
+      "/products?category=gong-kinh&brand=ray-ban",
     );
-    expect(screen.getByRole("link", { name: "Thương hiệu" })).toHaveAttribute(
-      "href",
-      "/brands",
+    expect(
+      within(screen.getByRole("contentinfo")).getByRole("link", { name: "Thương hiệu" }),
+    ).toHaveAttribute("href", "/brands");
+
+    const brandsCss = readFileSync(
+      resolve(process.cwd(), "app/features/storefront-brands/styles/storefront-brands.css"),
+      "utf8",
     );
+    expect(brandsCss).not.toContain("IBM Plex Mono");
   });
 });

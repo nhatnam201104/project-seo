@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -575,15 +576,28 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     ).toHaveAttribute("href", "/categories");
   });
 
-  it("StorefrontHeader & StorefrontFooter render tree động trỏ /categories/:slug và fallback /categories khi rỗng", async () => {
-    const user = userEvent.setup();
+  it("StorefrontHeader Mega Menu & StorefrontFooter render tree động trỏ /categories/:slug và fallback /categories khi rỗng", () => {
+    const headerTree: CategoryTreeNode[] = [
+      {
+        ...sampleTree[0]!,
+        name: "Gọng kính",
+        slug: "gong-kinh",
+        children: [
+          {
+            ...sampleTree[0]!.children[0]!,
+            name: "Gọng kính tròn",
+            slug: "gong-kinh-tron",
+          },
+        ],
+      },
+    ];
     const populatedRouter = createMemoryRouter(
       [
         {
           path: "*",
           element: (
             <>
-              <StorefrontHeader user={null} categories={sampleTree} />
+              <StorefrontHeader user={null} categories={headerTree} />
               <StorefrontFooter categories={sampleTree} />
             </>
           ),
@@ -593,23 +607,11 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     );
     render(<RouterProvider router={populatedRouter} />);
 
-    await user.click(screen.getByRole("button", { name: "CATEGORY" }));
-    const megaMenu = document.getElementById("category-menu");
-    expect(megaMenu).not.toBeNull();
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-gong-kinh"));
+    const megaMenu = screen.getByTestId("sf-mega-menu");
     expect(
-      within(megaMenu!).getByRole("link", { name: "Mắt kính" }),
-    ).toHaveAttribute("href", "/categories/mat-kinh");
-    expect(
-      within(megaMenu!).getByRole("link", { name: "Kính râm" }),
-    ).toHaveAttribute("href", "/categories/kinh-ram");
-    expect(
-      within(megaMenu!).getByRole("link", { name: /Khám phá tất cả danh mục/ }),
-    ).toHaveAttribute("href", "/categories");
-    expect(
-      within(megaMenu!)
-        .getAllByRole("link")
-        .some((link) => (link.getAttribute("href") ?? "").includes("/products?")),
-    ).toBe(false);
+      within(megaMenu).getByRole("link", { name: "Gọng kính tròn" }),
+    ).toHaveAttribute("href", "/categories/gong-kinh-tron");
 
     cleanup();
     const emptyRouter = createMemoryRouter(
@@ -618,7 +620,7 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
           path: "*",
           element: (
             <>
-              <StorefrontHeader user={null} categories={[]} />
+              <StorefrontHeader user={null} categories={[]} featuredProducts={[]} />
               <StorefrontFooter categories={[]} />
             </>
           ),
@@ -628,19 +630,13 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     );
     render(<RouterProvider router={emptyRouter} />);
 
-    await user.click(screen.getByRole("button", { name: "CATEGORY" }));
-    const fallbackMenu = document.getElementById("category-menu");
-    expect(fallbackMenu).not.toBeNull();
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-gong-kinh"));
+    const fallbackMenu = screen.getByTestId("sf-mega-menu");
     expect(
-      within(fallbackMenu!).getByRole("link", {
-        name: "Khám phá tất cả danh mục →",
+      within(fallbackMenu).getByRole("link", {
+        name: "Xem tất cả Gọng kính →",
       }),
-    ).toHaveAttribute("href", "/categories");
-    expect(
-      within(fallbackMenu!)
-        .getAllByRole("link")
-        .some((link) => (link.getAttribute("href") ?? "").includes("/products?")),
-    ).toBe(false);
+    ).toHaveAttribute("href", "/categories/gong-kinh");
 
     const footerCategories = within(screen.getByRole("contentinfo")).getByRole(
       "region",
@@ -649,5 +645,12 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     expect(
       within(footerCategories).getByRole("link", { name: "Tất cả danh mục" }),
     ).toHaveAttribute("href", "/categories");
+
+    const categoriesCss = readFileSync(
+      resolve(process.cwd(), "app/features/storefront-categories/styles/storefront-categories.css"),
+      "utf8",
+    );
+    expect(categoriesCss).toContain("1760px");
+    expect(categoriesCss).not.toContain("IBM Plex Mono");
   });
 });

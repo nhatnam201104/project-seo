@@ -506,7 +506,7 @@ describe("/cart SSR route meta, headers, and loader", () => {
     vi.spyOn(authServer, "getAuth").mockResolvedValue(makeAuth(false));
     vi.spyOn(httpServer, "createPublicServerApi").mockReturnValue({} as never);
     const savedSpy = vi.spyOn(cartApi, "getSavedItems");
-    vi.spyOn(productApi, "listProducts").mockResolvedValue({
+    const listSpy = vi.spyOn(productApi, "listProducts").mockResolvedValue({
       content: [],
       number: 0,
       size: 4,
@@ -521,6 +521,11 @@ describe("/cart SSR route meta, headers, and loader", () => {
     } as never);
 
     expect(savedSpy).not.toHaveBeenCalled();
+    expect(listSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      { page: 0, size: 4, sort: "createdAt,desc" },
+      expect.any(AbortSignal),
+    );
     expect(res.data.cart).toEqual(EMPTY_CART_DETAIL);
     expect(res.data.isAuthenticated).toBe(false);
     expect(new Headers(res.init?.headers).get("Cache-Control")).toBe(

@@ -40,7 +40,9 @@ import {
   buildProductListMeta,
   buildStorefrontProductsHref,
   countActiveStorefrontFilters,
+  hasActiveStorefrontProductFilters,
   parseStorefrontProductQuery,
+  STOREFRONT_PRODUCT_SORT_OPTIONS,
 } from "./lib/storefront-product-query";
 
 function unwrapLoaderResult<T>(value: T | { data: T }): T {
@@ -110,6 +112,10 @@ const SAMPLE_FACETS: ProductFacets = {
   ],
   price_range: { min: 490_000, max: 3_290_000 },
   stock: { in_stock_count: 17, out_of_stock_count: 1 },
+  lens_options: [
+    { value: "Lọc ánh sáng xanh", count: 4 },
+    { value: "Chỉ gọng", count: 6 },
+  ],
 };
 
 const SAMPLE_PRODUCTS: ProductListItem[] = [
@@ -222,11 +228,14 @@ afterEach(() => {
   useNotificationStore.getState().clear();
 });
 
-describe("storefront product query, 8 filters, SEO meta and JSON-LD", () => {
-  it("parses all 8 filter groups, sanitizes invalid URL params and swaps reversed prices", () => {
+describe("storefront product query, 9 filters including lensOption, SEO meta and JSON-LD", () => {
+  it("parses all 9 filter groups including lensOption, sanitizes deprecated ratingAvg sort, and swaps reversed prices", () => {
+    expect(STOREFRONT_PRODUCT_SORT_OPTIONS).toHaveLength(5);
+    expect(STOREFRONT_PRODUCT_SORT_OPTIONS.map((item) => item.value)).not.toContain("ratingAvg,desc");
+
     const query = parseStorefrontProductQuery(
       new URL(
-        "https://projectsale.vn/products?category=gong-kinh&brand=atelier-mira,kuro&gender=male,unisex&color=Đen hổ phách,Xám khói&material=Acetate&faceTag=Mặt tròn&minPrice=5000000&maxPrice=1000000&inStock=true&page=-5&sort=hack",
+        "https://projectsale.vn/products?category=gong-kinh&brand=atelier-mira,kuro&gender=male,unisex&color=Đen hổ phách,Xám khói&material=Acetate&faceTag=Mặt tròn&lensOption=Lọc ánh sáng xanh,lọc ánh sáng xanh,Đổi màu xám khói&minPrice=5000000&maxPrice=1000000&inStock=true&page=-5&sort=ratingAvg,desc",
       ),
     );
     expect(query.category).toBe("gong-kinh");
@@ -235,13 +244,15 @@ describe("storefront product query, 8 filters, SEO meta and JSON-LD", () => {
     expect(query.colors).toEqual(["Đen hổ phách", "Xám khói"]);
     expect(query.materials).toEqual(["Acetate"]);
     expect(query.faceTags).toEqual(["Mặt tròn"]);
+    expect(query.lensOptions).toEqual(["Lọc ánh sáng xanh", "Đổi màu xám khói"]);
     expect(query.minPrice).toBe(1_000_000);
     expect(query.maxPrice).toBe(5_000_000);
     expect(query.priceRangeSwapped).toBe(true);
     expect(query.inStock).toBe(true);
     expect(query.page).toBe(1);
     expect(query.sort).toBe("createdAt,desc");
-    expect(countActiveStorefrontFilters(query)).toBe(11);
+    expect(hasActiveStorefrontProductFilters(query)).toBe(true);
+    expect(countActiveStorefrontFilters(query)).toBe(13);
 
     const badPrice = parseStorefrontProductQuery(
       new URL("https://projectsale.vn/products?minPrice=abc&maxPrice=-10&inStock=maybe"),
@@ -278,18 +289,29 @@ describe("storefront product query, 8 filters, SEO meta and JSON-LD", () => {
       name: "robots",
       content: "noindex, follow",
     });
+
+    const lensFiltered = buildProductListMeta({
+      origin: "https://projectsale.vn",
+      query: parseStorefrontProductQuery(
+        new URL("https://projectsale.vn/products?lensOption=L%E1%BB%8Dc%20%C3%A1nh%20s%C3%A1ng%20xanh"),
+      ),
+    });
+    expect(lensFiltered).toContainEqual({
+      name: "robots",
+      content: "noindex, follow",
+    });
   });
 
-  it("preserves filters on pagination links and resets page when clearing a filter", () => {
+  it("preserves filters including lensOptions on pagination links and resets page when clearing a filter", () => {
     const query = parseStorefrontProductQuery(
       new URL(
-        "https://projectsale.vn/products?category=gong-kinh&brand=atelier-mira&material=Acetate&page=2",
+        "https://projectsale.vn/products?category=gong-kinh&brand=atelier-mira&material=Acetate&lensOption=L%E1%BB%8Dc%20%C3%A1nh%20s%C3%A1ng%20xanh&page=2",
       ),
     );
     expect(buildStorefrontProductsHref(query, { page: 3 })).toBe(
-      "/products?category=gong-kinh&brand=atelier-mira&material=Acetate&page=3",
+      "/products?category=gong-kinh&brand=atelier-mira&material=Acetate&lensOption=L%E1%BB%8Dc+%C3%A1nh+s%C3%A1ng+xanh&page=3",
     );
-    expect(buildStorefrontProductsHref(query, { brands: [], page: 1 })).toBe(
+    expect(buildStorefrontProductsHref(query, { brands: [], lensOptions: [], page: 1 })).toBe(
       "/products?category=gong-kinh&material=Acetate",
     );
   });
@@ -326,7 +348,7 @@ describe("Storefront /products SSR loader", () => {
     const loaded = unwrapLoaderResult(
       await productsLoader({
         request: new Request(
-          "https://projectsale.vn/products?brand=atelier-mira&material=Acetate&inStock=true",
+          "https://projectsale.vn/products?brand=atelier-mira&material=Acetate&lensOption=L%E1%BB%8Dc%20%C3%A1nh%20s%C3%A1ng%20xanh&inStock=true",
         ),
         context: {},
         params: {},
@@ -339,6 +361,7 @@ describe("Storefront /products SSR loader", () => {
       expect.objectContaining({
         brand: "atelier-mira",
         material: "Acetate",
+        lensOption: "Lọc ánh sáng xanh",
         inStock: true,
         page: 0,
         size: 12,
@@ -386,6 +409,7 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
       "utf-8",
     );
     expect(css).not.toMatch(/:root\s*\{/);
+    expect(css).toContain("1760px");
     expect(css).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
     expect(css).toContain("grid-template-columns: repeat(3, minmax(0, 1fr))");
     expect(css).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
@@ -413,7 +437,7 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
 
     const query = parseStorefrontProductQuery(
       new URL(
-        "https://projectsale.vn/products?brand=atelier-mira&material=Acetate&page=1",
+        "https://projectsale.vn/products?brand=atelier-mira&material=Acetate&lensOption=L%E1%BB%8Dc%20%C3%A1nh%20s%C3%A1ng%20xanh&page=1",
       ),
     );
 
@@ -440,15 +464,26 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
     ]);
 
     render(
-      <Stub initialEntries={["/products?brand=atelier-mira&material=Acetate&page=1"]} />,
+      <Stub
+        initialEntries={[
+          "/products?brand=atelier-mira&material=Acetate&lensOption=L%E1%BB%8Dc%20%C3%A1nh%20s%C3%A1ng%20xanh&page=1",
+        ]}
+      />,
     );
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(document.querySelector(".plp-card__rating")).toBeNull();
+    expect(document.body.textContent).not.toContain("★");
+    expect(document.body.textContent).not.toContain("Chưa có đánh giá");
+    expect(document.body.textContent).not.toContain("4.8 (5)");
     expect(
       screen.getByRole("link", { name: /Xóa bộ lọc Thương hiệu: Atelier Mira/i }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Xóa bộ lọc Chất liệu: Acetate/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Xóa bộ lọc Tính năng tròng: Lọc ánh sáng xanh" }),
     ).toBeInTheDocument();
 
     const filterBtn = screen.getByRole("button", { name: /Bộ lọc/i });
@@ -462,6 +497,9 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
     expect(within(drawer).getByText("6. Giới tính")).toBeInTheDocument();
     expect(within(drawer).getByText("7. Khoảng giá (VND)")).toBeInTheDocument();
     expect(within(drawer).getByText("8. Tình trạng kho")).toBeInTheDocument();
+    expect(within(drawer).getByText("9. Tính năng tròng")).toBeInTheDocument();
+    const lensSection = within(drawer).getByTestId("plp-filter-lens-option");
+    expect(within(lensSection).getByLabelText(/Lọc ánh sáng xanh/i)).toBeChecked();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(

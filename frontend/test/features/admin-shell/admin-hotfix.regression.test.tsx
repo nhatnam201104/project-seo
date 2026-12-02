@@ -243,6 +243,8 @@ describe("Admin UI & Sidebar hotfix regressions", () => {
     await screen.findByRole("heading", { name: "Tổng quan" });
     expect(layoutLoaderSpy).toHaveBeenCalledTimes(1);
 
+    expect(screen.queryByRole("link", { name: "Đánh giá" })).not.toBeInTheDocument();
+
     const linkNames = [
       "Sản phẩm & kho",
       "Đơn hàng",
@@ -250,7 +252,6 @@ describe("Admin UI & Sidebar hotfix regressions", () => {
       "Thương hiệu",
       "Khuyến mãi",
       "Bài viết",
-      "Đánh giá",
       "Người dùng",
       "Tổng quan",
     ];

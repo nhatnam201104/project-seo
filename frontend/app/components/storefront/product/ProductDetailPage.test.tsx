@@ -11,17 +11,11 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProductListItem } from "~/features/admin-products/api/product.types";
 import { CartProvider } from "~/features/cart/context/CartProvider";
-import {
-  PRODUCT_FIXTURES,
-  PRODUCT_REVIEW_FIXTURES,
-} from "~/features/product/api/product.fixture";
-import {
-  emptyProductReviewsPage,
-  type ProductDetail,
-  type ProductReviewsPage,
-  type ProductVariant,
+import { PRODUCT_FIXTURES } from "~/features/product/api/product.fixture";
+import type {
+  ProductDetail,
+  ProductVariant,
 } from "~/features/product/api/product.types";
-import { productReviewSchema } from "~/features/product/validation/product.schema";
 import {
   buildProduct,
   buildVariant,
@@ -35,10 +29,7 @@ const SOLD_OUT_SLUG = "gong-kinh-vuong-titanium";
 
 type Loaded = {
   product: ProductDetail;
-  reviews: ProductReviewsPage;
 };
-
-const EMPTY_REVIEWS: ProductReviewsPage = emptyProductReviewsPage(5);
 
 const SAMPLE_RELATED: ProductListItem[] = [
   {
@@ -72,28 +63,7 @@ async function loadPage(slug: string): Promise<Loaded> {
     ...found,
     images: [...found.images].sort((a, b) => a.sort_order - b.sort_order),
   };
-  const reviewFixture = PRODUCT_REVIEW_FIXTURES[slug];
-  const published = [...(reviewFixture?.items ?? [])]
-    .filter((item) => item.status === "PUBLISHED")
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .map((item) => productReviewSchema.parse(item));
-  const counts = { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 };
-  for (const r of published) {
-    const k = String(r.rating) as keyof typeof counts;
-    counts[k] += 1;
-  }
-  const totalElements = reviewFixture?.total ?? published.length;
-  const reviews: ProductReviewsPage = {
-    rating_avg: product.rating_avg,
-    total_reviews: totalElements,
-    star_counts: counts,
-    content: published.slice(0, 5),
-    page: 0,
-    size: 5,
-    totalElements,
-    totalPages: Math.ceil(totalElements / 5),
-  };
-  return { product, reviews };
+  return { product };
 }
 
 function renderPage(
@@ -101,8 +71,6 @@ function renderPage(
   onAddToCart: (variant: ProductVariant, quantity: number) => void,
   extra?: {
     relatedProducts?: ProductListItem[];
-    activeReviewRating?: number | null;
-    onSelectReviewRating?: (rating: number | null) => void;
     isAuthenticated?: boolean;
   },
 ) {
@@ -111,10 +79,7 @@ function renderPage(
       <CartProvider isAuthenticated={extra?.isAuthenticated ?? false}>
         <ProductDetailPage
           product={loaded.product}
-          reviews={loaded.reviews}
           relatedProducts={extra?.relatedProducts ?? []}
-          activeReviewRating={extra?.activeReviewRating ?? null}
-          onSelectReviewRating={extra?.onSelectReviewRating}
           onAddToCart={onAddToCart}
         />
       </CartProvider>
@@ -123,7 +88,7 @@ function renderPage(
 }
 
 const renderSynthetic = (product: ProductDetail) =>
-  renderPage({ product, reviews: EMPTY_REVIEWS }, vi.fn());
+  renderPage({ product }, vi.fn());
 
 const radio = (name: string) => screen.getByRole("radio", { name });
 const buyboxAddButton = () =>
@@ -375,52 +340,31 @@ describe("ProductDetailPage variant picker, quantity, wishlist and sold-out", ()
   });
 });
 
-describe("ProductDetailPage reviews filter and empty states", () => {
-  it("lists published reviews, renders star filter pills and triggers rating filter callback", async () => {
-    const onSelectRating = vi.fn();
-    renderPage(await loadPage(ROUND_FRAME_SLUG), vi.fn(), {
-      onSelectReviewRating: onSelectRating,
-    });
+describe("ProductDetailPage removes storefront rating and reviews section", () => {
+  it("renders zero stars, zero buybox rating links, and zero #product-reviews even when product.review_count > 0", async () => {
+    const loaded = await loadPage(ROUND_FRAME_SLUG);
+    expect(loaded.product.review_count).toBeGreaterThan(0);
 
-    expect(
-      screen.getByRole("group", { name: "Lọc đánh giá theo số sao" }),
-    ).toBeInTheDocument();
-    const fiveStarBtn = screen.getByRole("button", { name: /^5 sao/ });
-    fireEvent.click(fiveStarBtn);
-    expect(onSelectRating).toHaveBeenCalledWith(5);
-  });
+    renderPage(loaded, vi.fn(), { relatedProducts: SAMPLE_RELATED });
 
-  it("shows empty state and hides star filters when product has 0 reviews", () => {
-    const product = buildProduct({ review_count: 0, rating_avg: 0 });
-    renderPage({ product, reviews: EMPTY_REVIEWS }, vi.fn());
-    expect(
-      screen.getByText("Chưa có đánh giá nào cho sản phẩm này."),
-    ).toBeInTheDocument();
+    expect(document.querySelector(".pdp-buybox__rating")).toBeNull();
+    expect(document.querySelector(".pdp-buybox__review-link")).toBeNull();
+    expect(document.querySelector("#product-reviews")).toBeNull();
+    expect(document.body.textContent).not.toContain("★");
+    expect(screen.queryByText(/Chưa có đánh giá/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/128 đánh giá/i)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("group", { name: "Lọc đánh giá theo số sao" }),
     ).not.toBeInTheDocument();
   });
 
-  it("shows filtered empty state with reset button when selected star has 0 reviews", async () => {
-    const loaded = await loadPage(ROUND_FRAME_SLUG);
-    const onSelectRating = vi.fn();
-    renderPage(
-      {
-        product: loaded.product,
-        reviews: { ...loaded.reviews, content: [] },
-      },
-      vi.fn(),
-      {
-        activeReviewRating: 2,
-        onSelectReviewRating: onSelectRating,
-      },
-    );
-    expect(
-      screen.getByText("Chưa có đánh giá 2 sao cho sản phẩm này."),
-    ).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Xem tất cả đánh giá" }),
-    );
-    expect(onSelectRating).toHaveBeenCalledWith(null);
+  it("does not display empty review prompt when product has 0 reviews", () => {
+    const product = buildProduct({ review_count: 0, rating_avg: 0 });
+    renderPage({ product }, vi.fn());
+
+    expect(document.querySelector(".pdp-buybox__rating")).toBeNull();
+    expect(document.querySelector("#product-reviews")).toBeNull();
+    expect(document.body.textContent).not.toContain("★");
+    expect(screen.queryByText(/Chưa có đánh giá/i)).not.toBeInTheDocument();
   });
 });

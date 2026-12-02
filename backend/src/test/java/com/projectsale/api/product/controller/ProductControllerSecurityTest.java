@@ -124,7 +124,7 @@ class ProductControllerSecurityTest {
     ProductResponse.Detail publicDetail = sampleDetail(id, null);
 
     when(productService.list(
-        null, null, null, null, null, null, null, null, null, null, null, null, 0, 20))
+        null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20))
         .thenReturn(new PageImpl<>(List.of(publicItem), PageRequest.of(0, 20), 1));
     when(productService.getBySlug("gong-kinh-tron-acetate-titanium")).thenReturn(publicDetail);
     when(productService.getById(id)).thenReturn(publicDetail);
@@ -175,6 +175,88 @@ class ProductControllerSecurityTest {
   }
 
   @Test
+  void anonymousCanFilterPublicProductsByLensOptionWithoutExposingStockFields() throws Exception {
+    UUID id = UUID.randomUUID();
+    ProductResponse.Item publicItem = sampleItem(id, null);
+
+    when(productService.list(
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        "Lọc ánh sáng xanh,Đổi màu xám khói",
+        null,
+        null,
+        null,
+        0,
+        20))
+        .thenReturn(new PageImpl<>(List.of(publicItem), PageRequest.of(0, 20), 1));
+
+    String json = mvc.perform(get("/api/v1/products")
+            .param("lensOption", "Lọc ánh sáng xanh,Đổi màu xám khói"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.error").doesNotExist())
+        .andExpect(jsonPath("$.data[0].id").value(id.toString()))
+        .andExpect(jsonPath("$.pagination.totalElements").value(1))
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    assertThat(json).doesNotContain("\"total_stock\"");
+    assertThat(json).doesNotContain("\"stock_qty\"");
+  }
+
+  @Test
+  void listReturns400ApiErrorWhenLensOptionExceedsMaxCountOrMaxLength() throws Exception {
+    String tooManyValues = "l1,l2,l3,l4,l5,l6,l7,l8,l9,l10,l11";
+    when(productService.list(
+        null, null, null, null, null, null, null, null, null, tooManyValues, null, null, null, 0, 20))
+        .thenThrow(AppException.validation("Tùy chọn tròng lọc chỉ hỗ trợ tối đa 10 giá trị"));
+
+    mvc.perform(get("/api/v1/products").param("lensOption", tooManyValues))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.message").value("Tùy chọn tròng lọc chỉ hỗ trợ tối đa 10 giá trị"))
+        .andExpect(jsonPath("$.data").doesNotExist())
+        .andExpect(jsonPath("$.pagination").doesNotExist());
+
+    String tooLongValue = "a".repeat(61);
+    when(productService.list(
+        null, null, null, null, null, null, null, null, null, tooLongValue, null, null, null, 0, 20))
+        .thenThrow(AppException.validation("Tùy chọn tròng lọc có giá trị vượt quá 60 ký tự"));
+
+    mvc.perform(get("/api/v1/products").param("lensOption", tooLongValue))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.message").value("Tùy chọn tròng lọc có giá trị vượt quá 60 ký tự"))
+        .andExpect(jsonPath("$.data").doesNotExist())
+        .andExpect(jsonPath("$.pagination").doesNotExist());
+  }
+
+  @Test
+  void anonymousCanReadEmptyLensOptionsInFacetsWhenCatalogHasNoVisibleProducts() throws Exception {
+    ProductResponse.Facets emptyFacets = new ProductResponse.Facets(
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        new ProductResponse.PriceRangeFacet(0L, 0L),
+        new ProductResponse.StockFacet(0L, 0L),
+        List.of());
+    when(productService.getFacets()).thenReturn(emptyFacets);
+
+    mvc.perform(get("/api/v1/products/facets"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.error").doesNotExist())
+        .andExpect(jsonPath("$.data.lens_options").isArray())
+        .andExpect(jsonPath("$.data.lens_options").isEmpty());
+  }
+
+  @Test
   void anonymousCanReadFacetsRelatedReviewsAndExtendedFilterParams() throws Exception {
     UUID productId = UUID.randomUUID();
     ProductResponse.Item relatedItem = sampleItem(productId, null);
@@ -189,6 +271,7 @@ class ProductControllerSecurityTest {
         "Đen hổ phách",
         "Acetate",
         "Mặt tròn",
+        null,
         Boolean.TRUE,
         null,
         "minPrice,asc",
@@ -224,7 +307,8 @@ class ProductControllerSecurityTest {
         List.of(new ProductResponse.ValueFacet("Mặt tròn", 8L)),
         List.of(new ProductResponse.ValueFacet("UNISEX", 12L)),
         new ProductResponse.PriceRangeFacet(490000L, 3290000L),
-        new ProductResponse.StockFacet(17L, 1L));
+        new ProductResponse.StockFacet(17L, 1L),
+        List.of(new ProductResponse.ValueFacet("Lọc ánh sáng xanh", 4L)));
     when(productService.getFacets()).thenReturn(facets);
 
     mvc.perform(get("/api/v1/products/facets"))
@@ -238,7 +322,9 @@ class ProductControllerSecurityTest {
         .andExpect(jsonPath("$.data.genders[0].value").value("UNISEX"))
         .andExpect(jsonPath("$.data.price_range.min").value(490000))
         .andExpect(jsonPath("$.data.stock.in_stock_count").value(17))
-        .andExpect(jsonPath("$.data.stock.out_of_stock_count").value(1));
+        .andExpect(jsonPath("$.data.stock.out_of_stock_count").value(1))
+        .andExpect(jsonPath("$.data.lens_options[0].value").value("Lọc ánh sáng xanh"))
+        .andExpect(jsonPath("$.data.lens_options[0].count").value(4));
 
     when(productService.getRelated("gong-kinh-tron-acetate-titanium", 4))
         .thenReturn(List.of(relatedItem));

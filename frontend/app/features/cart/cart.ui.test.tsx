@@ -170,8 +170,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Header badge CART (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () => {
-  it("renders SSR CART (n) on Header, opens Mini-Cart Drawer on click, and closes on Escape", async () => {
+describe("Header badge Giỏ hàng (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () => {
+  it("renders SSR Giỏ hàng (n) on Header, opens Mini-Cart Drawer on click, and closes on Escape", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       mockJsonResponse({
         ok: true,
@@ -196,7 +196,7 @@ describe("Header badge CART (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () 
       name: "Giỏ hàng, 2 sản phẩm",
     });
     expect(cartTrigger).toHaveAttribute("href", "/cart");
-    expect(cartTrigger).toHaveTextContent("CART (2)");
+    expect(cartTrigger).toHaveTextContent("Giỏ hàng (2)");
 
     fireEvent.click(cartTrigger);
 
@@ -218,7 +218,7 @@ describe("Header badge CART (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () 
     });
   });
 
-  it("adds selected quantity on PDP without leaving page, updates CART (n), and shows actionable Toast", async () => {
+  it("adds selected quantity on PDP without leaving page, updates Giỏ hàng (n), and shows actionable Toast", async () => {
     const updatedCart: CartDetail = {
       ...SAMPLE_CART,
       total_quantity: 3,
@@ -240,13 +240,8 @@ describe("Header badge CART (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () 
     const routeProps = {
       loaderData: {
         product,
-        reviews: {
-          content: [],
-          page: 0,
-          size: 5,
-          totalElements: 0,
-          totalPages: 0,
-        },
+        relatedProducts: [],
+        savedItems: null,
         origin: "http://localhost:3000",
       },
     } as unknown as ComponentProps<typeof ProductDetailRoute>;
@@ -273,7 +268,7 @@ describe("Header badge CART (n), PDP BuyBox qty + Toast & Mini-Cart Drawer", () 
     await waitFor(() => {
       expect(
         screen.getByRole("link", { name: "Giỏ hàng, 3 sản phẩm" }),
-      ).toHaveTextContent("CART (3)");
+      ).toHaveTextContent("Giỏ hàng (3)");
     });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
@@ -554,12 +549,12 @@ describe("/cart page Prototype v1.4 layout, stock warnings, promotion, clear dia
     expect(cartCss).toContain("prefers-reduced-motion: reduce");
 
     expect(storefrontCss).toContain(".sf-header__cart-mobile-count");
-    expect(storefrontCss).toContain(
-      'Arial, "Helvetica Neue", "Noto Sans", Helvetica, sans-serif',
-    );
+    expect(storefrontCss).toContain("Be Vietnam Pro");
+    expect(storefrontCss).toContain("Cormorant Garamond");
+    expect(storefrontCss).not.toContain("IBM Plex Mono");
   });
 
-  it("renders contiguous SSR CART (0) without React comment markers", () => {
+  it("renders contiguous SSR Giỏ hàng (0) without React comment markers", () => {
     const html = renderToString(
       <MemoryRouter initialEntries={["/"]}>
         <CartProvider>
@@ -568,9 +563,9 @@ describe("/cart page Prototype v1.4 layout, stock warnings, promotion, clear dia
       </MemoryRouter>,
     );
 
-    expect(html).toContain(">CART (0)<");
+    expect(html).toContain(">Giỏ hàng (0)<");
     expect(html).toContain(">(0)<");
-    expect(html).not.toContain("CART (<!-- -->");
+    expect(html).not.toContain("Giỏ hàng (<!-- -->");
   });
 
   it("resets detail, savedItems, drawer state, and debouncer when sessionKey changes on SPA logout", async () => {

@@ -17,7 +17,6 @@ import ProductDetailRoute, {
   meta as productMeta,
 } from "~/routes/products.$slug";
 import { PRODUCT_FIXTURES } from "../api/product.fixture";
-import { emptyProductReviewsPage } from "../api/product.types";
 import { buildPdpJsonLd, serializeJsonLd } from "./json-ld";
 
 const ROUND_FRAME = PRODUCT_FIXTURES[0]!;
@@ -40,9 +39,6 @@ function routeData(product: typeof ROUND_FRAME): RouteData {
   return {
     product,
     relatedProducts: [],
-    reviews: emptyProductReviewsPage(5),
-    reviewRating: null,
-    reviewPage: 1,
     savedItems: null,
     origin: "http://localhost:5180",
   };
@@ -90,25 +86,11 @@ afterEach(() => {
 });
 
 describe("product detail loader", () => {
-  it("loads product, related products and reviews from the public backend API", async () => {
+  it("loads product and related products from public API without calling /reviews even on legacy URLs", async () => {
     const mockGet = vi.fn().mockImplementation((url: string) => {
       if (url.endsWith("/related")) {
         return Promise.resolve({
           data: { error: null, data: [], pagination: null },
-        });
-      }
-      if (url.endsWith("/reviews")) {
-        return Promise.resolve({
-          data: {
-            error: null,
-            data: {
-              rating_avg: 4.8,
-              total_reviews: 5,
-              star_counts: { "5": 4, "4": 1, "3": 0, "2": 0, "1": 0 },
-              items: [],
-            },
-            pagination: { page: 0, size: 5, totalElements: 0, totalPages: 0 },
-          },
         });
       }
       return Promise.resolve({
@@ -131,15 +113,13 @@ describe("product detail loader", () => {
       `/products/${encodeURIComponent(ROUND_FRAME.slug)}/related`,
       expect.objectContaining({ params: { limit: 8 } }),
     );
-    expect(mockGet).toHaveBeenCalledWith(
-      `/products/${encodeURIComponent(ROUND_FRAME.slug)}/reviews`,
-      expect.objectContaining({ params: { rating: 4, page: 1, size: 5 } }),
+    expect(mockGet).not.toHaveBeenCalledWith(
+      expect.stringContaining("/reviews"),
+      expect.anything(),
     );
+    expect(loaded).not.toHaveProperty("reviews");
     expect(loaded.product.slug).toBe(ROUND_FRAME.slug);
     expect(loaded.product.name).toBe("Gọng kính tròn Acetate – Titanium");
-    expect(loaded.reviewRating).toBe(4);
-    expect(loaded.reviewPage).toBe(2);
-    expect(loaded.reviews.total_reviews).toBe(5);
     expect(loaded.origin).toBe("http://localhost:5180");
   });
 
@@ -148,15 +128,6 @@ describe("product detail loader", () => {
       get: vi.fn().mockImplementation((url: string) => {
         if (url.endsWith("/related")) {
           return Promise.resolve({ data: { error: null, data: [], pagination: null } });
-        }
-        if (url.endsWith("/reviews")) {
-          return Promise.resolve({
-            data: {
-              error: null,
-              data: { rating_avg: 0, total_reviews: 0, star_counts: {}, items: [] },
-              pagination: { page: 0, size: 5, totalElements: 0, totalPages: 0 },
-            },
-          });
         }
         return Promise.resolve({
           data: { error: null, data: ROUND_FRAME, pagination: null },
@@ -200,7 +171,7 @@ describe("product detail loader", () => {
 describe("product detail meta and JSON-LD", () => {
   it("uses fixed canonical URL without review query params and og:image", () => {
     const descriptors = productMeta({
-      loaderData: { ...routeData(ROUND_FRAME), reviewRating: 4, reviewPage: 2 },
+      loaderData: routeData(ROUND_FRAME),
       location: new URL("http://localhost:5180/products/gong-kinh-tron-acetate-titanium?reviewRating=4").href,
       params: {},
       matches: [],
@@ -254,7 +225,8 @@ describe("product detail meta and JSON-LD", () => {
       origin: "https://projectsale.vn",
       product: ROUND_FRAME,
     });
-    expect(ratedBlocks[1]).toHaveProperty("aggregateRating");
+    expect(ROUND_FRAME.review_count).toBeGreaterThan(0);
+    expect(ratedBlocks[1]).not.toHaveProperty("aggregateRating");
   });
 });
 
