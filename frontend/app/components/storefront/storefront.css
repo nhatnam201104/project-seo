@@ -247,10 +247,19 @@ html:has(.sf-header) {
   gap: clamp(24px, 3vw, 48px);
 }
 
+.sf-mega-menu__inner[data-cols="5"] {
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+}
+
 .sf-mega-menu__cols {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(16px, 2vw, 32px);
+}
+
+.sf-mega-menu__inner[data-cols="5"] .sf-mega-menu__cols {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 28px);
 }
 
 .sf-mega-menu section {
@@ -274,6 +283,8 @@ html:has(.sf-header) {
   display: inline-flex;
   align-items: center;
   min-height: 36px;
+  max-width: 100%;
+  overflow-wrap: break-word;
   color: var(--sf-ink);
   font-size: 0.9rem;
   font-weight: 400;
