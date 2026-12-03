@@ -26,7 +26,7 @@ const ALLOWED_STOREFRONT_SORTS = new Set<string>(
 );
 
 export const DEFAULT_BRAND_LIST_DESCRIPTION =
-  "Khám phá các thương hiệu mắt kính chính hãng tại ProjectSale. Lọc và tìm kiếm nhanh theo tên thương hiệu, thiết kế gọng và thông tin chi tiết.";
+  "Khám phá các thương hiệu mắt kính chính hãng tại ProjectSale. Lọc theo dòng sản phẩm, tìm kiếm tức thì theo tên thương hiệu và khám phá từng bộ sưu tập.";
 
 export type StorefrontBrandQuery = {
   q: string;
@@ -39,6 +39,7 @@ export type StorefrontBrandQuery = {
 
 export function parseStorefrontBrandQuery(url: URL): StorefrontBrandQuery {
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+  const category = (url.searchParams.get("category") ?? "").trim().slice(0, 120);
   const rawSort = (url.searchParams.get("sort") ?? "").trim();
   const sort: StorefrontBrandSort = ALLOWED_STOREFRONT_SORTS.has(rawSort)
     ? (rawSort as StorefrontBrandSort)
@@ -55,7 +56,7 @@ export function parseStorefrontBrandQuery(url: URL): StorefrontBrandQuery {
 
   return {
     q,
-    category: "",
+    category,
     sort,
     page,
     apiPage: page - 1,
@@ -88,15 +89,32 @@ export function buildStorefrontBrandsHref(
     category?: string;
   },
   targetPage: number,
-  _overrides?: Partial<
+  overrides?: Partial<
     Pick<StorefrontBrandQuery, "q" | "category" | "sort" | "size">
   >,
 ): string {
+  const nextQ = (overrides?.q !== undefined ? overrides.q : query.q)
+    .trim()
+    .slice(0, 120);
+  const nextCategory = (
+    overrides?.category !== undefined
+      ? overrides.category
+      : (query.category ?? "")
+  )
+    .trim()
+    .slice(0, 120);
+  const rawNextSort = overrides?.sort !== undefined ? overrides.sort : query.sort;
+  const nextSort: StorefrontBrandSort = ALLOWED_STOREFRONT_SORTS.has(rawNextSort)
+    ? rawNextSort
+    : "name,asc";
+  const nextSize = overrides?.size !== undefined ? overrides.size : query.size;
+
   const params = new URLSearchParams();
-  if (query.q) params.set("q", query.q);
-  if (query.sort !== "name,asc") params.set("sort", query.sort);
+  if (nextQ) params.set("q", nextQ);
+  if (nextCategory) params.set("category", nextCategory);
+  if (nextSort !== "name,asc") params.set("sort", nextSort);
   if (targetPage > 1) params.set("page", String(targetPage));
-  if (query.size !== 12) params.set("size", String(query.size));
+  if (nextSize !== 12) params.set("size", String(nextSize));
   const serialized = params.toString();
   return serialized ? `/brands?${serialized}` : "/brands";
 }
@@ -108,7 +126,10 @@ export function buildBrandListMeta(params: {
   sort: StorefrontBrandSort;
   page: number;
 }): MetaDescriptor[] {
-  const { origin, q, sort, page } = params;
+  const { origin, q, category = "", sort, page } = params;
+  const hasCategory = Boolean(category.trim());
+  const isDefaultSort = sort === "name,asc";
+
   const title = q
     ? page > 1
       ? `Tìm "${q}" — Trang ${page} — Thương hiệu — ProjectSale`
@@ -118,7 +139,9 @@ export function buildBrandListMeta(params: {
       : "Thương hiệu mắt kính chính hãng — ProjectSale";
 
   const canonical =
-    !q && page > 1 ? `${origin}/brands?page=${page}` : `${origin}/brands`;
+    !q && !hasCategory && isDefaultSort && page > 1
+      ? `${origin}/brands?page=${page}`
+      : `${origin}/brands`;
 
   const descriptors: MetaDescriptor[] = [
     { title },
@@ -130,7 +153,7 @@ export function buildBrandListMeta(params: {
     { property: "og:url", content: canonical },
   ];
 
-  if (q || sort !== "name,asc") {
+  if (q || hasCategory || !isDefaultSort) {
     descriptors.push({ name: "robots", content: "noindex, follow" });
   }
 
@@ -147,7 +170,7 @@ function truncateDescription(text: string | null | undefined, max = 160): string
 
 function resolveAbsoluteImageUrl(
   origin: string,
-  logoUrl: string | null,
+  logoUrl: string | null | undefined,
 ): string | null {
   if (!logoUrl) return null;
   const trimmed = logoUrl.trim();
@@ -188,30 +211,160 @@ export function buildBrandDetailMeta(params: {
   return descriptors;
 }
 
-export function buildBrandListJsonLd(_params: {
+export function buildBrandListJsonLd(params: {
   origin: string;
   brands: readonly BrandItem[];
 }): readonly Record<string, unknown>[] {
-  throw new Error("NOT_IMPLEMENTED");
+  const { origin, brands } = params;
+  const pageUrl = `${origin}/brands`;
+
+  const breadcrumbList = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Trang chủ",
+        item: `${origin}/`,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Thương hiệu",
+        item: pageUrl,
+      },
+    ],
+  };
+
+  const itemList = {
+    "@type": "ItemList",
+    numberOfItems: brands.length,
+    itemListElement: brands.map((brand, index) => {
+      const image = resolveAbsoluteImageUrl(origin, brand.logo_url);
+      return {
+        "@type": "ListItem",
+        position: index + 1,
+        url: `${origin}/brands/${encodeURIComponent(brand.slug)}`,
+        name: brand.name,
+        ...(image ? { image } : {}),
+      };
+    }),
+  };
+
+  const collectionPage = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Thương hiệu mắt kính chính hãng — ProjectSale",
+    description: DEFAULT_BRAND_LIST_DESCRIPTION,
+    url: pageUrl,
+    mainEntity: itemList,
+  };
+
+  return [breadcrumbList, collectionPage];
 }
 
-export function buildBrandDetailJsonLd(_params: {
+export function buildBrandDetailJsonLd(params: {
   origin: string;
   brand: BrandItem;
   products: readonly ProductListItem[];
 }): readonly Record<string, unknown>[] {
-  throw new Error("NOT_IMPLEMENTED");
+  const { origin, brand, products } = params;
+  const brandUrl = `${origin}/brands/${encodeURIComponent(brand.slug)}`;
+
+  const breadcrumbList = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Trang chủ",
+        item: `${origin}/`,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Thương hiệu",
+        item: `${origin}/brands`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: brand.name,
+        item: brandUrl,
+      },
+    ],
+  };
+
+  const brandLogo = resolveAbsoluteImageUrl(origin, brand.logo_url);
+  const brandDescription =
+    brand.meta_description?.trim() ||
+    truncateDescription(brand.info, 160) ||
+    `Khám phá các dòng mắt kính chính hãng từ thương hiệu ${brand.name} tại ProjectSale.`;
+
+  const brandNode: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Brand",
+    name: brand.name,
+    url: brandUrl,
+    description: brandDescription,
+    ...(brandLogo ? { logo: brandLogo, image: brandLogo } : {}),
+  };
+
+  const itemList = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    numberOfItems: products.length,
+    itemListElement: products.map((product, index) => {
+      const image = resolveAbsoluteImageUrl(origin, product.thumbnail_url);
+      return {
+        "@type": "ListItem",
+        position: index + 1,
+        url: `${origin}/products/${encodeURIComponent(product.slug)}`,
+        name: product.name,
+        ...(image ? { image } : {}),
+      };
+    }),
+  };
+
+  return [breadcrumbList, brandNode, itemList];
 }
 
 export function deriveBrandMinPrice(
-  _products: readonly ProductListItem[],
+  products: readonly ProductListItem[],
 ): number | null {
-  throw new Error("NOT_IMPLEMENTED");
+  let min: number | null = null;
+  for (const product of products) {
+    const price = product.min_price;
+    if (typeof price !== "number" || !Number.isFinite(price) || price < 0) {
+      continue;
+    }
+    if (min === null || price < min) {
+      min = price;
+    }
+  }
+  return min;
 }
 
 export function deriveBrandCategoryLines(
-  _brand: BrandItem,
-  _products: readonly ProductListItem[],
+  brand: BrandItem,
+  products: readonly ProductListItem[],
 ): BrandCategoryLine[] {
-  throw new Error("NOT_IMPLEMENTED");
+  const seen = new Map<string, BrandCategoryLine>();
+  const source =
+    brand.category_lines && brand.category_lines.length > 0
+      ? brand.category_lines
+      : products.map((product) => product.category);
+
+  for (const item of source) {
+    const slug = item?.slug?.trim();
+    const name = item?.name?.trim();
+    if (!slug || !name || seen.has(slug)) {
+      continue;
+    }
+    seen.set(slug, { slug, name });
+  }
+
+  return Array.from(seen.values());
 }
