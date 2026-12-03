@@ -229,7 +229,3 @@ export default function Landing({ loaderData }: Route.ComponentProps) {
 
   return <HomePage data={loaderData} savedProductIds={savedProductIds} />;
 }
-
-export async function clientMiddleware() {
-  return undefined;
-}

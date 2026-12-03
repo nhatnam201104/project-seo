@@ -492,19 +492,34 @@ export function StorefrontHeader({
           role="region"
           aria-label={`Menu ${activeNavItem.label}`}
         >
-          <div className="sf-mega-menu__inner">
+          <div
+            className="sf-mega-menu__inner"
+            data-cols={megaData.styleChildren.length > 0 ? 5 : 4}
+          >
             <div className="sf-mega-menu__cols">
-              <section aria-labelledby="mega-col-style">
+              {megaData.styleChildren.length > 0 ? (
+                <section
+                  aria-labelledby="mega-col-branch"
+                  data-testid="sf-mega-col-branch"
+                >
+                  <h2 id="mega-col-branch">{activeNavItem.label}</h2>
+                  {megaData.styleChildren.map((child) => (
+                    <Link
+                      key={child.id}
+                      to={`/categories/${encodeURIComponent(child.slug)}`}
+                      onClick={closeAllMenus}
+                    >
+                      {child.name}
+                    </Link>
+                  ))}
+                </section>
+              ) : null}
+
+              <section
+                aria-labelledby="mega-col-style"
+                data-testid="sf-mega-col-style"
+              >
                 <h2 id="mega-col-style">Kiểu dáng</h2>
-                {megaData.styleChildren.map((child) => (
-                  <Link
-                    key={child.id}
-                    to={`/categories/${encodeURIComponent(child.slug)}`}
-                    onClick={closeAllMenus}
-                  >
-                    {child.name}
-                  </Link>
-                ))}
                 {megaData.faceTags.map((tag) => (
                   <Link
                     key={tag.value}
@@ -514,8 +529,7 @@ export function StorefrontHeader({
                     {tag.value}
                   </Link>
                 ))}
-                {megaData.styleChildren.length === 0 &&
-                megaData.faceTags.length === 0 ? (
+                {megaData.faceTags.length === 0 ? (
                   <Link
                     to={`/categories/${encodeURIComponent(activeBranch)}`}
                     onClick={closeAllMenus}
