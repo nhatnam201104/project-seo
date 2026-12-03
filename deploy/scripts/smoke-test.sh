@@ -270,7 +270,10 @@ check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actua
 check fe-healthz        "FE /healthz"                      "$FRONTEND_URL/healthz" 200 json-up
 check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc "contains:CART (0)"
 check fe-cart           "FE /cart (SSR + noindex + no-store)" "$FRONTEND_URL/cart" 200 html-title html-desc html-noindex html-single-h1 header-contains:cache-control:no-store
-check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-h1
+check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-og-title html-single-h1
+check fe-brands-filter  "FE /brands?category=gong-kinh (noindex)" "$FRONTEND_URL/brands?category=gong-kinh" 200 html-title html-canonical html-single-h1 html-noindex-follow
+check fe-brands-detail  "FE /brands/atelier-mira (SSR + SEO)" "$FRONTEND_URL/brands/atelier-mira" 200 html-title html-desc html-canonical html-og-title html-single-h1
+check fe-brands-404     "FE /brands/:slug không tồn tại trả 404" "$FRONTEND_URL/brands/non-existent-slug-smoke" 404
 check fe-categories     "FE /categories (SSR + SEO)"       "$FRONTEND_URL/categories" 200 html-title html-desc html-canonical html-og-title html-single-h1
 check fe-categories-detail "FE /categories/gong-kinh (SSR + SEO)" "$FRONTEND_URL/categories/gong-kinh" 200 html-title html-desc html-canonical html-og-title html-single-h1
 check fe-categories-leaf   "FE /categories/gong-kinh-tron (SSR + SEO)" "$FRONTEND_URL/categories/gong-kinh-tron" 200 html-title html-desc html-canonical html-og-title html-single-h1
