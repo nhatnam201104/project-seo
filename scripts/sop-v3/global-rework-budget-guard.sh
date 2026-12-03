@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ACTION="${1:?Usage: global-rework-budget-guard.sh <rework|dispute> <source_node> <reason>}"
+SOURCE_NODE="${2:?Missing source_node}"
+REASON="${3:-unspecified}"
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+PARENT_DIR="$(dirname "$REPO_ROOT")"
+BUDGET_ENV="${PARENT_DIR}/.rework-budget.env"
+
+if [[ ! -f "$BUDGET_ENV" ]]; then
+  cat > "$BUDGET_ENV" <<EOF
+MAX_GLOBAL_REWORKS=2
+GLOBAL_REWORK_COUNT=0
+MAX_DISPUTE_ARBITRATIONS=1
+DISPUTE_ARBITRATION_COUNT=0
+ESCALATE_TO_CHAIRMAN=false
+REWORK_HISTORY=""
+EOF
+fi
+
+source "$BUDGET_ENV"
+
+TS="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+CLEAN_REASON="$(echo "$REASON" | tr '\n|"' ' ' | cut -c1-120)"
+NEW_ENTRY="${TS}:${ACTION}:${SOURCE_NODE}:${CLEAN_REASON}"
+UPDATED_HISTORY="${REWORK_HISTORY:+${REWORK_HISTORY};}${NEW_ENTRY}"
+
+ESCALATE="false"
+EXIT_CODE=0
+
+if [[ "$ACTION" == "dispute" ]]; then
+  DISPUTE_ARBITRATION_COUNT=$((DISPUTE_ARBITRATION_COUNT + 1))
+  if [[ "$DISPUTE_ARBITRATION_COUNT" -gt "$MAX_DISPUTE_ARBITRATIONS" ]]; then
+    ESCALATE="true"
+    EXIT_CODE=42
+  fi
+elif [[ "$ACTION" == "rework" ]]; then
+  GLOBAL_REWORK_COUNT=$((GLOBAL_REWORK_COUNT + 1))
+  if [[ "$GLOBAL_REWORK_COUNT" -gt "$MAX_GLOBAL_REWORKS" ]]; then
+    ESCALATE="true"
+    EXIT_CODE=42
+  fi
+else
+  echo "BUDGET_GUARD_ERROR: Unknown action ${ACTION}"
+  exit 1
+fi
+
+cat > "$BUDGET_ENV" <<EOF
+MAX_GLOBAL_REWORKS=${MAX_GLOBAL_REWORKS}
+GLOBAL_REWORK_COUNT=${GLOBAL_REWORK_COUNT}
+MAX_DISPUTE_ARBITRATIONS=${MAX_DISPUTE_ARBITRATIONS}
+DISPUTE_ARBITRATION_COUNT=${DISPUTE_ARBITRATION_COUNT}
+ESCALATE_TO_CHAIRMAN=${ESCALATE}
+REWORK_HISTORY="${UPDATED_HISTORY}"
+EOF
+
+if [[ "$EXIT_CODE" -eq 42 ]]; then
+  echo "BUDGET_EXHAUSTED: action=${ACTION} reworks=${GLOBAL_REWORK_COUNT}/${MAX_GLOBAL_REWORKS} disputes=${DISPUTE_ARBITRATION_COUNT}/${MAX_DISPUTE_ARBITRATIONS} -> ROUTE=ESCALATE_CHAIRMAN"
+  exit 42
+fi
+
+echo "BUDGET_OK: action=${ACTION} reworks=${GLOBAL_REWORK_COUNT}/${MAX_GLOBAL_REWORKS} disputes=${DISPUTE_ARBITRATION_COUNT}/${MAX_DISPUTE_ARBITRATIONS} -> ROUTE=CONTINUE"
