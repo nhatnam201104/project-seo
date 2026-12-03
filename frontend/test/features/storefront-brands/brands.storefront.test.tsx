@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -454,14 +454,21 @@ describe("Storefront Brand UI components & navigation entrypoints", () => {
     ).toHaveAttribute("href", "/brands");
   });
 
-  it("gắn liên kết BRANDS trên StorefrontHeader và Thương hiệu trên StorefrontFooter", () => {
+  it("gắn liên kết thương hiệu trong Mega Menu & Mobile Drawer của StorefrontHeader và trên StorefrontFooter", () => {
     const router = createMemoryRouter(
       [
         {
           path: "*",
           element: (
             <>
-              <StorefrontHeader user={null} />
+              <StorefrontHeader
+                user={null}
+                navData={{
+                  categories: [],
+                  brands: [sampleBrand],
+                  featuredProducts: [],
+                }}
+              />
               <StorefrontFooter />
             </>
           ),
@@ -471,13 +478,16 @@ describe("Storefront Brand UI components & navigation entrypoints", () => {
     );
 
     render(<RouterProvider router={router} />);
-    expect(screen.getByRole("link", { name: "BRANDS" })).toHaveAttribute(
+    fireEvent.mouseEnter(screen.getByTestId("sf-nav-gong-kinh"));
+    const megaMenu = screen.getByTestId("sf-mega-menu");
+    expect(within(megaMenu).getByRole("link", { name: "Ray-Ban" })).toHaveAttribute(
       "href",
-      "/brands",
+      "/brands/ray-ban",
     );
-    expect(screen.getByRole("link", { name: "Thương hiệu" })).toHaveAttribute(
-      "href",
-      "/brands",
-    );
+    expect(
+      within(screen.getByRole("contentinfo")).getByRole("link", {
+        name: "Thương hiệu",
+      }),
+    ).toHaveAttribute("href", "/brands");
   });
 });

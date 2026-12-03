@@ -26,7 +26,6 @@ export const STOREFRONT_PRODUCT_SORT_OPTIONS: ReadonlyArray<{
   { value: "minPrice,desc", label: "Giá cao → thấp" },
   { value: "name,asc", label: "Tên A → Z" },
   { value: "name,desc", label: "Tên Z → A" },
-  { value: "ratingAvg,desc", label: "Đánh giá cao nhất" },
 ];
 
 export const STOREFRONT_PRODUCT_GENDER_OPTIONS: ReadonlyArray<{
@@ -314,7 +313,12 @@ export function buildStorefrontProductsHref(
     overrides.maxPrice !== undefined ? overrides.maxPrice : query.maxPrice;
   const nextInStock =
     overrides.inStock !== undefined ? overrides.inStock : query.inStock;
-  const nextSort = overrides.sort !== undefined ? overrides.sort : query.sort;
+  const rawNextSort = overrides.sort !== undefined ? overrides.sort : query.sort;
+  const nextSort: StorefrontProductSort = ALLOWED_STOREFRONT_SORTS.has(
+    rawNextSort,
+  )
+    ? (rawNextSort as StorefrontProductSort)
+    : DEFAULT_STOREFRONT_PRODUCT_SORT;
   const nextPage = overrides.page !== undefined ? overrides.page : query.page;
   const nextSize = overrides.size !== undefined ? overrides.size : query.size;
 

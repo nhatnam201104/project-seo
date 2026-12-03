@@ -18,7 +18,7 @@ function renderWithRouter(element: ReactElement) {
 afterEach(cleanup);
 
 describe("application layout shells", () => {
-  it("renders the client shell with guest navigation", () => {
+  it("renders the client shell with 5-branch guest navigation", () => {
     renderWithRouter(
       <MainLayout
         variant="client"
@@ -30,10 +30,26 @@ describe("application layout shells", () => {
     );
 
     expect(screen.getByRole("banner")).toHaveClass("sf-header");
-    expect(screen.getByRole("link", { name: "LOGIN" })).toHaveAttribute("href", "/login");
-    expect(screen.getByRole("link", { name: "Giỏ hàng, 0 sản phẩm" })).toBeInTheDocument();
+    for (const label of ["Gọng kính", "Tròng kính", "Kính mát", "Phụ kiện", "About"]) {
+      expect(
+        screen.getByRole("link", { name: new RegExp(`^${label}$`, "i") }),
+      ).toBeInTheDocument();
+    }
+    expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+    expect(
+      screen.getByRole("link", { name: "Giỏ hàng, 0 sản phẩm" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("Danh sách sản phẩm");
     expect(screen.getByRole("contentinfo")).toHaveClass("sf-footer");
+    expect(
+      screen.getByRole("link", { name: "Chính sách đổi trả" }),
+    ).toHaveAttribute("href", "/policies/doi-tra");
+    expect(
+      screen.getByRole("link", { name: "Chính sách bảo mật" }),
+    ).toHaveAttribute("href", "/policies/bao-mat");
   });
 
   it("shows authenticated client actions and the admin destination", async () => {
@@ -50,13 +66,17 @@ describe("application layout shells", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /ACCOUNT/ }));
-    expect(screen.getByRole("link", { name: "Account overview" })).toHaveAttribute("href", "/account");
-    expect(screen.getByRole("link", { name: "Administration" })).toHaveAttribute("href", "/admin");
+    await user.click(screen.getByRole("button", { name: /Tài khoản \/ Account/ }));
+    expect(
+      screen.getByRole("link", { name: "Account overview" }),
+    ).toHaveAttribute("href", "/account");
+    expect(
+      screen.getByRole("link", { name: "Administration" }),
+    ).toHaveAttribute("href", "/admin");
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
-  it("opens the category menu, closes it with Escape, and focuses search", async () => {
+  it("opens the mega menu, closes it with Escape, and opens search", async () => {
     const user = userEvent.setup();
     renderWithRouter(
       <ClientHeader
@@ -64,8 +84,8 @@ describe("application layout shells", () => {
         categories={[
           {
             id: "11111111-1111-4111-8111-111111111111",
-            name: "Kính cận",
-            slug: "kinh-can",
+            name: "Gọng kính",
+            slug: "gong-kinh",
             parent_id: null,
             path: "/1/",
             depth: 1,
@@ -76,27 +96,49 @@ describe("application layout shells", () => {
             product_count: 5,
             created_at: "2026-12-01T00:00:00Z",
             updated_at: "2026-12-01T00:00:00Z",
-            children: [],
+            children: [
+              {
+                id: "22222222-2222-4222-8222-222222222222",
+                name: "Gọng kính tròn",
+                slug: "gong-kinh-tron",
+                parent_id: "11111111-1111-4111-8111-111111111111",
+                path: "/1/2/",
+                depth: 2,
+                image_url: null,
+                meta_title: null,
+                meta_description: null,
+                status: "ACTIVE",
+                product_count: 3,
+                created_at: "2026-12-01T00:00:00Z",
+                updated_at: "2026-12-01T00:00:00Z",
+                children: [],
+              },
+            ],
           },
         ]}
       />,
     );
 
-    const category = screen.getByRole("button", { name: "CATEGORY" });
-    await user.click(category);
-    expect(category).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("heading", { name: "Kính cận" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Kính cận" })).toHaveAttribute(
-      "href",
-      "/categories/kinh-can",
-    );
+    const gongKinhLink = screen.getByTestId("sf-nav-gong-kinh");
+    await user.hover(gongKinhLink);
+    expect(gongKinhLink).toHaveAttribute("aria-expanded", "true");
+    const megaMenu = screen.getByTestId("sf-mega-menu");
+    expect(megaMenu).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Gọng kính tròn" }),
+    ).toHaveAttribute("href", "/categories/gong-kinh-tron");
 
     await user.keyboard("{Escape}");
-    expect(category).toHaveAttribute("aria-expanded", "false");
+    expect(gongKinhLink).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("sf-mega-menu")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Tìm kiếm" }));
-    expect(screen.getByRole("dialog", { name: "Tìm kiếm sản phẩm" })).toBeInTheDocument();
-    expect(screen.getByRole("searchbox", { name: "SEARCH THE COLLECTION" })).toHaveFocus();
+    expect(
+      screen.getByRole("dialog", { name: "Tìm kiếm sản phẩm" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("searchbox", { name: "Tìm kiếm bộ sưu tập" }),
+    ).toHaveFocus();
   });
 
   it("renders the dedicated admin header and footer", () => {
@@ -111,11 +153,16 @@ describe("application layout shells", () => {
     );
 
     expect(screen.getByRole("banner")).toHaveClass("admin-header");
-    expect(screen.getByRole("navigation", { name: "Điều hướng quản trị" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Xem cửa hàng" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("button", { name: "Chuyển sang giao diện tối" })).toHaveTextContent(
-      "Giao diện sáng",
+    expect(
+      screen.getByRole("navigation", { name: "Điều hướng quản trị" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Xem cửa hàng" })).toHaveAttribute(
+      "href",
+      "/",
     );
+    expect(
+      screen.getByRole("button", { name: "Chuyển sang giao diện tối" }),
+    ).toHaveTextContent("Giao diện sáng");
     expect(screen.getByRole("contentinfo")).toHaveClass("admin-footer");
   });
 });

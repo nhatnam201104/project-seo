@@ -22,6 +22,7 @@ interface ProductCardProps {
   readonly initialSaved?: boolean;
   readonly showQuickAdd?: boolean;
   readonly showWishlist?: boolean;
+  readonly showSecondaryImage?: boolean;
 }
 
 function quickVariantLabel(
@@ -49,6 +50,7 @@ export function ProductCard({
   initialSaved = false,
   showQuickAdd = true,
   showWishlist = true,
+  showSecondaryImage = true,
 }: ProductCardProps) {
   const cart = useOptionalCart();
   const pushToast = useNotificationStore((s) => s.push);
@@ -80,6 +82,7 @@ export function ProductCard({
   const canShowPrimary =
     isValidProductImageUrl(primaryUrl) && !failedUrls[primaryUrl];
   const canShowSecondary =
+    showSecondaryImage &&
     !swatchLocked &&
     Boolean(secondaryUrl) &&
     secondaryUrl !== primaryUrl &&
@@ -200,6 +203,8 @@ export function ProductCard({
           className="plp-card__media-link"
           to={detailHref}
           aria-label={product.name}
+          draggable={false}
+          onDragStart={(event) => event.preventDefault()}
         >
           {canShowPrimary ? (
             <img
@@ -210,6 +215,8 @@ export function ProductCard({
               height={600}
               loading={eagerImage ? "eager" : "lazy"}
               fetchPriority={highPriorityImage ? "high" : undefined}
+              draggable={false}
+              onDragStart={(event) => event.preventDefault()}
               onError={() => markFailed(primaryUrl)}
             />
           ) : (
@@ -226,6 +233,8 @@ export function ProductCard({
               width={800}
               height={600}
               loading="lazy"
+              draggable={false}
+              onDragStart={(event) => event.preventDefault()}
               onError={() => markFailed(secondaryUrl)}
             />
           ) : null}

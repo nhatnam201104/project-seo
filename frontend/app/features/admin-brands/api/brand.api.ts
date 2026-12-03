@@ -15,6 +15,19 @@ export async function listBrands(
   return unwrapPage(res.data);
 }
 
+export async function listPublicBrands(
+  client: AxiosInstance,
+  params?: BrandListParams,
+  signal?: AbortSignal,
+): Promise<BrandItem[]> {
+  const page = await listBrands(
+    client,
+    { page: 0, size: 100, sort: "name,asc", ...params, status: "ACTIVE" },
+    signal,
+  );
+  return page.content.filter((brand) => brand.status === "ACTIVE");
+}
+
 export async function getBrandById(
   client: AxiosInstance,
   id: string,

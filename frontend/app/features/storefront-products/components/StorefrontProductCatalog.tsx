@@ -82,6 +82,7 @@ export function StorefrontProductCatalog({
         colors: string[];
         materials: string[];
         faceTags: string[];
+        lensOptions: string[];
         minPrice: number | null;
         maxPrice: number | null;
         inStock: boolean | null;

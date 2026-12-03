@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
-import { POLICY_PAGES } from "~/components/storefront/storefront-content";
+import { ALL_POLICY_PAGES } from "~/components/storefront/storefront-content";
 import { ErrorBoundary, loader } from "~/routes/policies.$slug";
 
 function load(slug: string) {
@@ -18,7 +18,11 @@ describe("policy route", () => {
   it("returns the policy that matches the slug", () => {
     const result = load("doi-tra");
 
-    expect(result.policy).toEqual({ slug: "doi-tra", title: "Chính sách đổi trả" });
+    expect(result.policy).toMatchObject({
+      slug: "doi-tra",
+      title: "Chính sách đổi trả",
+    });
+    expect(result.policy.sections?.length).toBeGreaterThan(0);
     expect(result.index).toBe(1);
   });
 
@@ -33,12 +37,12 @@ describe("policy route", () => {
     expect(thrown).toMatchObject({ init: { status: 404 } });
   });
 
-  it("renders a not-found page that links to every policy", () => {
+  it("renders a not-found page that links to every policy and service page", () => {
     const router = createMemoryRouter([{ path: "*", element: <ErrorBoundary /> }]);
     render(<RouterProvider router={router} />);
 
     expect(screen.getByRole("heading", { name: "Không tìm thấy chính sách" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Chính sách khác" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(POLICY_PAGES.length);
+    expect(within(nav).getAllByRole("link")).toHaveLength(ALL_POLICY_PAGES.length);
   });
 });

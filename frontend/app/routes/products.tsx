@@ -70,6 +70,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           query.materials.length > 0 ? query.materials.join(",") : undefined,
         faceTag:
           query.faceTags.length > 0 ? query.faceTags.join(",") : undefined,
+        lensOption:
+          query.lensOptions && query.lensOptions.length > 0
+            ? query.lensOptions.join(",")
+            : undefined,
         minPrice: query.minPrice ?? undefined,
         maxPrice: query.maxPrice ?? undefined,
         inStock: query.inStock ?? undefined,

@@ -67,6 +67,38 @@ public final class ProductSpecifications {
       StatusEnum status,
       boolean publicOnly,
       Long excludeProductId) {
+    return filter(
+        query,
+        categoryPathPrefix,
+        brandInternalIds,
+        minPrice,
+        maxPrice,
+        genders,
+        colorsLower,
+        materialsLower,
+        faceTagsLower,
+        null,
+        inStock,
+        status,
+        publicOnly,
+        excludeProductId);
+  }
+
+  public static Specification<Product> filter(
+      String query,
+      String categoryPathPrefix,
+      Collection<Long> brandInternalIds,
+      BigDecimal minPrice,
+      BigDecimal maxPrice,
+      Collection<String> genders,
+      Collection<String> colorsLower,
+      Collection<String> materialsLower,
+      Collection<String> faceTagsLower,
+      Collection<String> lensOptionsLower,
+      Boolean inStock,
+      StatusEnum status,
+      boolean publicOnly,
+      Long excludeProductId) {
     return (root, criteriaQuery, builder) -> {
       List<Predicate> predicates = new ArrayList<>();
       predicates.add(builder.isNull(root.get("deletedAt")));
@@ -127,8 +159,10 @@ public final class ProductSpecifications {
 
       boolean hasColors = colorsLower != null && !colorsLower.isEmpty();
       boolean hasMaterials = materialsLower != null && !materialsLower.isEmpty();
+      boolean hasLensOptions = lensOptionsLower != null && !lensOptionsLower.isEmpty();
 
-      if (criteriaQuery != null && (hasColors || hasMaterials || Boolean.TRUE.equals(inStock))) {
+      if (criteriaQuery != null
+          && (hasColors || hasMaterials || hasLensOptions || Boolean.TRUE.equals(inStock))) {
         Subquery<Long> variantFilterSubquery = criteriaQuery.subquery(Long.class);
         Root<ProductVariant> variant = variantFilterSubquery.from(ProductVariant.class);
         variantFilterSubquery.select(variant.<Long>get("id"));
@@ -140,6 +174,10 @@ public final class ProductSpecifications {
         }
         if (hasMaterials) {
           variantPredicates.add(builder.lower(variant.<String>get("material")).in(materialsLower));
+        }
+        if (hasLensOptions) {
+          variantPredicates.add(
+              builder.lower(builder.trim(variant.<String>get("lensOption"))).in(lensOptionsLower));
         }
         if (Boolean.TRUE.equals(inStock)) {
           variantPredicates.add(builder.greaterThan(variant.<Integer>get("stockQty"), 0));

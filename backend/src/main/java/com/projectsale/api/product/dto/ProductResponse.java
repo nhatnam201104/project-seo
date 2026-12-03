@@ -171,7 +171,20 @@ public final class ProductResponse {
       @JsonProperty("face_tags") List<ValueFacet> faceTags,
       List<ValueFacet> genders,
       @JsonProperty("price_range") PriceRangeFacet priceRange,
-      StockFacet stock) {
+      StockFacet stock,
+      @JsonProperty("lens_options") List<ValueFacet> lensOptions) {
+
+    public Facets(
+        List<CategoryFacet> categories,
+        List<BrandFacet> brands,
+        List<ValueFacet> colors,
+        List<ValueFacet> materials,
+        List<ValueFacet> faceTags,
+        List<ValueFacet> genders,
+        PriceRangeFacet priceRange,
+        StockFacet stock) {
+      this(categories, brands, colors, materials, faceTags, genders, priceRange, stock, List.of());
+    }
   }
 
   public record ReviewAuthor(
