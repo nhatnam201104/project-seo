@@ -268,7 +268,12 @@ check be-actuator-env   "BE /actuator/env không công khai" "$BACKEND_URL/actua
 
 # --- Frontend: SSR + SEO + bảo vệ route --------------------------------------------------
 check fe-healthz        "FE /healthz"                      "$FRONTEND_URL/healthz" 200 json-up
-check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc "contains:CART (0)"
+check fe-home           "FE / (SSR + SEO)"                 "$FRONTEND_URL/" 200 html-title html-desc "contains:Giỏ hàng (0)"
+check fe-policy-tu-van  "FE /policies/tu-van-chon-kinh (SSR + SEO)" "$FRONTEND_URL/policies/tu-van-chon-kinh" 200 html-title html-desc html-canonical html-single-h1
+check fe-policy-do-mat  "FE /policies/do-mat-mien-phi (SSR + SEO)" "$FRONTEND_URL/policies/do-mat-mien-phi" 200 html-title html-desc html-canonical html-single-h1
+check fe-policy-xuat-xu "FE /policies/minh-bach-xuat-xu (SSR + SEO)" "$FRONTEND_URL/policies/minh-bach-xuat-xu" 200 html-title html-desc html-canonical html-single-h1
+check fe-policy-tan-tam "FE /policies/dich-vu-tan-tam (SSR + SEO)" "$FRONTEND_URL/policies/dich-vu-tan-tam" 200 html-title html-desc html-canonical html-single-h1
+check fe-policy-404     "FE /policies/:slug không tồn tại trả 404" "$FRONTEND_URL/policies/__smoke-404__" 404
 check fe-cart           "FE /cart (SSR + noindex + no-store)" "$FRONTEND_URL/cart" 200 html-title html-desc html-noindex html-single-h1 header-contains:cache-control:no-store
 check fe-brands         "FE /brands (SSR + SEO)"           "$FRONTEND_URL/brands" 200 html-title html-desc html-canonical html-h1
 check fe-categories     "FE /categories (SSR + SEO)"       "$FRONTEND_URL/categories" 200 html-title html-desc html-canonical html-og-title html-single-h1

@@ -62,9 +62,9 @@
 }
 
 .sf-product .wl-container {
-  width: min(1320px, 100%);
+  width: min(1760px, 100%);
   margin: 0 auto;
-  padding-inline: clamp(16px, 3vw, 48px);
+  padding-inline: clamp(16px, 2.4vw, 44px);
 }
 
 .sf-product .wl-breadcrumb {

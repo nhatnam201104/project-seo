@@ -250,7 +250,6 @@ describe("Admin UI & Sidebar hotfix regressions", () => {
       "Thương hiệu",
       "Khuyến mãi",
       "Bài viết",
-      "Đánh giá",
       "Người dùng",
       "Tổng quan",
     ];

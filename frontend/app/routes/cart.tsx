@@ -85,7 +85,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       const publicApi = createPublicServerApi(request, context);
       const page = await listProducts(
         publicApi,
-        { page: 0, size: 4, sort: "ratingAvg,desc" },
+        { page: 0, size: 4, sort: "createdAt,desc" },
         request.signal,
       );
       recommendedProducts = page.content.slice(0, 4);
