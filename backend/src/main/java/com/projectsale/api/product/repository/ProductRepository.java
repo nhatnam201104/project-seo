@@ -41,6 +41,28 @@ public interface ProductRepository
     long getProductCount();
   }
 
+  interface BrandCategoryRow {
+    Long getBrandId();
+
+    Long getCategoryId();
+  }
+
+  interface BrandPreviewProductRow {
+    Long getBrandId();
+
+    String getProductPublicId();
+
+    String getSlug();
+
+    String getName();
+
+    String getPrimaryImageUrl();
+
+    BigDecimal getMinPrice();
+
+    Integer getInStock();
+  }
+
   interface BrandFacetRow {
     String getPublicId();
 
@@ -94,6 +116,98 @@ public interface ProductRepository
       """)
   List<BrandProductCount> countByBrandIdsAndStatus(
       @Param("brandIds") Collection<Long> brandIds, @Param("status") StatusEnum status);
+
+  @Query("""
+      select count(p.id)
+      from Product p
+      where p.brand.id = :brandId
+        and p.status = com.projectsale.enums.StatusEnum.ACTIVE
+        and p.deletedAt is null
+        and p.category.id in :visibleCategoryIds
+      """)
+  long countPublicProductsByBrandIdAndVisibleCategoryIds(
+      @Param("brandId") Long brandId,
+      @Param("visibleCategoryIds") Collection<Long> visibleCategoryIds);
+
+  @Query("""
+      select p.brand.id as brandId, count(p.id) as productCount
+      from Product p
+      where p.brand.id in :brandIds
+        and p.status = com.projectsale.enums.StatusEnum.ACTIVE
+        and p.deletedAt is null
+        and p.category.id in :visibleCategoryIds
+      group by p.brand.id
+      """)
+  List<BrandProductCount> countPublicProductsByBrandIdsAndVisibleCategoryIds(
+      @Param("brandIds") Collection<Long> brandIds,
+      @Param("visibleCategoryIds") Collection<Long> visibleCategoryIds);
+
+  @Query("""
+      select distinct p.brand.id as brandId, p.category.id as categoryId
+      from Product p
+      where p.brand.id in :brandIds
+        and p.status = com.projectsale.enums.StatusEnum.ACTIVE
+        and p.deletedAt is null
+        and p.category.id in :visibleCategoryIds
+      """)
+  List<BrandCategoryRow> findPublicBrandCategoryPairs(
+      @Param("brandIds") Collection<Long> brandIds,
+      @Param("visibleCategoryIds") Collection<Long> visibleCategoryIds);
+
+  @Query(value = """
+      SELECT
+        ranked.brand_id AS brandId,
+        ranked.public_id AS productPublicId,
+        ranked.slug AS slug,
+        ranked.name AS name,
+        COALESCE(
+          NULLIF(TRIM(ranked.thumbnail_url), ''),
+          (SELECT pi.url
+           FROM product_images pi
+           WHERE pi.product_id = ranked.id
+           ORDER BY pi.sort_order ASC, pi.id ASC
+           LIMIT 1)
+        ) AS primaryImageUrl,
+        COALESCE(
+          ranked.min_price,
+          (SELECT MIN(pv.price)
+           FROM product_variants pv
+           WHERE pv.product_id = ranked.id
+             AND pv.deleted_at IS NULL),
+          0
+        ) AS minPrice,
+        CASE WHEN EXISTS (
+          SELECT 1
+          FROM product_variants pv
+          WHERE pv.product_id = ranked.id
+            AND pv.deleted_at IS NULL
+            AND pv.stock_qty > 0
+        ) THEN 1 ELSE 0 END AS inStock
+      FROM (
+        SELECT
+          p.id,
+          p.brand_id,
+          p.public_id,
+          p.slug,
+          p.name,
+          p.thumbnail_url,
+          p.min_price,
+          ROW_NUMBER() OVER (
+            PARTITION BY p.brand_id
+            ORDER BY p.created_at DESC, p.id DESC
+          ) AS rn
+        FROM products p
+        WHERE p.brand_id IN (:brandIds)
+          AND p.status = 'ACTIVE'
+          AND p.deleted_at IS NULL
+          AND p.category_id IN (:visibleCategoryIds)
+      ) ranked
+      WHERE ranked.rn <= 3
+      ORDER BY ranked.brand_id ASC, ranked.rn ASC
+      """, nativeQuery = true)
+  List<BrandPreviewProductRow> findPublicPreviewProductsByBrandIds(
+      @Param("brandIds") Collection<Long> brandIds,
+      @Param("visibleCategoryIds") Collection<Long> visibleCategoryIds);
 
   interface CategoryProductCount {
     Long getCategoryId();

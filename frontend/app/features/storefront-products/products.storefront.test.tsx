@@ -570,7 +570,7 @@ describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Ad
     render(<Stub initialEntries={["/categories/gong-kinh"]} />);
 
     expect(
-      screen.getByRole("link", { name: "Xem sản phẩm Atelier Mira" }),
+      screen.getByRole("link", { name: /Xem toàn bộ trên cửa hàng/ }),
     ).toHaveAttribute("href", "/products?brand=atelier-mira");
     expect(
       screen.getByRole("link", { name: "Xem tất cả sản phẩm" }),
