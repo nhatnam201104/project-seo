@@ -48,6 +48,11 @@ const SCREENSHOT_WIDTHS = new Set([1440, 1920, 2560]);
 const ERROR_SHOT_WIDTHS = new Set([1920]);
 const VIDEO_WIDTH = 1920;
 const VIDEO_HOLD_MS = 1500;
+const HEADER_TAB_SLUGS = ["gong-kinh", "trong-kinh", "kinh-mat", "phu-kien-mat-kinh"] as const;
+const V3B_HERO_BG = "rgb(28, 32, 34)";
+const V3B_IMG_OPACITY_MIN = 0.65;
+const V3B_IMG_OPACITY_MAX = 0.8;
+const TRANSPARENT_BG = "rgba(0, 0, 0, 0)";
 
 function expectedColumns(width: number): number {
   if (width >= 2100) return 6;
@@ -87,6 +92,28 @@ async function assertPageLayout(page: Page, path: string) {
     brokenImages: layout.brokenImages.length,
     footerPinnedBottom: Number(((layout.footerBottom ?? 0) - layout.innerHeight).toFixed(2)),
   };
+}
+
+async function expectV3bHero(page: Page) {
+  const hero = await page.locator(".sf-cat-hero--split").evaluate((element) => {
+    const style = getComputedStyle(element);
+    const img = element.querySelector<HTMLImageElement>(".sf-cat-hero__media img");
+    return {
+      backgroundColor: style.backgroundColor,
+      borderTopWidth: style.borderTopWidth,
+      borderBottomWidth: style.borderBottomWidth,
+      imgOpacity: img ? Number(getComputedStyle(img).opacity) : null,
+      height: Number(element.getBoundingClientRect().height.toFixed(2)),
+    };
+  });
+  const context = JSON.stringify(hero);
+  expect(hero.backgroundColor, context).toBe(V3B_HERO_BG);
+  expect(hero.borderTopWidth, context).toBe("0px");
+  expect(hero.borderBottomWidth, context).toBe("0px");
+  expect(hero.imgOpacity, context).not.toBeNull();
+  expect(hero.imgOpacity ?? 1, context).toBeGreaterThanOrEqual(V3B_IMG_OPACITY_MIN);
+  expect(hero.imgOpacity ?? 1, context).toBeLessThanOrEqual(V3B_IMG_OPACITY_MAX);
+  return hero;
 }
 
 async function railMetrics(page: Page) {
@@ -182,7 +209,7 @@ test.describe("PR2 fluid 1280–2560 storefront, category chips, account balance
     const heights = heroes.map((hero) => hero.height);
     const heroDelta = Math.max(Math.max(...widths) - Math.min(...widths), Math.max(...heights) - Math.min(...heights));
     expect(heroDelta).toBeLessThanOrEqual(HERO_TOLERANCE_PX);
-    heroes.forEach((hero) => expect(Math.abs(hero.width / hero.height - 16 / 9)).toBeLessThan(0.02));
+    await expectV3bHero(page);
 
     await gotoHydrated(page, "/categories/gong-kinh");
     const fold = await page.locator(".plp-card").first().evaluate((card) => ({
@@ -222,6 +249,76 @@ test.describe("PR2 fluid 1280–2560 storefront, category chips, account balance
       heroHeight: Number(heroHeight.toFixed(2)),
       aboveFold: fold,
       chip: { label: chipLabel, totalBefore, totalAfter, cardsAfter },
+    });
+    expect(errors).toEqual({ console: [], page: [] });
+  });
+
+  test("v3B: hero height locked across the 4 header tabs, borderless mega menu cards, no outline ring after nav click", async ({
+    page,
+  }, testInfo: TestInfo) => {
+    const errors = trackErrors(page);
+    const tabs: Array<{ slug: string; height: number; width: number }> = [];
+
+    await gotoHydrated(page, `/categories/${HEADER_TAB_SLUGS[0]}`);
+    for (const slug of HEADER_TAB_SLUGS) {
+      const navLink = page.getByTestId(`sf-nav-${slug}`);
+      await navLink.click();
+      await expect(page).toHaveURL((url) => url.pathname === `/categories/${slug}`);
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByTestId("category-hero")).toHaveAttribute("data-hero-layout", "split");
+      const hero = await expectV3bHero(page);
+      const width = Number(
+        ((await page.getByTestId("category-hero").boundingBox())?.width ?? 0).toFixed(2),
+      );
+      tabs.push({ slug, height: hero.height, width });
+      const ring = await navLink.evaluate((link) => ({
+        outlineStyle: getComputedStyle(link).outlineStyle,
+        boxShadow: getComputedStyle(link).boxShadow,
+      }));
+      expect(ring.outlineStyle, `${slug} ${JSON.stringify(ring)}`).toBe("none");
+      expect(ring.boxShadow, `${slug} ${JSON.stringify(ring)}`).toBe("none");
+      await captureEvidence(page, `v3b-${slug}`, SCREENSHOT_WIDTHS);
+    }
+    const heights = tabs.map((tab) => tab.height);
+    const widths = tabs.map((tab) => tab.width);
+    const tabDelta = Math.max(
+      Math.max(...heights) - Math.min(...heights),
+      Math.max(...widths) - Math.min(...widths),
+    );
+    expect(tabDelta, JSON.stringify(tabs)).toBeLessThanOrEqual(HERO_TOLERANCE_PX);
+
+    const megaCards: Record<string, unknown> = {};
+    for (const slug of ["gong-kinh", "phu-kien-mat-kinh"] as const) {
+      await page.getByTestId(`sf-nav-${slug}`).hover();
+      const megaMenu = page.getByTestId("sf-mega-menu");
+      await expect(megaMenu).toBeVisible();
+      const cards = megaMenu.locator(".sf-mega-menu__product");
+      await expect(cards.first()).toBeVisible();
+      const styles = await cards.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const style = getComputedStyle(node);
+          return {
+            borderTopWidth: style.borderTopWidth,
+            backgroundColor: style.backgroundColor,
+            boxShadow: style.boxShadow,
+          };
+        }),
+      );
+      expect(styles.length).toBeGreaterThan(0);
+      styles.forEach((style) => {
+        expect(style.borderTopWidth, JSON.stringify(style)).toBe("0px");
+        expect(style.backgroundColor, JSON.stringify(style)).toBe(TRANSPARENT_BG);
+        expect(style.boxShadow, JSON.stringify(style)).toBe("none");
+      });
+      megaCards[slug] = styles;
+      await captureEvidence(page, `v3b-mega-${slug}`, SCREENSHOT_WIDTHS);
+    }
+
+    writeEvidenceJson(`v3b-${testInfo.project.name}.json`, {
+      viewport: viewportName(page),
+      tabs,
+      tabDelta: Number(tabDelta.toFixed(2)),
+      megaCards,
     });
     expect(errors).toEqual({ console: [], page: [] });
   });
