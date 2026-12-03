@@ -16,6 +16,24 @@ vi.hoisted(() => {
   process.env.SESSION_SECRET = "test-session-secret-at-least-32-characters";
 });
 
+if (typeof window !== "undefined" && typeof window.PointerEvent === "undefined") {
+  class JsdomPointerEvent extends MouseEvent {
+    readonly pointerId: number;
+    readonly pointerType: string;
+
+    constructor(type: string, params: PointerEventInit = {}) {
+      super(type, params);
+      this.pointerId = params.pointerId ?? 0;
+      this.pointerType = params.pointerType ?? "mouse";
+    }
+  }
+  Object.defineProperty(window, "PointerEvent", {
+    configurable: true,
+    writable: true,
+    value: JsdomPointerEvent,
+  });
+}
+
 const categoryApi = vi.hoisted(() => ({
   getCategoryTree: vi.fn(),
 }));
@@ -320,6 +338,16 @@ const SAMPLE_PRODUCTS: ProductListItem[] = [
         sku: "LGT-1",
         color: "Bạc",
         size: "50□20",
+        material: "Beta-Titanium",
+        lens_option: "Chỉ gọng",
+        price: 1_890_000,
+        in_stock: true,
+      },
+      {
+        id: "v-light-2",
+        sku: "LGT-2",
+        color: "Bạc",
+        size: "52□20",
         material: "Beta-Titanium",
         lens_option: "Chỉ gọng",
         price: 1_890_000,

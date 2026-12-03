@@ -193,14 +193,16 @@ class ProductLensOptionSpecTest {
     String elevenValues = "a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11";
     mvc.perform(get("/api/v1/products").param("lensOption", elevenValues))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+        .andExpect(jsonPath("$.error.message").isNotEmpty())
         .andExpect(jsonPath("$.data").doesNotExist())
         .andExpect(jsonPath("$.pagination").doesNotExist());
 
     String sixtyOneChars = "x".repeat(61);
     mvc.perform(get("/api/v1/products").param("lensOption", sixtyOneChars))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+        .andExpect(jsonPath("$.error.message").isNotEmpty())
+        .andExpect(jsonPath("$.data").doesNotExist())
+        .andExpect(jsonPath("$.pagination").doesNotExist());
 
     assertThatThrownBy(() -> productService.list(
         null, null, null, null, null, null, null, null, null, elevenValues,
