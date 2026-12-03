@@ -55,6 +55,7 @@ public class ProductController {
         color,
         material,
         faceTag,
+        lensOption,
         inStock,
         status,
         sort,

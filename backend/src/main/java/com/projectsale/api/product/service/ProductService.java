@@ -151,13 +151,27 @@ public class ProductService {
       String colorParam,
       String materialParam,
       String faceTagParam,
-      String lensOptionParam,
       Boolean inStock,
       String statusParam,
       String sortParam,
       int page,
       int size) {
-    throw new UnsupportedOperationException("NOT_IMPLEMENTED");
+    return list(
+        query,
+        categoryParam,
+        brandParam,
+        minPrice,
+        maxPrice,
+        genderParam,
+        colorParam,
+        materialParam,
+        faceTagParam,
+        null,
+        inStock,
+        statusParam,
+        sortParam,
+        page,
+        size);
   }
 
   @Transactional(readOnly = true)
@@ -171,6 +185,7 @@ public class ProductService {
       String colorParam,
       String materialParam,
       String faceTagParam,
+      String lensOptionParam,
       Boolean inStock,
       String statusParam,
       String sortParam,
@@ -186,6 +201,8 @@ public class ProductService {
         materialParam, MAX_COLOR_OR_MATERIAL_LENGTH, "Chất liệu lọc");
     List<String> normalizedFaceTags = normalizeMultiFilterValues(
         faceTagParam, MAX_FACE_TAG_LENGTH, "Thẻ dáng mặt lọc");
+    List<String> normalizedLensOptions = normalizeMultiFilterValues(
+        lensOptionParam, MAX_COLOR_OR_MATERIAL_LENGTH, "Tùy chọn tròng lọc");
     List<String> brandTokens = parseCommaTokens(brandParam, "Thương hiệu lọc");
     Sort sort = resolveSort(sortParam);
     boolean admin = isAdmin();
@@ -230,9 +247,11 @@ public class ProductService {
             normalizedColors,
             normalizedMaterials,
             normalizedFaceTags,
+            normalizedLensOptions,
             inStock,
             effectiveStatus,
-            !admin),
+            !admin,
+            null),
         pageable);
 
     if (productPage.isEmpty()) {
@@ -305,6 +324,8 @@ public class ProductService {
         productRepository.findPublicMaterialFacets(visibleCategoryIds));
     List<ProductResponse.ValueFacet> faceTagFacets = mapValueFacets(
         productRepository.findPublicFaceTagFacets(visibleCategoryIds));
+    List<ProductResponse.ValueFacet> lensOptionFacets = mapValueFacets(
+        productRepository.findPublicLensOptionFacets(visibleCategoryIds));
 
     Map<String, Long> genderCounts = new HashMap<>();
     for (ProductRepository.ValueFacetRow row :
@@ -345,7 +366,8 @@ public class ProductService {
         faceTagFacets,
         List.copyOf(genderFacets),
         new ProductResponse.PriceRangeFacet(minPrice, maxPrice),
-        new ProductResponse.StockFacet(inStockCount, outOfStockCount));
+        new ProductResponse.StockFacet(inStockCount, outOfStockCount),
+        lensOptionFacets);
   }
 
   @Transactional(readOnly = true)

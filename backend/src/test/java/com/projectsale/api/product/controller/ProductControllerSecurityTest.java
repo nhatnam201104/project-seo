@@ -124,7 +124,7 @@ class ProductControllerSecurityTest {
     ProductResponse.Detail publicDetail = sampleDetail(id, null);
 
     when(productService.list(
-        null, null, null, null, null, null, null, null, null, null, null, null, 0, 20))
+        null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20))
         .thenReturn(new PageImpl<>(List.of(publicItem), PageRequest.of(0, 20), 1));
     when(productService.getBySlug("gong-kinh-tron-acetate-titanium")).thenReturn(publicDetail);
     when(productService.getById(id)).thenReturn(publicDetail);
@@ -189,6 +189,7 @@ class ProductControllerSecurityTest {
         "Đen hổ phách",
         "Acetate",
         "Mặt tròn",
+        "Lọc ánh sáng xanh",
         Boolean.TRUE,
         null,
         "minPrice,asc",
@@ -206,6 +207,7 @@ class ProductControllerSecurityTest {
             .param("color", "Đen hổ phách")
             .param("material", "Acetate")
             .param("faceTag", "Mặt tròn")
+            .param("lensOption", "Lọc ánh sáng xanh")
             .param("inStock", "true")
             .param("sort", "minPrice,asc")
             .param("page", "1")
@@ -224,7 +226,8 @@ class ProductControllerSecurityTest {
         List.of(new ProductResponse.ValueFacet("Mặt tròn", 8L)),
         List.of(new ProductResponse.ValueFacet("UNISEX", 12L)),
         new ProductResponse.PriceRangeFacet(490000L, 3290000L),
-        new ProductResponse.StockFacet(17L, 1L));
+        new ProductResponse.StockFacet(17L, 1L),
+        List.of(new ProductResponse.ValueFacet("Lọc ánh sáng xanh", 3L)));
     when(productService.getFacets()).thenReturn(facets);
 
     mvc.perform(get("/api/v1/products/facets"))
@@ -238,7 +241,9 @@ class ProductControllerSecurityTest {
         .andExpect(jsonPath("$.data.genders[0].value").value("UNISEX"))
         .andExpect(jsonPath("$.data.price_range.min").value(490000))
         .andExpect(jsonPath("$.data.stock.in_stock_count").value(17))
-        .andExpect(jsonPath("$.data.stock.out_of_stock_count").value(1));
+        .andExpect(jsonPath("$.data.stock.out_of_stock_count").value(1))
+        .andExpect(jsonPath("$.data.lens_options[0].value").value("Lọc ánh sáng xanh"))
+        .andExpect(jsonPath("$.data.lens_options[0].count").value(3));
 
     when(productService.getRelated("gong-kinh-tron-acetate-titanium", 4))
         .thenReturn(List.of(relatedItem));
