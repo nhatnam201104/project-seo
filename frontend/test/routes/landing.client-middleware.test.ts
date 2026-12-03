@@ -30,7 +30,7 @@ import * as landingModule from "~/routes/landing";
 const ROUTES_DIR = resolve(__dirname, "../../app/routes");
 const MIDDLEWARE_EXPORTS = ["clientMiddleware", "middleware"] as const;
 const FUNCTION_MIDDLEWARE_EXPORT =
-  /export\s+(?:async\s+)?function\s+(?:clientMiddleware|middleware)\b/;
+  /export\s+(?:(?:async\s+)?function\s+(?:clientMiddleware|middleware)\b|(?:const|let|var)\s+(?:clientMiddleware|middleware)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|[A-Za-z_$][\w$]*\s*=>))/;
 
 describe("landing route middleware contract", () => {
   it("does not export clientMiddleware/middleware as a function (React Router expects an array)", () => {
@@ -42,6 +42,27 @@ describe("landing route middleware contract", () => {
       expect(typeof value).not.toBe("function");
       expect(Array.isArray(value)).toBe(true);
     }
+  });
+
+  it.each([
+    "export function clientMiddleware() {}",
+    "export async function middleware() {}",
+    "export const clientMiddleware = () => {};",
+    "export const clientMiddleware = async ({ request }, next) => next();",
+    "export const middleware = function () {};",
+    "export const middleware: Route.MiddlewareFunction = async (args) => args;",
+    "export let middleware = (args) => args;",
+    "export const clientMiddleware = ctx => ctx;",
+  ])("flags function-shaped middleware export: %s", (source) => {
+    expect(FUNCTION_MIDDLEWARE_EXPORT.test(source)).toBe(true);
+  });
+
+  it.each([
+    "export const clientMiddleware = [timingMiddleware];",
+    "export const middleware: Route.MiddlewareFunction[] = [authMiddleware];",
+    "export const clientMiddlewareTimeout = 500;",
+  ])("allows array-shaped middleware export: %s", (source) => {
+    expect(FUNCTION_MIDDLEWARE_EXPORT.test(source)).toBe(false);
   });
 
   it("no route module declares middleware as a function export", () => {

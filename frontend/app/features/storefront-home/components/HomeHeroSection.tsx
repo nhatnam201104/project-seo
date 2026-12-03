@@ -26,7 +26,6 @@ export function HomeHeroSection() {
             draggable={false}
           />
           <div className="home-hero__content">
-            <p className="home-hero__eyebrow">{HOME_MAIN_BANNER.eyebrow}</p>
             <h1 id="home-hero-heading">{HOME_MAIN_BANNER.title}</h1>
             <p className="home-hero__desc">{HOME_MAIN_BANNER.description}</p>
             <Link
@@ -56,7 +55,6 @@ export function HomeHeroSection() {
                 draggable={false}
               />
               <div className="home-hero__sub-body">
-                <small>{banner.eyebrow}</small>
                 <h2>{banner.title}</h2>
                 <p>{banner.description}</p>
                 <span className="home-hero__sub-link">

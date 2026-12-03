@@ -639,6 +639,20 @@
   line-height: 1.65;
 }
 
+.sf-brands__state[role="alert"] {
+  border: 1px solid var(--sf-danger-border, #e5a3a3);
+  border-left: 3px solid var(--sf-danger, #c62828);
+  border-radius: 8px;
+  background: var(--sf-danger-bg, #fef2f2);
+}
+
+.sf-brands__state[role="alert"] h1,
+.sf-brands__state[role="alert"] h2,
+.sf-brands__state[role="alert"] h3 {
+  color: var(--sf-danger, #c62828);
+  font-weight: 600;
+}
+
 .sf-brands__pagination {
   display: flex;
   flex-wrap: wrap;

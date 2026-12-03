@@ -9,39 +9,36 @@ export function HomeServicesSection() {
       aria-labelledby="home-services-heading"
     >
       <div className="home-container">
-        <div className="home-services__head">
-          <p className="home-eyebrow">Chăm sóc thị lực toàn diện</p>
+        <div className="home-section__head home-section__head--bare">
           <h2 id="home-services-heading" className="home-title">
-            Không chỉ là một chiếc kính, mà là sự thoải mái trong từng ánh nhìn.
+            Chăm sóc thị lực minh bạch tại cửa hàng
           </h2>
         </div>
 
-        <div className="home-services__grid">
+        <div className="home-services__strip">
           {HOME_SERVICES.map((service) => (
             <Link
               key={service.slug}
               to={service.href}
-              className="home-service-card"
+              className="home-service-item"
               data-testid={service.testId}
             >
-              <div className="home-service-card__media home-media-shimmer">
+              <div className="home-service-item__media home-media-shimmer">
                 <img
                   src={service.imageUrl}
                   alt={service.imageAlt}
                   width={800}
-                  height={600}
+                  height={500}
                   loading="lazy"
                   decoding="async"
                   draggable={false}
                 />
               </div>
-              <div className="home-service-card__body">
-                <h3>{service.title}</h3>
-                <p>{service.summary}</p>
-                <span className="home-service-card__more">
-                  Tìm hiểu thêm <span aria-hidden="true">→</span>
-                </span>
-              </div>
+              <h3>{service.title}</h3>
+              <p>{service.summary}</p>
+              <span className="home-service-item__more">
+                Xem chi tiết <span aria-hidden="true">→</span>
+              </span>
             </Link>
           ))}
         </div>

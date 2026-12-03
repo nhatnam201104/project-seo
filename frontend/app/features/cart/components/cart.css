@@ -9,8 +9,8 @@
   --cart-muted: #5c5b57;
   --cart-warn-text: #9a5b13;
   --cart-warn-bg: #fef7ec;
-  --cart-danger: #b42318;
-  --cart-danger-bg: #fef2f2;
+  --cart-danger: var(--sf-danger, #c62828);
+  --cart-danger-bg: var(--sf-danger-bg, #fef2f2);
   --cart-success: #166534;
   --cart-success-bg: #f0fdf4;
   --cart-shadow-sheet: 0 12px 32px rgba(20, 20, 19, 0.06);
@@ -144,16 +144,24 @@
 
 .sf-cart-error-banner {
   margin-top: 20px;
-  padding: 12px 16px;
-  border-radius: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--sf-danger-border, #e5a3a3);
+  border-left: 3px solid var(--cart-danger);
+  border-radius: 8px;
   background: var(--cart-danger-bg);
   color: var(--cart-danger);
+  font-weight: 600;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   font-size: 0.875rem;
+}
+
+.sf-cart-error-banner > span {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .sf-cart-layout {
@@ -545,8 +553,10 @@
   background: var(--cart-surface-elevated);
 }
 
-.sf-promo-form input.is-error {
+.sf-promo-form input.is-error,
+.sf-promo-form input[aria-invalid="true"] {
   border-color: var(--cart-danger);
+  box-shadow: inset 0 -2px 0 var(--cart-danger);
 }
 
 .sf-promo-chip {
@@ -588,6 +598,7 @@
   margin: 0;
   color: var(--cart-danger);
   font-size: 0.8rem;
+  font-weight: 600;
   line-height: 1.4;
 }
 

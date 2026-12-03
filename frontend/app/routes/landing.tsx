@@ -14,6 +14,7 @@ import { useOptionalCart } from "~/features/cart/context/CartProvider";
 import { resolveRequestOrigin } from "~/features/storefront-brands/lib/storefront-brand-query";
 import { HomePage } from "~/features/storefront-home/components/HomePage";
 import { buildCuratedGroups } from "~/features/storefront-home/lib/curated-groups";
+import { HOME_FEATURED_LIMIT } from "~/features/storefront-home/lib/homepage-content";
 import type {
   HomeFeaturedTabKey,
   HomePageLoaderData,
@@ -69,7 +70,7 @@ function filterProductsForBranch(
   const branchSlugs = collectCategoryBranchSlugs(categories, branchSlug);
   return products
     .filter((item) => branchSlugs.has(item.category?.slug ?? ""))
-    .slice(0, 8);
+    .slice(0, HOME_FEATURED_LIMIT);
 }
 
 export async function loader({
@@ -132,14 +133,14 @@ export async function loader({
     BRANCH_SLUGS.map((slug) =>
       productApi.listProducts(
         api,
-        { category: slug, page: 0, size: 8, sort: "createdAt,desc" },
+        { category: slug, page: 0, size: HOME_FEATURED_LIMIT, sort: "createdAt,desc" },
         signal,
       ),
     ),
   );
 
   const featuredByTab: Record<HomeFeaturedTabKey, readonly ProductListItem[]> = {
-    all: allProducts.slice(0, 8),
+    all: allProducts.slice(0, HOME_FEATURED_LIMIT),
     "gong-kinh": [],
     "trong-kinh": [],
     "kinh-mat": [],
@@ -153,7 +154,7 @@ export async function loader({
       Array.isArray(result.value?.content) &&
       result.value.content.length > 0
     ) {
-      featuredByTab[slug] = result.value.content.slice(0, 8);
+      featuredByTab[slug] = result.value.content.slice(0, HOME_FEATURED_LIMIT);
     } else {
       featuredByTab[slug] = filterProductsForBranch(
         allProducts,

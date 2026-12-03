@@ -1,9 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { data, Link, useLocation, useSearchParams } from "react-router";
 import type { Route } from "./+types/account";
 import { requireUser } from "~/lib/auth.server";
 import { isEndpointMissing } from "~/lib/action-error.server";
 import { AccountShell, PageHeading } from "~/components/store/AccountShell";
+import {
+  AccountLedger,
+  DefaultAddressBlock,
+  ProfileInfoBlock,
+  RecentOrdersBlock,
+  SavedPreviewBlock,
+  SecurityBlock,
+} from "~/components/store/AccountOverview";
 import * as addressApi from "~/features/address/api/address.api";
 import type { Address } from "~/features/address/api/address.types";
 import * as cartApi from "~/features/cart/api/cart.api";
@@ -12,6 +20,15 @@ import { SavedForLaterSection } from "~/features/cart/components/SavedForLaterSe
 import { useOptionalCart } from "~/features/cart/context/CartProvider";
 
 type AccountTab = "overview" | "orders" | "saved";
+
+type SavedState = {
+  readonly source: readonly SavedItem[];
+  readonly items: readonly SavedItem[];
+};
+
+const subscribeNoop = () => () => {};
+const readIsClient = () => true;
+const readIsServer = () => false;
 
 function parseAccountTab(value: string | null): AccountTab {
   if (value === "orders" || value === "saved") {
@@ -73,20 +90,21 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export default function Account({ loaderData }: Route.ComponentProps) {
-  const { me, defaultAddress, addressCount, savedItems: initialSavedItems } = loaderData;
+  const { me, defaultAddress, addressCount, savedItems: loaderSavedItems } = loaderData;
   const cart = useOptionalCart();
-  const hydrateSavedItems = cart?.hydrateSavedItems;
-  const [localSavedItems, setLocalSavedItems] = useState<SavedItem[]>(
-    () => initialSavedItems ?? [],
-  );
+  const [savedState, setSavedState] = useState<SavedState>(() => ({
+    source: loaderSavedItems,
+    items: loaderSavedItems,
+  }));
+  if (savedState.source !== loaderSavedItems) {
+    setSavedState({ source: loaderSavedItems, items: loaderSavedItems });
+  }
+  const savedItems =
+    savedState.source === loaderSavedItems ? savedState.items : loaderSavedItems;
 
-  useEffect(() => {
-    const nextSaved = initialSavedItems ?? [];
-    setLocalSavedItems(nextSaved);
-    hydrateSavedItems?.(nextSaved);
-  }, [initialSavedItems, hydrateSavedItems]);
-
-  const savedItems = cart?.savedItems ?? localSavedItems;
+  const updateSavedItems = (next: (current: readonly SavedItem[]) => readonly SavedItem[]) => {
+    setSavedState((prev) => ({ ...prev, items: next(prev.items) }));
+  };
 
   const handleMoveToCart = async (
     productId: string,
@@ -94,44 +112,31 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   ) => {
     if (!cart) return;
     const res = await cart.moveSavedToCart(productId, variantId);
-    if (res.ok) {
-      if (res.savedItems) {
-        setLocalSavedItems(res.savedItems);
-      } else {
-        setLocalSavedItems((current) =>
-          current.filter((item) => item.product_id !== productId),
-        );
-      }
-    }
+    if (!res.ok) return;
+    const serverSaved = res.savedItems;
+    updateSavedItems((current) =>
+      serverSaved ?? current.filter((item) => item.product_id !== productId),
+    );
   };
 
   const handleRemoveSaved = async (productId: string) => {
     if (!cart) return;
     const res = await cart.removeSavedItem(productId);
-    if (res.ok) {
-      setLocalSavedItems((current) =>
-        current.filter((item) => item.product_id !== productId),
-      );
-    }
+    if (!res.ok) return;
+    updateSavedItems((current) => current.filter((item) => item.product_id !== productId));
   };
 
   const firstName = me.full_name?.trim().split(/\s+/).at(-1) ?? me.email.split("@")[0] ?? "bạn";
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const location = useLocation();
-  const activeTab = parseAccountTab(searchParams.get("tab"));
-
-  useEffect(() => {
-    if (searchParams.get("tab")) return;
-    const hashTab = location.hash.replace(/^#/, "");
-    if (hashTab === "saved" || hashTab === "orders") {
-      setSearchParams({ tab: hashTab }, { replace: true, preventScrollReset: true });
-    }
-  }, [location.hash, searchParams, setSearchParams]);
+  const isClient = useSyncExternalStore(subscribeNoop, readIsClient, readIsServer);
+  const hashTab = isClient ? location.hash.replace(/^#/, "") : "";
+  const activeTab = parseAccountTab(searchParams.get("tab") ?? hashTab);
 
   const headingByTab: Record<AccountTab, { title: string; lead: string }> = {
     overview: {
       title: `Xin chào, ${firstName}.`,
-      lead: "Quản lý đơn hàng, địa chỉ và thông tin tài khoản.",
+      lead: "Theo dõi đơn hàng, mẫu kính đã lưu và thông tin giao nhận của bạn.",
     },
     orders: {
       title: "Đơn hàng",
@@ -147,9 +152,19 @@ export default function Account({ loaderData }: Route.ComponentProps) {
 
   return (
     <AccountShell active={activeTab}>
-      <PageHeading title={heading.title} lead={heading.lead} />
+      <PageHeading
+        title={heading.title}
+        lead={heading.lead}
+        action={
+          activeTab === "overview" ? (
+            <Link className="sp-btn sp-btn--sm sp-btn--ghost" to="/products">
+              Tiếp tục xem kính →
+            </Link>
+          ) : undefined
+        }
+      />
 
-      <div className="sp-overview">
+      <div className={activeTab === "overview" ? "sp-overview sp-overview--home" : "sp-overview"}>
         {activeTab === "saved" ? (
           <SavedForLaterSection
             items={savedItems}
@@ -165,49 +180,22 @@ export default function Account({ loaderData }: Route.ComponentProps) {
           <OrdersPanel heading="Đơn hàng của bạn" />
         ) : (
           <>
-            <div className="sp-stats">
-              <Link to="/account?tab=orders" preventScrollReset><b>0</b><span>Đơn hàng</span><em>Xem đơn hàng →</em></Link>
-              <Link to="/account?tab=saved" preventScrollReset><b>{savedItems.length}</b><span>Đã lưu</span><em>Xem đã lưu →</em></Link>
-              <Link to="/account/addresses"><b>{addressCount}</b><span>Địa chỉ</span><em>Quản lý địa chỉ →</em></Link>
+            <AccountLedger
+              orderCount={0}
+              savedCount={savedItems.length}
+              addressCount={addressCount}
+            />
+            <div className="acct-workbench" data-testid="account-workbench">
+              <div className="acct-col" data-testid="account-col-main">
+                <RecentOrdersBlock />
+                <SavedPreviewBlock items={savedItems} />
+              </div>
+              <aside className="acct-side" aria-label="Thông tin tài khoản" data-testid="account-col-side">
+                <ProfileInfoBlock me={me} />
+                <DefaultAddressBlock address={defaultAddress} />
+                <SecurityBlock />
+              </aside>
             </div>
-
-            <div className="sp-panels">
-              <section className="sp-panel" aria-labelledby="profile-panel">
-                <h2 id="profile-panel">Thông tin cá nhân</h2>
-                <div className="sp-panel__body">
-                  <p className="sp-panel__name">{me.full_name ?? "Chưa cập nhật tên"}</p>
-                  <p>{me.email}</p>
-                  <p>{me.phone ?? "Chưa cung cấp số điện thoại"}</p>
-                </div>
-                <div className="sp-panel__actions">
-                  <Link className="sp-btn sp-btn--sm" to="/account/profile">Sửa hồ sơ</Link>
-                  <Link className="sp-btn sp-btn--sm sp-btn--ghost" to="/account/profile#password">Đổi mật khẩu</Link>
-                </div>
-              </section>
-
-              <section className="sp-panel" aria-labelledby="address-panel">
-                <h2 id="address-panel">Địa chỉ mặc định</h2>
-                {defaultAddress ? (
-                  <address className="sp-panel__body">
-                    <p className="sp-panel__name">{defaultAddress.receiver_name}</p>
-                    <p>{defaultAddress.receiver_phone}</p>
-                    <p className="sp-panel__lines">
-                      {[defaultAddress.line, defaultAddress.ward, defaultAddress.district, defaultAddress.city]
-                        .filter(Boolean)
-                        .map((part) => <span key={part}>{part}</span>)}
-                    </p>
-                  </address>
-                ) : (
-                  <p>Bạn chưa lưu địa chỉ giao hàng nào.</p>
-                )}
-                <div className="sp-panel__actions">
-                  <Link className="sp-more" to="/account/addresses">Quản lý địa chỉ →</Link>
-                  {defaultAddress ? null : <Link className="sp-btn sp-btn--sm" to="/account/addresses/new">Thêm địa chỉ</Link>}
-                </div>
-              </section>
-            </div>
-
-            <OrdersPanel heading="Đơn hàng gần đây" />
           </>
         )}
       </div>

@@ -1,10 +1,15 @@
-import { useEffect } from "react";
-import { data, Form, useNavigation } from "react-router";
+import { useState } from "react";
+import { data, Form, Link, useNavigation } from "react-router";
 import type { Route } from "./+types/account.profile";
 import { requireUser } from "~/lib/auth.server";
 import { actionErrorMessage, isEndpointMissing } from "~/lib/action-error.server";
 import { AccountShell, PageHeading } from "~/components/store/AccountShell";
+import { StatusNotice } from "~/components/store/StatusNotice";
 import { UnderlineField } from "~/components/store/UnderlineField";
+import * as addressApi from "~/features/address/api/address.api";
+import type { Address } from "~/features/address/api/address.types";
+import { fullAddress } from "~/features/address/lib/format";
+import * as cartApi from "~/features/cart/api/cart.api";
 import * as profileApi from "~/features/profile/api/profile.api";
 import type { Gender, Profile } from "~/features/profile/api/profile.types";
 import {
@@ -15,33 +20,49 @@ import {
   validateAvatar,
   PASSWORD_MIN,
 } from "~/features/profile/validation/profile.schema";
-import { useNotificationStore } from "~/stores";
 import { validationErrors } from "~/features/auth/validation/auth.schema";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Chỉnh sửa hồ sơ — ProjectSale" }];
+  return [{ title: "Hồ sơ & Bảo mật — ProjectSale" }];
 }
 
 type Intent = "profile" | "password" | "avatar";
 type ActionData = { intent: Intent; ok?: boolean; error?: string; fieldErrors: Record<string, string> };
 
-export async function loader({ request, context }: Route.LoaderArgs) {
-  const auth = await requireUser(request, context);
-  let profile: Profile;
-  let unavailable = false;
+async function loadProfile(
+  auth: Awaited<ReturnType<typeof requireUser>>,
+  signal: AbortSignal,
+): Promise<{ profile: Profile; unavailable: boolean }> {
   try {
-    profile = await profileApi.getProfile(auth.client, request.signal);
+    return { profile: await profileApi.getProfile(auth.client, signal), unavailable: false };
   } catch (error) {
     if (!isEndpointMissing(error)) throw error;
-    // Backend chưa có /users/me: hiển thị thông tin cơ bản từ phiên đăng nhập.
-    unavailable = true;
-    profile = {
-      id: auth.user.id, email: auth.user.email, full_name: auth.user.full_name, phone: auth.user.phone,
-      date_of_birth: null, gender: null, avatar_url: null,
+    return {
+      unavailable: true,
+      profile: {
+        id: auth.user.id, email: auth.user.email, full_name: auth.user.full_name, phone: auth.user.phone,
+        date_of_birth: null, gender: null, avatar_url: null,
+      },
     };
   }
+}
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const auth = await requireUser(request, context);
+  const [{ profile, unavailable }, addresses, savedCount] = await Promise.all([
+    loadProfile(auth, request.signal),
+    addressApi.listAddresses(auth.client, request.signal).catch((): Address[] => []),
+    cartApi
+      .getSavedItems(auth.client, request.signal)
+      .then((items) => items.length)
+      .catch(() => 0),
+  ]);
+  const defaultAddress = addresses.find((a) => a.is_default) ?? addresses[0] ?? null;
   const setCookie = await auth.commit();
-  return data({ profile, unavailable }, setCookie ? { headers: { "Set-Cookie": setCookie } } : undefined);
+  return data(
+    { profile, unavailable, defaultAddress, savedCount },
+    setCookie ? { headers: { "Set-Cookie": setCookie } } : undefined,
+  );
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -110,8 +131,29 @@ function initials(name: string | null, email: string) {
   return source.split(/\s+/).slice(-2).map((p) => p[0]?.toUpperCase()).join("") || "?";
 }
 
+function ProfileSummary({ email, defaultAddress, savedCount }: { email: string; defaultAddress: Address | null; savedCount: number }) {
+  return (
+    <section className="prof-summary" aria-label="Tóm tắt tài khoản" data-testid="profile-summary">
+      <div className="prof-summary__item">
+        <h3>Trạng thái xác thực</h3>
+        <p>{email} · Tài khoản đang hoạt động bình thường.</p>
+      </div>
+      <div className="prof-summary__item">
+        <h3>Địa chỉ mặc định</h3>
+        <p>{defaultAddress ? fullAddress(defaultAddress) : "Chưa có địa chỉ giao hàng — thêm để thanh toán nhanh hơn."}</p>
+        <Link to="/account/addresses">Quản lý sổ địa chỉ →</Link>
+      </div>
+      <div className="prof-summary__item">
+        <h3>Hoạt động mua sắm</h3>
+        <p>0 đơn hàng gần đây · {savedCount} mẫu kính đang lưu xem sau.</p>
+        <Link to="/account">Về tổng quan tài khoản →</Link>
+      </div>
+    </section>
+  );
+}
+
 export default function EditProfile({ loaderData, actionData }: Route.ComponentProps) {
-  const { profile, unavailable } = loaderData;
+  const { profile, unavailable, defaultAddress, savedCount } = loaderData;
   const navigation = useNavigation();
   const busyIntent = navigation.state === "submitting" ? String(navigation.formData?.get("intent")) : null;
   const result = actionData as ActionData | undefined;
@@ -120,65 +162,79 @@ export default function EditProfile({ loaderData, actionData }: Route.ComponentP
   const profileBanner = bannerFor("profile");
   const passwordBanner = bannerFor("password");
   const avatarBanner = bannerFor("avatar");
-  const pushToast = useNotificationStore((s) => s.push);
-
-  useEffect(() => {
-    if (result?.ok) pushToast("success", SUCCESS_MESSAGES[result.intent]);
-  }, [result, pushToast]);
+  const [dismissedResult, setDismissedResult] = useState<ActionData | null>(null);
+  const successNotice = result?.ok && result !== dismissedResult ? SUCCESS_MESSAGES[result.intent] : null;
+  const avatarError = errorsFor("avatar").avatar ?? avatarBanner?.error;
+  const displayName = profile.full_name?.trim() || profile.email;
 
   return (
     <AccountShell active="settings">
-      <PageHeading back={{ to: "/account", label: "Về tổng quan" }} title="Edit profile." lead="Cập nhật thông tin cá nhân và bảo mật tài khoản." />
-      {unavailable ? <p className="sp-alert sp-alert--error" role="status" style={{ marginTop: 24 }}>Chưa tải được đầy đủ hồ sơ (ngày sinh, giới tính, ảnh). Bạn vẫn có thể xem thông tin cơ bản.</p> : null}
+      <PageHeading back={{ to: "/account", label: "Về tổng quan" }} title="Hồ sơ & Bảo mật" lead="Cập nhật thông tin liên hệ hiển thị trên đơn hàng và quản lý mật khẩu đăng nhập." />
+      {unavailable ? <p className="sp-alert sp-alert--error" role="status">Chưa tải được đầy đủ hồ sơ (ngày sinh, giới tính, ảnh). Bạn vẫn có thể xem thông tin cơ bản.</p> : null}
+      {successNotice && result ? <StatusNotice message={successNotice} onDismiss={() => setDismissedResult(result)} /> : null}
 
-      <section className="sp-section" aria-labelledby="personal-heading">
-        <header><h2 id="personal-heading">Thông tin cá nhân</h2><span>Hồ sơ</span></header>
-
-        <Form method="post" encType="multipart/form-data" className="sp-avatar" aria-label="Ảnh đại diện">
-          <input type="hidden" name="intent" value="avatar" />
-          <div className="sp-avatar__img">{profile.avatar_url ? <img src={profile.avatar_url} alt="Ảnh đại diện" /> : initials(profile.full_name, profile.email)}</div>
-          <div>
-            <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh đại diện" aria-invalid={Boolean(errorsFor("avatar").avatar)} />
-            <p>JPG, PNG hoặc WEBP. Tối đa 2MB.</p>
-            {errorsFor("avatar").avatar ? <p className="sp-field__msg--error" role="alert">{errorsFor("avatar").avatar}</p> : null}
-            {avatarBanner?.error ? <p className="sp-field__msg--error" role="alert">{avatarBanner.error}</p> : null}
+      <Form method="post" encType="multipart/form-data" className="prof-ava-band" aria-label="Ảnh đại diện">
+        <input type="hidden" name="intent" value="avatar" />
+        <div className="prof-ava-band__left">
+          <div className="prof-ava-big">{profile.avatar_url ? <img src={profile.avatar_url} alt="Ảnh đại diện" /> : initials(profile.full_name, profile.email)}</div>
+          <div className="acct-kv">
+            <strong>{displayName}</strong>
+            <span>{profile.email} · JPG, PNG hoặc WEBP (tối đa 2 MB)</span>
+            {avatarError ? <p className="sp-field__msg sp-field__msg--error" role="alert">{avatarError}</p> : null}
           </div>
-          <button className="sp-link" type="submit" disabled={busyIntent === "avatar"}>{busyIntent === "avatar" ? "Đang tải…" : "Đổi ảnh"}</button>
-        </Form>
+        </div>
+        <div className="acct-acts">
+          <input className="prof-ava-band__file" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh đại diện" aria-invalid={Boolean(avatarError)} />
+          <button className="sp-btn sp-btn--sm" type="submit" disabled={busyIntent === "avatar"}>{busyIntent === "avatar" ? "Đang tải…" : "Đổi ảnh"}</button>
+        </div>
+      </Form>
 
-        <Form method="post" className="sp-section" style={{ border: 0, margin: 0, padding: 0 }} aria-busy={busyIntent === "profile"}>
-          <input type="hidden" name="intent" value="profile" />
-          {profileBanner?.error ? <p className="sp-alert sp-alert--error" role="alert">{profileBanner.error}</p> : null}
-          <div className="sp-form-grid">
-            <UnderlineField label="Họ và tên" name="full_name" required defaultValue={profile.full_name ?? ""} autoComplete="name" hint="Tên hiển thị trên đơn hàng" error={errorsFor("profile").full_name} />
-            <UnderlineField label="Email" name="email" type="email" defaultValue={profile.email} disabled hint="Email không thể thay đổi" />
-            <UnderlineField label="Số điện thoại" name="phone" type="tel" defaultValue={profile.phone ?? ""} autoComplete="tel" hint="Dùng để xác nhận giao hàng" error={errorsFor("profile").phone} />
-            <UnderlineField label="Ngày sinh" name="date_of_birth" type="date" defaultValue={profile.date_of_birth ?? ""} min={`${MIN_BIRTH_YEAR}-01-01`} max={todayIso()} autoComplete="bday" error={errorsFor("profile").date_of_birth} />
-          </div>
-          <fieldset className="sp-field" style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend style={{ color: "var(--sf-muted)", fontSize: ".8rem", fontWeight: 700, padding: 0, marginBottom: 8 }}>Giới tính</legend>
-            <div className="sp-chips">
-              {GENDERS.map((g) => (
-                <label key={g.value} className="sp-chip"><input type="radio" name="gender" value={g.value} defaultChecked={profile.gender === g.value} /><span>{g.label}</span></label>
-              ))}
+      <div className="prof-grid" data-testid="profile-grid">
+        <section className="prof-col" aria-labelledby="personal-heading" data-testid="profile-col-personal">
+          <Form method="post" className="prof-form" aria-busy={busyIntent === "profile"}>
+            <input type="hidden" name="intent" value="profile" />
+            <div className="acct-block__head"><h2 id="personal-heading">Thông tin cá nhân</h2></div>
+            {profileBanner?.error ? <p className="sp-alert sp-alert--error" role="alert">{profileBanner.error}</p> : null}
+            <div className="sp-form-grid">
+              <UnderlineField label="Họ và tên" name="full_name" required defaultValue={profile.full_name ?? ""} autoComplete="name" hint="Tên hiển thị trên đơn hàng" error={errorsFor("profile").full_name} />
+              <UnderlineField label="Email" name="email" type="email" defaultValue={profile.email} disabled hint="Email tài khoản cố định" />
+              <UnderlineField label="Số điện thoại" name="phone" type="tel" defaultValue={profile.phone ?? ""} autoComplete="tel" hint="Dùng để xác nhận giao hàng" error={errorsFor("profile").phone} />
+              <UnderlineField label="Ngày sinh" name="date_of_birth" type="date" defaultValue={profile.date_of_birth ?? ""} min={`${MIN_BIRTH_YEAR}-01-01`} max={todayIso()} autoComplete="bday" hint="Ưu đãi sinh nhật thành viên" error={errorsFor("profile").date_of_birth} />
             </div>
-          </fieldset>
-          <div className="sp-actions"><button className="sp-btn" type="submit" disabled={busyIntent === "profile"}>{busyIntent === "profile" ? "Đang lưu…" : "Lưu thay đổi"}</button></div>
-        </Form>
-      </section>
+            <fieldset className="sp-field sp-fieldset">
+              <legend>Giới tính</legend>
+              <div className="sp-chips">
+                {GENDERS.map((g) => (
+                  <label key={g.value} className="sp-chip"><input type="radio" name="gender" value={g.value} defaultChecked={profile.gender === g.value} /><span>{g.label}</span></label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="prof-foot">
+              <small>Thay đổi áp dụng ngay cho các đơn hàng kế tiếp.</small>
+              <button className="sp-btn" type="submit" data-testid="profile-submit" disabled={busyIntent === "profile"}>{busyIntent === "profile" ? "Đang lưu…" : "Lưu thay đổi"}</button>
+            </div>
+          </Form>
+        </section>
 
-      <section className="sp-section" id="password" aria-labelledby="password-heading">
-        <header><h2 id="password-heading">Đổi mật khẩu</h2><span>Bảo mật</span></header>
-        <Form method="post" key={passwordBanner?.ok ? "done" : "form"} className="sp-form-grid" style={{ gridTemplateColumns: "1fr" }} aria-busy={busyIntent === "password"}>
-          <input type="hidden" name="intent" value="password" />
-          {passwordBanner?.error ? <p className="sp-alert sp-alert--error" role="alert">{passwordBanner.error}</p> : null}
-          <UnderlineField className="sp-narrow" label="Mật khẩu hiện tại" name="current_password" type="password" required autoComplete="current-password" error={errorsFor("password").current_password} />
-          <UnderlineField className="sp-narrow" label="Mật khẩu mới" name="new_password" type="password" required autoComplete="new-password" placeholder="Nhập mật khẩu mới" hint={`Tối thiểu ${PASSWORD_MIN} ký tự, gồm chữ thường và chữ số`} error={errorsFor("password").new_password} />
-          <UnderlineField className="sp-narrow" label="Xác nhận mật khẩu mới" name="confirm_password" type="password" required autoComplete="new-password" error={errorsFor("password").confirm_password} />
-          <div className="sp-actions"><button className="sp-btn" type="submit" disabled={busyIntent === "password"}>{busyIntent === "password" ? "Đang lưu…" : "Đổi mật khẩu"}</button></div>
-        </Form>
-      </section>
-      <div style={{ height: 64 }} />
+        <section className="prof-col prof-col--right" id="password" aria-labelledby="password-heading" data-testid="profile-col-password">
+          <Form method="post" key={passwordBanner?.ok ? "done" : "form"} className="prof-form" aria-busy={busyIntent === "password"}>
+            <input type="hidden" name="intent" value="password" />
+            <div className="acct-block__head"><h2 id="password-heading">Đổi mật khẩu</h2></div>
+            {passwordBanner?.error ? <p className="sp-alert sp-alert--error" role="alert">{passwordBanner.error}</p> : null}
+            <div className="prof-pw-fields">
+              <UnderlineField label="Mật khẩu hiện tại" name="current_password" type="password" required autoComplete="current-password" hint="Nhập mật khẩu đang sử dụng" error={errorsFor("password").current_password} />
+              <UnderlineField label="Mật khẩu mới" name="new_password" type="password" required autoComplete="new-password" placeholder="Nhập mật khẩu mới" hint={`Tối thiểu ${PASSWORD_MIN} ký tự, gồm chữ thường và chữ số`} error={errorsFor("password").new_password} />
+              <UnderlineField label="Xác nhận mật khẩu mới" name="confirm_password" type="password" required autoComplete="new-password" hint="Trùng khớp với mật khẩu mới ở trên" error={errorsFor("password").confirm_password} />
+            </div>
+            <div className="prof-foot">
+              <small>Khuyến nghị đổi mật khẩu định kỳ để bảo vệ tài khoản.</small>
+              <button className="sp-btn sp-btn--ghost" type="submit" data-testid="password-submit" disabled={busyIntent === "password"}>{busyIntent === "password" ? "Đang lưu…" : "Đổi mật khẩu"}</button>
+            </div>
+          </Form>
+        </section>
+      </div>
+
+      <ProfileSummary email={profile.email} defaultAddress={defaultAddress} savedCount={savedCount} />
     </AccountShell>
   );
 }

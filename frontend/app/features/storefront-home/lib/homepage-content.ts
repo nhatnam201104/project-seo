@@ -6,6 +6,8 @@ import type {
   HomeServiceItem,
 } from "./homepage.types";
 
+export const HOME_FEATURED_LIMIT = 12;
+
 export const HEADER_NAV_ITEMS: readonly HeaderNavItem[] = [
   {
     key: "gong-kinh",
@@ -47,7 +49,6 @@ export const HEADER_NAV_ITEMS: readonly HeaderNavItem[] = [
 export const HOME_MAIN_BANNER: HomeBannerItem = {
   id: "main",
   testId: "home-hero-main",
-  eyebrow: "Bộ sưu tập Quang học Ấm áp",
   title: "Gọng kính tinh gọn cho nhịp sống mỗi ngày",
   description:
     "Tuyển chọn gọng Acetate thủ công, Beta-Titanium siêu nhẹ và tròng bảo vệ thị lực minh bạch giá.",
@@ -61,7 +62,6 @@ export const HOME_SUB_BANNERS: readonly HomeBannerItem[] = [
   {
     id: "sub-1",
     testId: "home-hero-sub-1",
-    eyebrow: "Gọng nhẹ mỗi ngày",
     title: "Acetate & Titanium tối giản",
     description: "Phom gọng cân bằng sống mũi, đeo êm suốt ngày dài làm việc.",
     ctaLabel: "Xem gọng kính",
@@ -72,7 +72,6 @@ export const HOME_SUB_BANNERS: readonly HomeBannerItem[] = [
   {
     id: "sub-2",
     testId: "home-hero-sub-2",
-    eyebrow: "Bảo vệ ngoài trời",
     title: "Kính mát UV400 & Tròng đổi màu",
     description: "Chắn tia cực tím dịu mắt khi di chuyển dưới nắng gắt.",
     ctaLabel: "Xem kính mát",
@@ -96,7 +95,7 @@ export const HOME_SERVICES: readonly HomeServiceItem[] = [
     slug: "do-mat-mien-phi",
     testId: "home-service-card-do-mat",
     title: "Đo mắt miễn phí",
-    summary: "Kiểm tra khúc xạ chuẩn xác cùng kỹ thuật viên giàu kinh nghiệm tại cửa hàng.",
+    summary: "Kiểm tra khúc xạ chuẩn xác cùng kỹ thuật viên giàu kinh nghiệm.",
     href: "/policies/do-mat-mien-phi",
     imageUrl: "/landing/panel-ridge-800.webp",
     imageAlt: "Dịch vụ đo khám thị lực miễn phí tiêu chuẩn quang học",
