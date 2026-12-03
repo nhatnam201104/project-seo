@@ -2,12 +2,13 @@ import { useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import type { ProductListItem } from "~/features/admin-products/api/product.types";
 import { useOptionalCart } from "~/features/cart/context/CartProvider";
-import type {
-  ProductDetail,
-  ProductImage,
-  ProductReviewsPage,
-  ProductVariant,
-  VariantAttribute,
+import {
+  emptyProductReviewsPage,
+  type ProductDetail,
+  type ProductImage,
+  type ProductReviewsPage,
+  type ProductVariant,
+  type VariantAttribute,
 } from "~/features/product/api/product.types";
 import {
   initialChoice,
@@ -29,7 +30,7 @@ import "./product.css";
 
 type ProductDetailPageProps = {
   product: ProductDetail;
-  reviews: ProductReviewsPage;
+  reviews?: ProductReviewsPage;
   relatedProducts?: readonly ProductListItem[];
   activeReviewRating?: number | null;
   initialSaved?: boolean;
@@ -41,7 +42,7 @@ type ProductDetailPageProps = {
 
 export function ProductDetailPage({
   product,
-  reviews,
+  reviews = emptyProductReviewsPage(5),
   relatedProducts = [],
   activeReviewRating = null,
   initialSaved = false,

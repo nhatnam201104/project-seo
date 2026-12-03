@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
 import type { AuthUser } from "~/features/auth/api/auth.types";
 import { useOptionalCart } from "~/features/cart/context/CartProvider";
+import type { StorefrontNavData } from "~/features/storefront-home/lib/homepage.types";
 
 type StorefrontHeaderProps = {
   user: AuthUser | null;
   categories?: ReadonlyArray<CategoryTreeNode>;
+  navData?: Partial<StorefrontNavData>;
   overlay?: boolean;
   cartCount?: number;
 };

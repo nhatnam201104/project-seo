@@ -63,6 +63,37 @@ public final class ProductSpecifications {
       Collection<String> colorsLower,
       Collection<String> materialsLower,
       Collection<String> faceTagsLower,
+      Collection<String> lensOptionsLower,
+      Boolean inStock,
+      StatusEnum status,
+      boolean publicOnly,
+      Long excludeProductId) {
+    return filter(
+        query,
+        categoryPathPrefix,
+        brandInternalIds,
+        minPrice,
+        maxPrice,
+        genders,
+        colorsLower,
+        materialsLower,
+        faceTagsLower,
+        inStock,
+        status,
+        publicOnly,
+        excludeProductId);
+  }
+
+  public static Specification<Product> filter(
+      String query,
+      String categoryPathPrefix,
+      Collection<Long> brandInternalIds,
+      BigDecimal minPrice,
+      BigDecimal maxPrice,
+      Collection<String> genders,
+      Collection<String> colorsLower,
+      Collection<String> materialsLower,
+      Collection<String> faceTagsLower,
       Boolean inStock,
       StatusEnum status,
       boolean publicOnly,

@@ -39,6 +39,7 @@ public class ProductController {
       @RequestParam(name = "color", required = false) String color,
       @RequestParam(name = "material", required = false) String material,
       @RequestParam(name = "faceTag", required = false) String faceTag,
+      @RequestParam(name = "lensOption", required = false) String lensOption,
       @RequestParam(name = "inStock", required = false) Boolean inStock,
       @RequestParam(name = "status", required = false) String status,
       @RequestParam(name = "sort", required = false) String sort,

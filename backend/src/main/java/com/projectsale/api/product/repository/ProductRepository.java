@@ -202,6 +202,16 @@ public interface ProductRepository
       @Param("visibleCategoryIds") Collection<Long> visibleCategoryIds);
 
   @Query(value = """
+      SELECT TRIM(pv.lens_option) AS facetValue, COUNT(DISTINCT pv.product_id) AS facetCount
+      FROM product_variants pv
+      WHERE 1 = 0
+        AND pv.product_id IN (:visibleCategoryIds)
+      GROUP BY TRIM(pv.lens_option)
+      """, nativeQuery = true)
+  List<ValueFacetRow> findPublicLensOptionFacets(
+      @Param("visibleCategoryIds") Collection<Long> visibleCategoryIds);
+
+  @Query(value = """
       SELECT TRIM(pft.face_tag) AS facetValue, COUNT(DISTINCT p.id) AS facetCount
       FROM product_face_tags pft
       JOIN products p ON p.id = pft.product_id

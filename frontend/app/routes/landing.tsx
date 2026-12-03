@@ -1,5 +1,22 @@
 import type { Route } from "./+types/landing";
 import { LandingPage } from "~/components/landing/LandingPage";
+import type { HomePageLoaderData } from "~/features/storefront-home/lib/homepage.types";
+
+export async function loader(_args: Route.LoaderArgs): Promise<HomePageLoaderData> {
+  return {
+    featuredByTab: {
+      all: [],
+      "gong-kinh": [],
+      "trong-kinh": [],
+      "kinh-mat": [],
+      "phu-kien-mat-kinh": [],
+    },
+    curatedGroups: [],
+    categories: [],
+    origin: "",
+    degraded: true,
+  };
+}
 
 export function meta(_: Route.MetaArgs) {
   return [

@@ -1,6 +1,14 @@
+export interface PolicySection {
+  readonly heading: string;
+  readonly body: string;
+}
+
 export interface PolicyPage {
   slug: string;
   title: string;
+  kicker?: string;
+  description?: string;
+  sections?: readonly PolicySection[];
 }
 
 export const POLICY_PAGES: readonly PolicyPage[] = [
@@ -9,6 +17,13 @@ export const POLICY_PAGES: readonly PolicyPage[] = [
   { slug: "van-chuyen", title: "Chính sách vận chuyển" },
   { slug: "thanh-toan", title: "Chính sách thanh toán" },
   { slug: "bao-mat", title: "Chính sách bảo mật" },
+];
+
+export const SERVICE_POLICY_PAGES: readonly PolicyPage[] = [];
+
+export const ALL_POLICY_PAGES: readonly PolicyPage[] = [
+  ...POLICY_PAGES,
+  ...SERVICE_POLICY_PAGES,
 ];
 
 export const STORE_ABOUT = {

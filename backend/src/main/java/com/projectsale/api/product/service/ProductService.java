@@ -151,6 +151,26 @@ public class ProductService {
       String colorParam,
       String materialParam,
       String faceTagParam,
+      String lensOptionParam,
+      Boolean inStock,
+      String statusParam,
+      String sortParam,
+      int page,
+      int size) {
+    throw new UnsupportedOperationException("NOT_IMPLEMENTED");
+  }
+
+  @Transactional(readOnly = true)
+  public Page<ProductResponse.Item> list(
+      String query,
+      String categoryParam,
+      String brandParam,
+      Long minPrice,
+      Long maxPrice,
+      String genderParam,
+      String colorParam,
+      String materialParam,
+      String faceTagParam,
       Boolean inStock,
       String statusParam,
       String sortParam,
