@@ -1,36 +1,48 @@
-/* ============================================================
-   Storefront footer — nền ink, 4 cột: Giới thiệu / Chính sách /
-   Danh mục / Liên hệ. Dùng chung cho client layout và landing page.
-   Thang chữ: tiêu đề 1.5rem, nội dung 1.125rem (tỉ lệ 4:3).
-   ============================================================ */
-
 .sf-footer {
-  --sf-footer-dim: color-mix(in srgb, var(--sf-paper) 66%, transparent);
-  --sf-footer-rule: color-mix(in srgb, var(--sf-paper) 18%, transparent);
-  --sf-footer-text: 400 1.125rem/1.45 var(--sf-font-body);
+  --sf-footer-bg: #1f2224;
+  --sf-footer-ink: #f8f6f2;
+  --sf-footer-dim: rgb(248 246 242 / 72%);
+  --sf-footer-rule: rgb(248 246 242 / 16%);
+  --sf-footer-text: 400 1rem/1.55 var(--sf-font-body);
 
-  padding: clamp(56px, 7vw, 96px) clamp(20px, 3vw, 48px) 28px;
-  background: var(--sf-ink);
-  color: var(--sf-paper);
+  padding-block: clamp(56px, 7vw, 88px) 28px;
+  background: var(--sf-footer-bg);
+  color: var(--sf-footer-ink);
   font-family: var(--sf-font-body);
 }
 
 .sf-footer__grid {
+  width: min(1760px, 100%);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 2.4vw, 44px);
   display: grid;
   grid-template-columns: 1.3fr 1fr 1fr 1.2fr;
   grid-template-areas: "about policy category contact";
   gap: clamp(32px, 3.5vw, 64px);
 }
 
-.sf-footer__col--about { grid-area: about; }
-.sf-footer__col--policy { grid-area: policy; }
-.sf-footer__col--category { grid-area: category; }
-.sf-footer__col--contact { grid-area: contact; }
+.sf-footer__col--about {
+  grid-area: about;
+}
+
+.sf-footer__col--policy {
+  grid-area: policy;
+}
+
+.sf-footer__col--category {
+  grid-area: category;
+}
+
+.sf-footer__col--contact {
+  grid-area: contact;
+}
 
 .sf-footer h2 {
-  margin: 0 0 22px;
-  font: 750 1.5rem/1.2 var(--sf-font-display);
-  letter-spacing: -0.02em;
+  margin: 0 0 20px;
+  font-family: var(--sf-font-display);
+  font-size: 1.55rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .sf-footer ul {
@@ -43,40 +55,42 @@
   list-style: none;
 }
 
-/* Specificity > `.lp a` của landing.css (được load sau) */
 .sf-footer ul a {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   color: var(--sf-footer-dim);
   text-decoration: none;
   font: var(--sf-footer-text);
-  transition: color 160ms, transform 160ms;
+  transition: color 160ms ease, transform 160ms ease;
 }
 
 .sf-footer a:hover,
 .sf-footer a:focus-visible {
-  color: var(--sf-paper);
+  color: var(--sf-footer-ink);
   transform: translateX(4px);
 }
 
 .sf-footer a:focus-visible {
-  outline: 2px solid var(--sf-paper);
+  outline: 2px solid var(--sf-footer-ink);
   outline-offset: 4px;
 }
 
 .sf-footer__summary {
   max-width: 34ch;
-  margin: 0 0 22px;
+  margin: 0 0 20px;
+  color: var(--sf-footer-dim);
   font: var(--sf-footer-text);
 }
 
 .sf-footer .sf-footer__col--about a {
-  color: var(--sf-paper);
-  font-weight: 600;
+  color: var(--sf-footer-ink);
+  font-weight: 500;
 }
 
 .sf-footer address {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   font-style: normal;
 }
 
@@ -84,39 +98,45 @@
   display: grid;
   gap: 4px;
   margin: 0;
-}
-
-.sf-footer address small {
   color: var(--sf-footer-dim);
-  font: 500 0.72rem/1.2 var(--sf-font-mono);
-  letter-spacing: 0.1em;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
 .sf-footer address span {
   max-width: 30ch;
+  color: var(--sf-footer-ink);
   font: var(--sf-footer-text);
+  letter-spacing: 0;
 }
 
 .sf-footer address a {
   display: inline-block;
-  color: var(--sf-paper);
+  color: var(--sf-footer-ink);
   text-decoration: none;
   font: var(--sf-footer-text);
+  letter-spacing: 0;
   overflow-wrap: anywhere;
-  transition: transform 160ms;
+  transition: transform 160ms ease;
 }
 
 .sf-footer__bottom {
+  width: min(1760px, 100%);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 2.4vw, 44px);
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 24px;
-  margin-top: clamp(48px, 6vw, 80px);
+  margin-top: clamp(44px, 5vw, 72px);
   padding-top: 20px;
   border-top: 1px solid var(--sf-footer-rule);
   color: var(--sf-footer-dim);
-  font: 500 0.75rem/1.4 var(--sf-font-mono);
-  letter-spacing: 0.08em;
+  font-family: var(--sf-font-body);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
 }
 
 @media (max-width: 1100px) {
@@ -125,25 +145,23 @@
     grid-template-areas:
       "about contact"
       "policy category";
-    row-gap: 48px;
+    row-gap: 40px;
   }
 }
 
 @media (max-width: 680px) {
   .sf-footer {
-    --sf-footer-text: 400 1rem/1.45 var(--sf-font-body);
-
-    padding: 52px 20px 24px;
+    --sf-footer-text: 400 0.96rem/1.5 var(--sf-font-body);
+    padding-block: 48px 24px;
   }
 
   .sf-footer h2 {
-    font-size: 1.3rem;
+    font-size: 1.35rem;
   }
 
-  /* Tên chính sách dài hơn tên danh mục → cột trái rộng hơn để không xuống dòng */
   .sf-footer__grid {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    gap: 40px 24px;
+    gap: 36px 20px;
     grid-template-areas:
       "about about"
       "policy category"

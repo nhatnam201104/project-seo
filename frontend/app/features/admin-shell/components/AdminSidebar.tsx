@@ -9,7 +9,6 @@ const NAV_ITEMS = [
   { to: "/admin/brands", label: "Thương hiệu", icon: "⊞" },
   { to: "/admin/promotions", label: "Khuyến mãi", icon: "%" },
   { to: "/admin/blog", label: "Bài viết", icon: "¶" },
-  { to: "/admin/reviews", label: "Đánh giá", icon: "✦" },
   { to: "/admin/users", label: "Người dùng", icon: "○" },
 ] as const;
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { data, isRouteErrorResponse, Link, useNavigate } from "react-router";
+import { data, isRouteErrorResponse, Link } from "react-router";
 import type { Route } from "./+types/products.$slug";
 import { ProductDetailPage } from "~/components/storefront/product/ProductDetailPage";
 import * as adminProductApi from "~/features/admin-products/api/product.api";
@@ -7,16 +7,8 @@ import type { ProductListItem } from "~/features/admin-products/api/product.type
 import * as cartApi from "~/features/cart/api/cart.api";
 import type { SavedItem } from "~/features/cart/api/cart.types";
 import { useOptionalCart } from "~/features/cart/context/CartProvider";
-import {
-  DEFAULT_REVIEW_PAGE_SIZE,
-  getProductDetail,
-  getProductReviews,
-} from "~/features/product/api/product.api";
-import {
-  emptyProductReviewsPage,
-  type ProductReviewsPage,
-  type ProductVariant,
-} from "~/features/product/api/product.types";
+import { getProductDetail } from "~/features/product/api/product.api";
+import type { ProductVariant } from "~/features/product/api/product.types";
 import {
   buildPdpJsonLd,
   serializeJsonLd,
@@ -44,21 +36,6 @@ function createTimedSignal(requestSignal: AbortSignal): AbortSignal {
     : timeoutSignal;
 }
 
-function parseReviewRatingParam(raw: string | null): number | null {
-  if (!raw) return null;
-  const parsed = Number.parseInt(raw.trim(), 10);
-  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 5) {
-    return parsed;
-  }
-  return null;
-}
-
-function parseReviewPageParam(raw: string | null): number {
-  if (!raw) return 1;
-  const parsed = Number.parseInt(raw.trim(), 10);
-  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
-}
-
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData?.product) {
     return buildProductNotFoundMeta();
@@ -75,11 +52,6 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     throw data(null, { status: 404 });
   }
 
-  const url = new URL(request.url);
-  const reviewRating = parseReviewRatingParam(
-    url.searchParams.get("reviewRating"),
-  );
-  const reviewPage = parseReviewPageParam(url.searchParams.get("reviewPage"));
   const api = createPublicServerApi(request, context);
   const authPromise = getAuth(request, context);
 
@@ -100,26 +72,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     .getRelatedProducts(api, slug, RELATED_LIMIT, request.signal)
     .catch(() => [] as ProductListItem[]);
 
-  const reviewsPromise: Promise<ProductReviewsPage> = getProductReviews(
-    api,
-    slug,
-    {
-      rating: reviewRating ?? undefined,
-      page: reviewPage - 1,
-      size: DEFAULT_REVIEW_PAGE_SIZE,
-    },
-    request.signal,
-  ).catch(() => emptyProductReviewsPage(DEFAULT_REVIEW_PAGE_SIZE));
-
   const savedPromise: Promise<SavedItem[] | null> = auth.isAuthenticated
     ? cartApi
         .getSavedItems(auth.client, createTimedSignal(request.signal))
         .catch(() => [] as SavedItem[])
     : Promise.resolve(null);
 
-  const [relatedProducts, reviews, savedItems] = await Promise.all([
+  const [relatedProducts, savedItems] = await Promise.all([
     relatedPromise,
-    reviewsPromise,
     savedPromise,
   ]);
 
@@ -133,9 +93,6 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const payload = {
     product,
     relatedProducts,
-    reviews,
-    reviewRating,
-    reviewPage,
     savedItems,
     origin: resolveRequestOrigin(request),
   };
@@ -150,11 +107,9 @@ export default function ProductDetailRoute({
 }: Route.ComponentProps) {
   const cart = useOptionalCart();
   const pushToast = useNotificationStore((s) => s.push);
-  const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
 
-  const { product, relatedProducts, reviews, reviewRating, savedItems, origin } =
-    loaderData;
+  const { product, relatedProducts, savedItems, origin } = loaderData;
 
   useEffect(() => {
     if (cart && savedItems !== null) {
@@ -189,15 +144,6 @@ export default function ProductDetailRoute({
     }
   };
 
-  const buildReviewHref = (rating: number | null, page: number): string => {
-    const params = new URLSearchParams();
-    if (rating !== null) params.set("reviewRating", String(rating));
-    if (page > 1) params.set("reviewPage", String(page));
-    const qs = params.toString();
-    const base = `/products/${encodeURIComponent(product.slug)}`;
-    return qs ? `${base}?${qs}` : base;
-  };
-
   return (
     <>
       {jsonLdBlocks.map((block, index) => (
@@ -210,22 +156,10 @@ export default function ProductDetailRoute({
       <ProductDetailPage
         key={product.id}
         product={product}
-        reviews={reviews}
         relatedProducts={relatedProducts}
-        activeReviewRating={reviewRating}
         initialSaved={initialSaved}
         onAddToCart={(variant, quantity) =>
           void handleAddToCart(variant, quantity)
-        }
-        onSelectReviewRating={(rating) =>
-          void navigate(buildReviewHref(rating, 1), {
-            preventScrollReset: true,
-          })
-        }
-        onSelectReviewPage={(page) =>
-          void navigate(buildReviewHref(reviewRating, page), {
-            preventScrollReset: true,
-          })
         }
         adding={adding}
       />

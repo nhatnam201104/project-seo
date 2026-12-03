@@ -1,27 +1,29 @@
 .sf-brands {
-  --sfb-ink: #0a0a0a;
+  --sfb-ink: #1f2224;
   --sfb-white: #ffffff;
-  --sfb-surface: #f6f5f2;
-  --sfb-muted: #595852;
-  --sfb-rule: #d4d2c9;
-  --sfb-display: "Inter Tight", var(--sf-font-display);
-  --sfb-body: "Inter", var(--sf-font-body);
-  --sfb-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sfb-surface: #f8f6f2;
+  --sfb-muted: #5d625f;
+  --sfb-rule: #d9d4cb;
+  --sfb-accent: #46604d;
+  --sfb-display: "Cormorant Garamond", var(--sf-font-display, Georgia, serif);
+  --sfb-body: "Be Vietnam Pro", var(--sf-font-body, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --sfb-mono: "Be Vietnam Pro", var(--sf-font-body, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   min-height: calc(100svh - var(--sf-header-height));
-  padding: clamp(40px, 5vw, 72px) clamp(20px, 4.5vw, 64px) clamp(64px, 7vw, 108px);
+  padding: clamp(40px, 5vw, 72px) 0 clamp(64px, 7vw, 108px);
   background: var(--sfb-surface);
   color: var(--sfb-ink);
   font-family: var(--sfb-body);
 }
 
 .sf-brands :focus-visible {
-  outline: 2px solid var(--sfb-ink);
+  outline: 2px solid var(--sfb-accent);
   outline-offset: 3px;
 }
 
 .sf-brands__container {
-  width: min(1312px, 100%);
+  width: min(1760px, 100%);
   margin: 0 auto;
+  padding-inline: clamp(16px, 2.4vw, 44px);
   display: grid;
   gap: clamp(32px, 4vw, 52px);
 }
