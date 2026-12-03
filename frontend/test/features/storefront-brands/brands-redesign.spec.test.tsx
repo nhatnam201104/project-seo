@@ -245,6 +245,16 @@ function makeProduct(index: number, overrides?: Partial<ProductListItem>): Produ
       {
         id: `var-${index + 1}-2`,
         sku: `SKU-${index + 1}-2`,
+        color: "Đen hổ phách",
+        size: "50-20",
+        material: "Acetate",
+        lens_option: "Chống ánh sáng xanh",
+        price: 1_750_000 + index * 200_000,
+        in_stock: true,
+      },
+      {
+        id: `var-${index + 1}-3`,
+        sku: `SKU-${index + 1}-3`,
         color: "Nâu trà",
         size: "50-20",
         material: "Acetate",
@@ -260,7 +270,7 @@ function makeProduct(index: number, overrides?: Partial<ProductListItem>): Produ
     rating_avg: 4.8,
     review_count: 14,
     in_stock: true,
-    variant_count: 2,
+    variant_count: 3,
     status: "ACTIVE",
     brand: {
       id: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
