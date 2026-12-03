@@ -1,8 +1,9 @@
 import { data, isRouteErrorResponse, Link } from "react-router";
 import type { Route } from "./+types/brands.$slug";
-import { isApiError } from "~/core/api";
+import { emptyPage, isApiError, type Page } from "~/core/api";
 import * as brandApi from "~/features/admin-brands/api/brand.api";
 import type { BrandItem } from "~/features/admin-brands/api/brand.types";
+import type { ProductListItem } from "~/features/admin-products/api/product.types";
 import { StorefrontBrandDetail } from "~/features/storefront-brands/components/StorefrontBrandDetail";
 import {
   buildBrandDetailMeta,
@@ -53,11 +54,32 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     throw data(null, { status: 404 });
   }
 
-  return { brand, origin };
+  const productsPage: Page<ProductListItem> = emptyPage(8);
+  const productsLoadError: string | null = null;
+  const otherBrands: BrandItem[] = [];
+  const savedProductIds: string[] = [];
+
+  return {
+    brand,
+    productsPage,
+    productsLoadError,
+    otherBrands,
+    savedProductIds,
+    origin,
+  };
 }
 
 export default function BrandDetailRoute({ loaderData }: Route.ComponentProps) {
-  return <StorefrontBrandDetail brand={loaderData.brand} />;
+  return (
+    <StorefrontBrandDetail
+      brand={loaderData.brand}
+      products={loaderData.productsPage.content}
+      totalProducts={loaderData.productsPage.totalElements}
+      productsLoadError={loaderData.productsLoadError}
+      otherBrands={loaderData.otherBrands}
+      savedProductIds={loaderData.savedProductIds}
+    />
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

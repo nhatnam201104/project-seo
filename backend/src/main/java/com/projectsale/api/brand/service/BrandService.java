@@ -5,6 +5,7 @@ import com.projectsale.api.brand.dto.BrandResponse;
 import com.projectsale.api.brand.mapper.BrandMapper;
 import com.projectsale.api.brand.repository.BrandRepository;
 import com.projectsale.api.brand.repository.BrandSpecifications;
+import com.projectsale.api.category.repository.CategoryRepository;
 import com.projectsale.api.product.repository.ProductRepository;
 import com.projectsale.common.exception.AppException;
 import com.projectsale.common.exception.ErrorCode;
@@ -16,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -27,7 +28,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 public class BrandService {
 
   private static final String ADMIN_AUTHORITY = "ROLE_ADMIN";
@@ -47,8 +47,48 @@ public class BrandService {
 
   private final BrandRepository brandRepository;
   private final ProductRepository productRepository;
+  private final CategoryRepository categoryRepository;
   private final BrandSlugGenerator slugGenerator;
   private final BrandMapper brandMapper;
+
+  @Autowired
+  public BrandService(
+      BrandRepository brandRepository,
+      ProductRepository productRepository,
+      CategoryRepository categoryRepository,
+      BrandSlugGenerator slugGenerator,
+      BrandMapper brandMapper) {
+    this.brandRepository = brandRepository;
+    this.productRepository = productRepository;
+    this.categoryRepository = categoryRepository;
+    this.slugGenerator = slugGenerator;
+    this.brandMapper = brandMapper;
+  }
+
+  public BrandService(
+      BrandRepository brandRepository,
+      ProductRepository productRepository,
+      BrandSlugGenerator slugGenerator,
+      BrandMapper brandMapper) {
+    this(brandRepository, productRepository, null, slugGenerator, brandMapper);
+  }
+
+  @Transactional(readOnly = true)
+  public Page<BrandResponse.Item> list(
+      String query,
+      String statusParam,
+      String categoryParam,
+      String sortParam,
+      boolean includePreview,
+      int page,
+      int size) {
+    if ((categoryParam != null && !categoryParam.isBlank())
+        || includePreview
+        || "productCount,desc".equals(sortParam == null ? null : sortParam.trim())) {
+      throw new UnsupportedOperationException("NOT_IMPLEMENTED");
+    }
+    return list(query, statusParam, sortParam, page, size);
+  }
 
   @Transactional(readOnly = true)
   public Page<BrandResponse.Item> list(

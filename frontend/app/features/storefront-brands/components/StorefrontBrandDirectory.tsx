@@ -1,6 +1,9 @@
 import { Form, Link, useRevalidator } from "react-router";
 import type { Page } from "~/core/api";
-import type { BrandItem } from "~/features/admin-brands/api/brand.types";
+import type {
+  BrandCategoryLine,
+  BrandItem,
+} from "~/features/admin-brands/api/brand.types";
 import {
   buildStorefrontBrandsHref,
   STOREFRONT_BRAND_SORT_OPTIONS,
@@ -9,15 +12,19 @@ import {
 import { BrandLogo } from "./BrandLogo";
 import "../styles/storefront-brands.css";
 
-interface StorefrontBrandDirectoryProps {
+export interface StorefrontBrandDirectoryProps {
   readonly pageData: Page<BrandItem>;
-  readonly query: StorefrontBrandQuery;
+  readonly query: Omit<StorefrontBrandQuery, "category"> & {
+    readonly category?: string;
+  };
+  readonly rootCategories?: readonly BrandCategoryLine[];
   readonly loadError?: string | null;
 }
 
 export function StorefrontBrandDirectory({
   pageData,
   query,
+  rootCategories: _rootCategories = [],
   loadError = null,
 }: StorefrontBrandDirectoryProps) {
   const revalidator = useRevalidator();

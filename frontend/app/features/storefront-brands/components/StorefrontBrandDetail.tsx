@@ -1,13 +1,26 @@
 import { Link } from "react-router";
 import type { BrandItem } from "~/features/admin-brands/api/brand.types";
+import type { ProductListItem } from "~/features/admin-products/api/product.types";
 import { BrandLogo } from "./BrandLogo";
 import "../styles/storefront-brands.css";
 
-interface StorefrontBrandDetailProps {
+export interface StorefrontBrandDetailProps {
   readonly brand: BrandItem;
+  readonly products?: readonly ProductListItem[];
+  readonly totalProducts?: number;
+  readonly productsLoadError?: string | null;
+  readonly otherBrands?: readonly BrandItem[];
+  readonly savedProductIds?: readonly string[];
 }
 
-export function StorefrontBrandDetail({ brand }: StorefrontBrandDetailProps) {
+export function StorefrontBrandDetail({
+  brand,
+  products: _products = [],
+  totalProducts: _totalProducts = 0,
+  productsLoadError: _productsLoadError = null,
+  otherBrands: _otherBrands = [],
+  savedProductIds: _savedProductIds = [],
+}: StorefrontBrandDetailProps) {
   return (
     <section
       className="sf-brands"

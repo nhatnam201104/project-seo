@@ -1,7 +1,15 @@
 import type { MetaDescriptor } from "react-router";
-import type { BrandItem } from "~/features/admin-brands/api/brand.types";
+import type {
+  BrandCategoryLine,
+  BrandItem,
+} from "~/features/admin-brands/api/brand.types";
+import type { ProductListItem } from "~/features/admin-products/api/product.types";
 
-export type StorefrontBrandSort = "name,asc" | "name,desc" | "createdAt,desc";
+export type StorefrontBrandSort =
+  | "name,asc"
+  | "name,desc"
+  | "productCount,desc"
+  | "createdAt,desc";
 
 export const STOREFRONT_BRAND_SORT_OPTIONS: ReadonlyArray<{
   readonly value: StorefrontBrandSort;
@@ -9,6 +17,7 @@ export const STOREFRONT_BRAND_SORT_OPTIONS: ReadonlyArray<{
 }> = [
   { value: "name,asc", label: "Tên A → Z" },
   { value: "name,desc", label: "Tên Z → A" },
+  { value: "productCount,desc", label: "Nhiều sản phẩm nhất" },
   { value: "createdAt,desc", label: "Mới nhất" },
 ];
 
@@ -21,6 +30,7 @@ export const DEFAULT_BRAND_LIST_DESCRIPTION =
 
 export type StorefrontBrandQuery = {
   q: string;
+  category: string;
   sort: StorefrontBrandSort;
   page: number;
   apiPage: number;
@@ -45,6 +55,7 @@ export function parseStorefrontBrandQuery(url: URL): StorefrontBrandQuery {
 
   return {
     q,
+    category: "",
     sort,
     page,
     apiPage: page - 1,
@@ -73,8 +84,13 @@ export function resolveRequestOrigin(request: Request): string {
 }
 
 export function buildStorefrontBrandsHref(
-  query: Pick<StorefrontBrandQuery, "q" | "sort" | "size">,
+  query: Pick<StorefrontBrandQuery, "q" | "sort" | "size"> & {
+    category?: string;
+  },
   targetPage: number,
+  _overrides?: Partial<
+    Pick<StorefrontBrandQuery, "q" | "category" | "sort" | "size">
+  >,
 ): string {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
@@ -88,6 +104,7 @@ export function buildStorefrontBrandsHref(
 export function buildBrandListMeta(params: {
   origin: string;
   q: string;
+  category?: string;
   sort: StorefrontBrandSort;
   page: number;
 }): MetaDescriptor[] {
@@ -169,4 +186,32 @@ export function buildBrandDetailMeta(params: {
   }
 
   return descriptors;
+}
+
+export function buildBrandListJsonLd(_params: {
+  origin: string;
+  brands: readonly BrandItem[];
+}): readonly Record<string, unknown>[] {
+  throw new Error("NOT_IMPLEMENTED");
+}
+
+export function buildBrandDetailJsonLd(_params: {
+  origin: string;
+  brand: BrandItem;
+  products: readonly ProductListItem[];
+}): readonly Record<string, unknown>[] {
+  throw new Error("NOT_IMPLEMENTED");
+}
+
+export function deriveBrandMinPrice(
+  _products: readonly ProductListItem[],
+): number | null {
+  throw new Error("NOT_IMPLEMENTED");
+}
+
+export function deriveBrandCategoryLines(
+  _brand: BrandItem,
+  _products: readonly ProductListItem[],
+): BrandCategoryLine[] {
+  throw new Error("NOT_IMPLEMENTED");
 }
