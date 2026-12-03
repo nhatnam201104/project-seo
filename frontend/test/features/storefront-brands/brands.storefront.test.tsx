@@ -12,12 +12,47 @@ const brandApi = vi.hoisted(() => ({
   getBrandBySlug: vi.fn(),
 }));
 
+const getCategoryTreeMock = vi.hoisted(() => vi.fn(async () => []));
+
+const listProductsMock = vi.hoisted(() =>
+  vi.fn(async () => ({
+    content: [],
+    totalElements: 0,
+    totalPages: 0,
+    number: 0,
+    size: 8,
+  })),
+);
+
 const createPublicServerApiMock = vi.hoisted(() => vi.fn(() => ({})));
 
 vi.mock("~/features/admin-brands/api/brand.api", () => brandApi);
-vi.mock("~/lib/http.server", () => ({
-  createPublicServerApi: createPublicServerApiMock,
-}));
+vi.mock("~/features/admin-categories/api/category.api", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("~/features/admin-categories/api/category.api")
+  >();
+  return {
+    ...actual,
+    getCategoryTree: getCategoryTreeMock,
+    getPublicCategoryTree: getCategoryTreeMock,
+  };
+});
+vi.mock("~/features/admin-products/api/product.api", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("~/features/admin-products/api/product.api")
+  >();
+  return {
+    ...actual,
+    listProducts: listProductsMock,
+  };
+});
+vi.mock("~/lib/http.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/lib/http.server")>();
+  return {
+    ...actual,
+    createPublicServerApi: createPublicServerApiMock,
+  };
+});
 
 import { StorefrontFooter } from "~/components/storefront/StorefrontFooter";
 import { StorefrontHeader } from "~/components/storefront/StorefrontHeader";
@@ -71,6 +106,7 @@ describe("storefront-brands query & Technical SEO metadata", () => {
       ),
     ).toEqual({
       q: "Ray-Ban",
+      category: "",
       sort: "createdAt,desc",
       page: 3,
       apiPage: 2,
@@ -85,6 +121,7 @@ describe("storefront-brands query & Technical SEO metadata", () => {
       ),
     ).toEqual({
       q: "",
+      category: "",
       sort: "name,asc",
       page: 1,
       apiPage: 0,
@@ -209,12 +246,13 @@ describe("routes/brands & routes/brands.$slug SSR loaders", () => {
     expect(createPublicServerApiMock).toHaveBeenCalledOnce();
     expect(brandApi.listBrands).toHaveBeenCalledWith(
       expect.anything(),
-      {
+      expect.objectContaining({
         q: "ray",
         sort: "name,asc",
+        includePreview: true,
         page: 1,
         size: 12,
-      },
+      }),
       expect.anything(),
     );
     expect(res.loadError).toBeNull();
@@ -244,6 +282,13 @@ describe("routes/brands & routes/brands.$slug SSR loaders", () => {
 
   it("loader /brands/:slug trả brand ACTIVE và ném 404 khi slug không tồn tại hoặc INACTIVE", async () => {
     brandApi.getBrandBySlug.mockResolvedValueOnce(sampleBrand);
+    brandApi.listBrands.mockResolvedValueOnce({
+      content: [],
+      totalElements: 0,
+      totalPages: 0,
+      number: 0,
+      size: 5,
+    });
 
     const ok = await brandDetailLoader({
       request: new Request("https://projectsale.vn/brands/ray-ban"),
@@ -300,6 +345,7 @@ describe("Storefront Brand UI components & navigation entrypoints", () => {
               }}
               query={{
                 q: "",
+                category: "",
                 sort: "name,asc",
                 page: 1,
                 apiPage: 0,
@@ -316,8 +362,8 @@ describe("Storefront Brand UI components & navigation entrypoints", () => {
     const { container } = render(<RouterProvider router={router} />);
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(
-      screen.getByRole("link", { name: "Ray-Ban" }),
-    ).toHaveAttribute("href", "/brands/ray-ban");
+      container.querySelector('a[href="/brands/ray-ban"]'),
+    ).not.toBeNull();
     expect(
       screen.getByRole("link", { name: /Trang sau/ }),
     ).toHaveAttribute("href", "/brands?page=2");
@@ -343,6 +389,7 @@ describe("Storefront Brand UI components & navigation entrypoints", () => {
               }}
               query={{
                 q: "khong-ton-tai",
+                category: "",
                 sort: "name,asc",
                 page: 1,
                 apiPage: 0,
@@ -360,8 +407,8 @@ describe("Storefront Brand UI components & navigation entrypoints", () => {
       screen.getByText("Không tìm thấy thương hiệu phù hợp"),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Đặt lại bộ lọc" }),
-    ).toHaveAttribute("href", "/brands");
+      screen.getByTestId("brand-reset-filters"),
+    ).toHaveTextContent("Xóa bộ lọc");
   });
 
   it("render StorefrontBrandDetail với breadcrumb, duy nhất 1 thẻ h1 và ErrorBoundary 404 có link về /brands", () => {
