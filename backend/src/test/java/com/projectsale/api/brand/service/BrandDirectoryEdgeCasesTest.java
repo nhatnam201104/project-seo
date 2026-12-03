@@ -229,4 +229,104 @@ class BrandDirectoryEdgeCasesTest {
           .isGreaterThanOrEqualTo(page1.getContent().get(0).productCount());
     }
   }
+
+  @Test
+  void guestIsolationBlocksInactiveBrandsAndCapsPreviewProductsAtThreeNewest() {
+    jdbcTemplate.update(
+        """
+        INSERT INTO brands (public_id, name, slug, logo_url, info, status, created_at, updated_at)
+        VALUES (?, 'Hidden Optical', 'hidden-optical', '/landing/hero-800.webp', 'Hidden', 'INACTIVE', NOW(6), NOW(6)),
+               (?, 'Gamma Five Studio', 'gamma-five-studio', '/landing/hero-800.webp', 'Five products', 'ACTIVE', NOW(6), NOW(6))
+        """,
+        UUID.randomUUID().toString(),
+        UUID.randomUUID().toString());
+
+    Long hiddenBrandDbId = jdbcTemplate.queryForObject(
+        "SELECT id FROM brands WHERE slug = 'hidden-optical'", Long.class);
+    Long gammaBrandDbId = jdbcTemplate.queryForObject(
+        "SELECT id FROM brands WHERE slug = 'gamma-five-studio'", Long.class);
+    Long visibleCategoryId = jdbcTemplate.queryForObject(
+        "SELECT id FROM categories WHERE slug = 'gong-kinh-tron'", Long.class);
+
+    jdbcTemplate.update(
+        """
+        INSERT INTO products (
+          public_id, category_id, brand_id, name, slug, description, min_price,
+          thumbnail_url, rating_avg, review_count, warranty_months, gender, has_lens,
+          status, created_at, updated_at
+        )
+        VALUES (?, ?, ?, 'Hidden Brand Product', 'hidden-brand-product', 'Desc', 1200000.00,
+                '/landing/p0.webp', 0, 0, 12, 'UNISEX', FALSE, 'ACTIVE', NOW(6), NOW(6))
+        """,
+        UUID.randomUUID().toString(), visibleCategoryId, hiddenBrandDbId);
+
+    for (int i = 1; i <= 5; i++) {
+      jdbcTemplate.update(
+          """
+          INSERT INTO products (
+            public_id, category_id, brand_id, name, slug, description, min_price,
+            thumbnail_url, rating_avg, review_count, warranty_months, gender, has_lens,
+            status, created_at, updated_at
+          )
+          VALUES (?, ?, ?, ?, ?, 'Desc', ?, ?, 0, 0, 12, 'UNISEX', FALSE, 'ACTIVE', ?, NOW(6))
+          """,
+          UUID.randomUUID().toString(),
+          visibleCategoryId,
+          gammaBrandDbId,
+          "Gamma Active " + i,
+          "gamma-active-" + i,
+          1_000_000L + i * 100_000L,
+          "/landing/g" + i + ".webp",
+          "2026-12-0" + i + " 10:00:00.000000");
+    }
+
+    jdbcTemplate.update(
+        """
+        INSERT INTO products (
+          public_id, category_id, brand_id, name, slug, description, min_price,
+          thumbnail_url, rating_avg, review_count, warranty_months, gender, has_lens,
+          status, created_at, updated_at
+        )
+        VALUES (?, ?, ?, 'Gamma Inactive', 'gamma-inactive', 'Desc', 900000.00,
+                '/landing/gi.webp', 0, 0, 12, 'UNISEX', FALSE, 'INACTIVE', '2026-12-09 10:00:00.000000', NOW(6))
+        """,
+        UUID.randomUUID().toString(), visibleCategoryId, gammaBrandDbId);
+
+    jdbcTemplate.update(
+        """
+        INSERT INTO products (
+          public_id, category_id, brand_id, name, slug, description, min_price,
+          thumbnail_url, rating_avg, review_count, warranty_months, gender, has_lens,
+          status, created_at, updated_at, deleted_at
+        )
+        VALUES (?, ?, ?, 'Gamma Deleted', 'gamma-deleted', 'Desc', 900000.00,
+                '/landing/gd.webp', 0, 0, 12, 'UNISEX', FALSE, 'ACTIVE', '2026-12-10 10:00:00.000000', NOW(6), NOW(6))
+        """,
+        UUID.randomUUID().toString(), visibleCategoryId, gammaBrandDbId);
+
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThatThrownBy(() -> brandService.getBySlug("hidden-optical"))
+        .isInstanceOf(AppException.class)
+        .extracting("errorCode")
+        .isEqualTo(ErrorCode.BRAND_NOT_FOUND);
+
+    Page<BrandResponse.Item> guestAttemptInactive =
+        brandService.list(null, "INACTIVE", "gong-kinh", "productCount,desc", true, 0, 20);
+    assertThat(guestAttemptInactive.getContent())
+        .extracting(BrandResponse.Item::slug)
+        .doesNotContain("hidden-optical")
+        .contains("gamma-five-studio");
+
+    BrandResponse.Item gamma = guestAttemptInactive.getContent().stream()
+        .filter(item -> "gamma-five-studio".equals(item.slug()))
+        .findFirst()
+        .orElseThrow();
+    assertThat(gamma.productCount()).isEqualTo(5L);
+    assertThat(gamma.previewProducts()).hasSize(3);
+    assertThat(gamma.previewProducts())
+        .extracting(BrandResponse.PreviewProduct::slug)
+        .containsExactly("gamma-active-5", "gamma-active-4", "gamma-active-3");
+  }
 }
