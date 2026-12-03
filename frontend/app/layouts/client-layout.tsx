@@ -15,6 +15,7 @@ export default function ClientLayout() {
         <ClientHeader
           user={rootData?.user ?? null}
           categories={rootData?.navCategories ?? []}
+          navData={rootData?.navData}
         />
       }
       footer={<ClientFooter categories={rootData?.navCategories ?? []} />}

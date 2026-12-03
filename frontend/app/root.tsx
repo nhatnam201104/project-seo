@@ -12,8 +12,11 @@ import {
 
 import type { Route } from "./+types/root";
 import { Toaster } from "~/components/store/Toaster";
+import * as brandApi from "~/features/admin-brands/api/brand.api";
 import * as categoryApi from "~/features/admin-categories/api/category.api";
 import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
+import * as productApi from "~/features/admin-products/api/product.api";
+import { EMPTY_PRODUCT_FACETS } from "~/features/admin-products/api/product.types";
 import * as cartApi from "~/features/cart/api/cart.api";
 import {
   EMPTY_CART_SUMMARY,
@@ -21,6 +24,11 @@ import {
 } from "~/features/cart/api/cart.types";
 import { MiniCartDrawer } from "~/features/cart/components/MiniCartDrawer";
 import { CartProvider } from "~/features/cart/context/CartProvider";
+import type { StorefrontNavData } from "~/features/storefront-home/lib/homepage.types";
+import {
+  EMPTY_STOREFRONT_NAV_DATA,
+  getCachedPublicNavData,
+} from "~/features/storefront-home/lib/public-nav-cache.server";
 import { getAuth } from "~/lib/auth.server";
 import {
   clearCartToken,
@@ -51,14 +59,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   let cartSummary: CartSummary = EMPTY_CART_SUMMARY;
   let guestTokenFromResponse: string | null = null;
   let guestInvalid = false;
+  let navData: StorefrontNavData = EMPTY_STOREFRONT_NAV_DATA;
 
   if (!pathname.startsWith("/admin")) {
     const guestCookie = readCartToken(request);
     guestInvalid = guestCookie.invalid;
+    const api = createPublicServerApi(request, context);
 
     const categoryTask = (async () => {
       try {
-        const api = createPublicServerApi(request, context);
         navCategories = await categoryApi.getCategoryTree(
           api,
           createNavSignal(request.signal),
@@ -67,6 +76,37 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         navCategories = [];
       }
     })();
+
+    const navAuxTask = getCachedPublicNavData(async () => {
+      const signal = createNavSignal(request.signal);
+      const [brandsRes, facetsRes, productsRes] = await Promise.allSettled([
+        brandApi.listPublicBrands(api, { page: 0, size: 100 }, signal),
+        productApi.getProductFacets(api, signal),
+        productApi.listProducts(
+          api,
+          { page: 0, size: 12, sort: "createdAt,desc" },
+          signal,
+        ),
+      ]);
+      const brands =
+        brandsRes.status === "fulfilled" && Array.isArray(brandsRes.value)
+          ? brandsRes.value.filter((b) => b.status === "ACTIVE")
+          : [];
+      const facets =
+        facetsRes.status === "fulfilled" && facetsRes.value
+          ? facetsRes.value
+          : EMPTY_PRODUCT_FACETS;
+      const featuredProducts =
+        productsRes.status === "fulfilled" && productsRes.value?.content
+          ? productsRes.value.content
+          : [];
+      return {
+        categories: [],
+        brands,
+        facets,
+        featuredProducts,
+      };
+    }).catch(() => EMPTY_STOREFRONT_NAV_DATA);
 
     const cartTask = (async () => {
       if (!auth.isAuthenticated && !guestCookie.token) {
@@ -87,7 +127,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }
     })();
 
-    await Promise.all([categoryTask, cartTask]);
+    const [, resolvedAux] = await Promise.all([
+      categoryTask,
+      navAuxTask,
+      cartTask,
+    ]);
+    navData = {
+      ...resolvedAux,
+      categories: navCategories,
+    };
   }
 
   const headers = new Headers();
@@ -108,7 +156,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   const hasHeaders = headers.getSetCookie().length > 0;
   return data(
-    { user: auth.user, navCategories, cartSummary },
+    { user: auth.user, navCategories, navData, cartSummary },
     hasHeaders ? { headers } : undefined,
   );
 }

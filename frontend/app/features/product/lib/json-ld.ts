@@ -159,13 +159,6 @@ export function buildPdpJsonLd(params: {
     },
   };
 
-  if (product.review_count > 0) {
-    productNode.aggregateRating = {
-      "@type": "AggregateRating",
-      ratingValue: Number(product.rating_avg.toFixed(1)),
-      reviewCount: product.review_count,
-    };
-  }
 
   return [breadcrumbList, productNode];
 }

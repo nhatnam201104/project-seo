@@ -709,7 +709,7 @@ export function PlpFilterDrawer({
           </div>
 
           {lensOptions.length > 0 ? (
-            <div className="plp-acc">
+            <div className="plp-acc" data-testid="plp-filter-lens-option">
               <button
                 type="button"
                 className="plp-acc__trigger"

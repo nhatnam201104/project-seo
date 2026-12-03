@@ -1108,13 +1108,39 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
 
   it("StorefrontHeader & StorefrontFooter render tree động trỏ /categories/:slug và fallback /categories khi rỗng", async () => {
     const user = userEvent.setup();
+    const headerTree: CategoryTreeNode[] = [
+      {
+        ...sampleCategoryItem,
+        id: "cat-gong-kinh",
+        name: "Gọng kính",
+        slug: "gong-kinh",
+        children: [
+          {
+            ...sampleChildItem,
+            id: "cat-gong-tron",
+            name: "Gọng kính tròn",
+            slug: "gong-kinh-tron",
+            parent_id: "cat-gong-kinh",
+            children: [],
+          },
+          {
+            ...sampleChildItem,
+            id: "cat-kinh-ram",
+            name: "Kính râm",
+            slug: "kinh-ram",
+            parent_id: "cat-gong-kinh",
+            children: [],
+          },
+        ],
+      },
+    ];
     const populatedRouter = createMemoryRouter(
       [
         {
           path: "*",
           element: (
             <>
-              <StorefrontHeader user={null} categories={sampleTree} />
+              <StorefrontHeader user={null} categories={headerTree} />
               <StorefrontFooter categories={sampleTree} />
             </>
           ),
@@ -1124,23 +1150,21 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     );
     render(<RouterProvider router={populatedRouter} />);
 
-    await user.click(screen.getByRole("button", { name: "CATEGORY" }));
-    const megaMenu = document.getElementById("category-menu");
-    expect(megaMenu).not.toBeNull();
+    await user.hover(screen.getByTestId("sf-nav-gong-kinh"));
+    const megaMenu = screen.getByTestId("sf-mega-menu");
     expect(
-      within(megaMenu!).getByRole("link", { name: "Mắt kính" }),
-    ).toHaveAttribute("href", "/categories/mat-kinh");
+      within(megaMenu).getByRole("link", { name: "Gọng kính tròn" }),
+    ).toHaveAttribute("href", "/categories/gong-kinh-tron");
     expect(
-      within(megaMenu!).getByRole("link", { name: "Kính râm" }),
+      within(megaMenu).getByRole("link", { name: "Kính râm" }),
     ).toHaveAttribute("href", "/categories/kinh-ram");
+
+    const populatedFooterCategories = within(
+      screen.getByRole("contentinfo"),
+    ).getByRole("region", { name: /^Danh mục$/ });
     expect(
-      within(megaMenu!).getByRole("link", { name: /Khám phá tất cả danh mục/ }),
-    ).toHaveAttribute("href", "/categories");
-    expect(
-      within(megaMenu!)
-        .getAllByRole("link")
-        .some((link) => (link.getAttribute("href") ?? "").includes("/products?")),
-    ).toBe(false);
+      within(populatedFooterCategories).getByRole("link", { name: "Mắt kính" }),
+    ).toHaveAttribute("href", "/categories/mat-kinh");
 
     cleanup();
     const emptyRouter = createMemoryRouter(
@@ -1159,19 +1183,14 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     );
     render(<RouterProvider router={emptyRouter} />);
 
-    await user.click(screen.getByRole("button", { name: "CATEGORY" }));
-    const fallbackMenu = document.getElementById("category-menu");
-    expect(fallbackMenu).not.toBeNull();
+    await user.hover(screen.getByTestId("sf-nav-gong-kinh"));
+    const fallbackMenu = screen.getByTestId("sf-mega-menu");
     expect(
-      within(fallbackMenu!).getByRole("link", {
-        name: "Khám phá tất cả danh mục →",
-      }),
-    ).toHaveAttribute("href", "/categories");
+      within(fallbackMenu).getByRole("link", { name: /Tất cả Gọng kính/ }),
+    ).toHaveAttribute("href", "/categories/gong-kinh");
     expect(
-      within(fallbackMenu!)
-        .getAllByRole("link")
-        .some((link) => (link.getAttribute("href") ?? "").includes("/products?")),
-    ).toBe(false);
+      within(fallbackMenu).getByRole("link", { name: "Tất cả sản phẩm" }),
+    ).toHaveAttribute("href", "/products");
 
     const footerCategories = within(screen.getByRole("contentinfo")).getByRole(
       "region",
