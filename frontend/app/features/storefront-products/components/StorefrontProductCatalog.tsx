@@ -7,6 +7,7 @@ import {
   type ProductGender,
   type ProductListItem,
 } from "~/features/admin-products/api/product.types";
+import { buildPlpQuickChips } from "../lib/plp-quick-chips";
 import {
   buildStorefrontProductsHref,
   countActiveStorefrontFilters,
@@ -29,6 +30,17 @@ interface StorefrontProductCatalogProps {
   readonly brandName?: string | null;
   readonly loadError?: string | null;
 }
+
+const CATALOG_BRANCH_TABS: ReadonlyArray<{
+  readonly slug: string | null;
+  readonly label: string;
+}> = [
+  { slug: null, label: "Tất cả" },
+  { slug: "gong-kinh", label: "Gọng kính" },
+  { slug: "kinh-mat", label: "Kính mát" },
+  { slug: "trong-kinh", label: "Tròng kính" },
+  { slug: "phu-kien-mat-kinh", label: "Phụ kiện" },
+];
 
 function visiblePages(current: number, total: number): number[] {
   const pages: number[] = [];
@@ -107,7 +119,11 @@ export function StorefrontProductCatalog({
         ? categoryName
         : brandName
           ? `Sản phẩm ${brandName}`
-          : "Kính mắt cho nhịp sống mỗi ngày";
+          : "Tất cả sản phẩm";
+
+  const quickChips = buildPlpQuickChips(query, facets, (overrides) =>
+    buildStorefrontProductsHref(query, overrides),
+  );
 
   return (
     <section
@@ -137,15 +153,39 @@ export function StorefrontProductCatalog({
           </ol>
         </nav>
 
-        <header className="plp-hero">
-          <p className="plp-hero__eyebrow">PROJECTSALE EYEWEAR COLLECTION</p>
-          <h1 className="plp-hero__title" id="storefront-products-heading">
-            {heading}
-          </h1>
-          <p className="plp-hero__lead">
-            Phom gọng tinh gọn, chất liệu Acetate và Beta-Titanium siêu nhẹ — lọc
-            tức thì theo dáng mặt, màu sắc và chất liệu phù hợp với bạn.
-          </p>
+        <header className="plp-hero plp-open-head">
+          <div className="plp-open-head__title">
+            <h1 className="plp-hero__title" id="storefront-products-heading">
+              {heading}
+            </h1>
+            <span className="plp-open-head__count">
+              {pageData.totalElements.toLocaleString("vi-VN")} mẫu
+            </span>
+          </div>
+          <nav
+            className="plp-branch-tabs"
+            aria-label="Nhóm sản phẩm"
+            data-testid="plp-branch-tabs"
+          >
+            {CATALOG_BRANCH_TABS.map((tab) => {
+              const isActive =
+                tab.slug === null ? !query.category : query.category === tab.slug;
+              return (
+                <Link
+                  key={tab.slug ?? "all"}
+                  className={isActive ? "plp-branch-tab is-active" : "plp-branch-tab"}
+                  to={
+                    tab.slug
+                      ? `/products?category=${encodeURIComponent(tab.slug)}`
+                      : "/products"
+                  }
+                  aria-current={isActive ? "page" : undefined}
+                >
+                  {tab.label}
+                </Link>
+              );
+            })}
+          </nav>
         </header>
       </div>
 
@@ -158,6 +198,7 @@ export function StorefrontProductCatalog({
         onOpenDrawer={() => setDrawerOpen(true)}
         onSearchChange={(nextQ) => updateQuery({ q: nextQ, page: 1 })}
         onSortChange={(nextSort) => updateQuery({ sort: nextSort, page: 1 })}
+        quickChips={quickChips}
       />
 
       {query.priceRangeSwapped ? (

@@ -259,42 +259,31 @@ export function ProductCard({
             disabled={wishBusy}
             onClick={() => void handleWishlistClick()}
           >
-            {isSaved ? "♥" : "♡"}
+            <svg
+              viewBox="0 0 24 24"
+              width="17"
+              height="17"
+              fill={isSaved ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 20.5s-7-4.4-9.2-8.4C1.2 9.1 2.7 5.5 6.2 5.1c2-.2 3.7.8 4.8 2.2 1.1-1.4 2.8-2.4 4.8-2.2 3.5.4 5 4 3.4 7-2.2 4-9.2 8.4-9.2 8.4Z" />
+            </svg>
           </button>
         ) : null}
       </div>
 
       <div className="plp-card__body">
-        <div
-          className="plp-card__swatches"
-          role={swatches.length > 0 ? "group" : undefined}
-          aria-label={swatches.length > 0 ? `Màu sắc ${product.name}` : undefined}
-        >
-          {swatches.map((swatch) => {
-            const active = swatch.color === (activeSwatch?.color ?? null);
-            return (
-              <button
-                key={swatch.color}
-                type="button"
-                className="plp-swatch"
-                aria-pressed={active}
-                aria-label={`Màu ${swatch.color}`}
-                title={swatch.color}
-                onClick={() => {
-                  setSelectedColor(swatch.color);
-                  setSwatchLocked(true);
-                }}
-              >
-                <span
-                  className="plp-swatch__dot"
-                  style={{ backgroundColor: swatchColorFor(swatch.color) }}
-                />
-              </button>
-            );
-          })}
+        <div className="plp-card__top">
+          <HeadingTag className="plp-card__title">
+            <Link to={detailHref}>{product.name}</Link>
+          </HeadingTag>
+          <p className="plp-card__price">{formatVnd(activePrice)}</p>
         </div>
 
-        <p className="plp-card__brand">
+        <p className="plp-card__meta plp-card__brand">
           <Link to={`/brands/${encodeURIComponent(product.brand.slug)}`}>
             {product.brand.name}
           </Link>
@@ -302,18 +291,39 @@ export function ProductCard({
           <span>{product.category.name}</span>
         </p>
 
-        <HeadingTag className="plp-card__title">
-          <Link to={detailHref}>{product.name}</Link>
-        </HeadingTag>
+        <div className="plp-card__foot">
+          <div
+            className="plp-card__swatches"
+            role={swatches.length > 0 ? "group" : undefined}
+            aria-label={swatches.length > 0 ? `Màu sắc ${product.name}` : undefined}
+          >
+            {swatches.map((swatch) => {
+              const active = swatch.color === (activeSwatch?.color ?? null);
+              return (
+                <button
+                  key={swatch.color}
+                  type="button"
+                  className="plp-swatch"
+                  aria-pressed={active}
+                  aria-label={`Màu ${swatch.color}`}
+                  title={swatch.color}
+                  onClick={() => {
+                    setSelectedColor(swatch.color);
+                    setSwatchLocked(true);
+                  }}
+                >
+                  <span
+                    className="plp-swatch__dot"
+                    style={{ backgroundColor: swatchColorFor(swatch.color) }}
+                  />
+                </button>
+              );
+            })}
+          </div>
 
-        <div className="plp-card__meta-row">
-          <p className="plp-card__price">{formatVnd(activePrice)}</p>
-        </div>
-
-        {showQuickAdd ? (
-          <div className="plp-card__quick-wrap">
-            {canQuickAdd ? (
-              <>
+          {showQuickAdd ? (
+            <div className="plp-card__quick-wrap">
+              {canQuickAdd ? (
                 <button
                   type="button"
                   className="plp-card__quick-btn"
@@ -324,47 +334,47 @@ export function ProductCard({
                 >
                   {addingId ? "Đang thêm..." : "+ Thêm nhanh"}
                 </button>
+              ) : (
+                <button type="button" className="plp-card__quick-btn" disabled>
+                  Hết hàng
+                </button>
+              )}
+            </div>
+          ) : null}
+        </div>
 
-                {quickOpen && displayedVariants.length > 1 ? (
-                  <div
-                    className="plp-quick-panel"
-                    role="region"
-                    aria-label={`Chọn nhanh biến thể ${product.name}`}
-                  >
-                    <div className="plp-quick-panel__head">
-                      <span>
-                        {selectedColor ? `Màu ${selectedColor}` : "Chọn kích cỡ gọng"}
-                      </span>
-                      <button
-                        type="button"
-                        className="plp-quick-panel__close"
-                        aria-label="Đóng chọn nhanh"
-                        onClick={() => setQuickOpen(false)}
-                      >
-                        ×
-                      </button>
-                    </div>
-                    <div className="plp-quick-panel__sizes">
-                      {displayedVariants.map((variant) => (
-                        <button
-                          key={variant.id}
-                          type="button"
-                          className="plp-quick-size"
-                          disabled={!variant.in_stock || Boolean(addingId)}
-                          onClick={() => void addVariantToCart(variant)}
-                        >
-                          {quickVariantLabel(variant, hasMultipleLens)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <button type="button" className="plp-card__quick-btn" disabled>
-                Hết hàng
+        {showQuickAdd && canQuickAdd && quickOpen && displayedVariants.length > 1 ? (
+          <div
+            className="plp-quick-panel"
+            role="region"
+            aria-label={`Chọn nhanh biến thể ${product.name}`}
+          >
+            <div className="plp-quick-panel__head">
+              <span>
+                {selectedColor ? `Màu ${selectedColor}` : "Chọn kích cỡ gọng"}
+              </span>
+              <button
+                type="button"
+                className="plp-quick-panel__close"
+                aria-label="Đóng chọn nhanh"
+                onClick={() => setQuickOpen(false)}
+              >
+                ×
               </button>
-            )}
+            </div>
+            <div className="plp-quick-panel__sizes">
+              {displayedVariants.map((variant) => (
+                <button
+                  key={variant.id}
+                  type="button"
+                  className="plp-quick-size"
+                  disabled={!variant.in_stock || Boolean(addingId)}
+                  onClick={() => void addVariantToCart(variant)}
+                >
+                  {quickVariantLabel(variant, hasMultipleLens)}
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
       </div>

@@ -13,8 +13,8 @@
   --wl-star-empty: #d5cfc4;
   --wl-success: #245b3e;
   --wl-success-bg: #e8f2ec;
-  --wl-danger: #9e2a2b;
-  --wl-danger-bg: #fbecec;
+  --wl-danger: var(--sf-danger, #c62828);
+  --wl-danger-bg: var(--sf-danger-bg, #fef2f2);
   --wl-disabled-bg: #efece5;
   --wl-disabled-border: #ddd8ce;
   --wl-disabled-text: #7a766e;
@@ -62,9 +62,9 @@
 }
 
 .sf-product .wl-container {
-  width: min(1760px, 100%);
-  margin: 0 auto;
-  padding-inline: clamp(16px, 2.4vw, 44px);
+  width: min(var(--sf-shell-max, 2320px), 100%);
+  margin-inline: auto;
+  padding-inline: var(--sf-shell-pad, clamp(20px, 2.8vw, 64px));
 }
 
 .sf-product .wl-breadcrumb {

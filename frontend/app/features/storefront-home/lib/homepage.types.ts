@@ -31,7 +31,6 @@ export type StorefrontNavData = {
 export type HomeBannerItem = {
   readonly id: string;
   readonly testId: string;
-  readonly eyebrow: string;
   readonly title: string;
   readonly description: string;
   readonly ctaLabel: string;

@@ -5,6 +5,8 @@
   --sf-footer-rule: rgb(248 246 242 / 16%);
   --sf-footer-text: 400 1rem/1.55 var(--sf-font-body);
 
+  margin-top: auto;
+  flex-shrink: 0;
   padding-block: clamp(56px, 7vw, 88px) 28px;
   background: var(--sf-footer-bg);
   color: var(--sf-footer-ink);
@@ -12,9 +14,9 @@
 }
 
 .sf-footer__grid {
-  width: min(1760px, 100%);
+  width: min(var(--sf-shell-max), 100%);
   margin-inline: auto;
-  padding-inline: clamp(16px, 2.4vw, 44px);
+  padding-inline: var(--sf-shell-pad);
   display: grid;
   grid-template-columns: 1.3fr 1fr 1fr 1.2fr;
   grid-template-areas: "about policy category contact";
@@ -122,9 +124,9 @@
 }
 
 .sf-footer__bottom {
-  width: min(1760px, 100%);
+  width: min(var(--sf-shell-max), 100%);
   margin-inline: auto;
-  padding-inline: clamp(16px, 2.4vw, 44px);
+  padding-inline: var(--sf-shell-pad);
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;

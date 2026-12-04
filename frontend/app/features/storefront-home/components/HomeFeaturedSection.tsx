@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import type { ProductListItem } from "~/features/admin-products/api/product.types";
 import { ProductCard } from "~/features/storefront-products/components/ProductCard";
-import { HOME_FEATURED_TABS } from "../lib/homepage-content";
+import { HOME_FEATURED_LIMIT, HOME_FEATURED_TABS } from "../lib/homepage-content";
 import type { HomeFeaturedTabKey } from "../lib/homepage.types";
 
 export type HomeFeaturedSectionProps = {
@@ -27,12 +27,9 @@ export function HomeFeaturedSection({
     >
       <div className="home-container">
         <div className="home-section__head">
-          <div>
-            <p className="home-eyebrow">Tuyển chọn nổi bật</p>
-            <h2 id="home-featured-heading" className="home-title">
-              Thiết kế được yêu thích
-            </h2>
-          </div>
+          <h2 id="home-featured-heading" className="home-title">
+            Thiết kế được yêu thích
+          </h2>
 
           <div
             className="home-featured__tabs"
@@ -66,11 +63,11 @@ export function HomeFeaturedSection({
           role="tabpanel"
           aria-label={
             HOME_FEATURED_TABS.find((tab) => tab.key === activeTab)?.label ??
-            "Tuyển chọn nổi bật"
+            "Thiết kế được yêu thích"
           }
         >
           {activeProducts.length > 0 ? (
-            activeProducts.slice(0, 8).map((product) => (
+            activeProducts.slice(0, HOME_FEATURED_LIMIT).map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
@@ -94,7 +91,7 @@ export function HomeFeaturedSection({
 
         <div className="home-featured__foot">
           <Link
-            className="home-btn-soft"
+            className="home-link-more"
             to={
               activeTab === "all"
                 ? "/products"

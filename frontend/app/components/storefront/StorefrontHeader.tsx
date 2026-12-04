@@ -1,5 +1,5 @@
 import { Form, Link } from "react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import type { CategoryTreeNode } from "~/features/admin-categories/api/category.types";
 import {
   EMPTY_PRODUCT_FACETS,
@@ -277,6 +277,11 @@ export function StorefrontHeader({
     setMobileOpen(false);
   };
 
+  const handleNavClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    closeAllMenus();
+    if (event.detail > 0) event.currentTarget.blur();
+  };
+
   return (
     <header
       ref={rootRef}
@@ -303,7 +308,7 @@ export function StorefrontHeader({
                   data-testid={item.testId}
                   onMouseEnter={() => setActiveBranch(null)}
                   onFocus={() => setActiveBranch(null)}
-                  onClick={closeAllMenus}
+                  onClick={handleNavClick}
                 >
                   {item.label}
                 </a>
@@ -338,7 +343,7 @@ export function StorefrontHeader({
                   lastMegaTriggerRef.current = navRefs.current[branchKey] ?? null;
                   setActiveBranch(branchKey);
                 }}
-                onClick={closeAllMenus}
+                onClick={handleNavClick}
               >
                 {item.label}
               </Link>

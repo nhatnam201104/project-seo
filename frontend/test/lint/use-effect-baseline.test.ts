@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { USE_EFFECT_BASELINE } from "../../eslint.config.js";
 
 const FE_ROOT = resolve(__dirname, "../..");
-const BASELINE_CAP = 40;
+const BASELINE_CAP = 37;
 
 describe("useEffect ESLint ratchet baseline", () => {
   it("never grows beyond the frozen cap", () => {

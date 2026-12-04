@@ -13,10 +13,26 @@
   flex: 1;
 }
 
+.app-shell--client {
+  min-height: 100svh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sf-paper);
+}
+
 .app-shell--client .app-shell__main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   margin: 0;
   padding: 0;
+}
+
+.app-shell--client .sf-footer {
+  margin-top: auto;
+  flex-shrink: 0;
 }
 
 .client-header,

@@ -10,13 +10,10 @@ export function HomeCategoriesSection() {
     >
       <div className="home-container">
         <div className="home-section__head">
-          <div>
-            <p className="home-eyebrow">Danh mục chủ lực</p>
-            <h2 id="home-categories-heading" className="home-title">
-              Khám phá sản phẩm
-            </h2>
-          </div>
-          <Link className="home-btn-soft" to="/categories">
+          <h2 id="home-categories-heading" className="home-title">
+            Khám phá sản phẩm
+          </h2>
+          <Link className="home-link-more" to="/categories">
             Tất cả danh mục <span aria-hidden="true">→</span>
           </Link>
         </div>
@@ -26,10 +23,10 @@ export function HomeCategoriesSection() {
             <Link
               key={category.slug}
               to={category.href}
-              className="home-category-card"
+              className="home-category-look"
               data-testid={category.testId}
             >
-              <div className="home-category-card__media home-media-shimmer">
+              <div className="home-category-look__media home-media-shimmer">
                 <img
                   src={category.imageUrl}
                   alt={category.imageAlt}
@@ -40,15 +37,11 @@ export function HomeCategoriesSection() {
                   draggable={false}
                 />
               </div>
-              <div className="home-category-card__body">
-                <div>
-                  <h3>{category.title}</h3>
-                  <p>{category.subtitle}</p>
-                </div>
-                <span className="home-category-card__arrow" aria-hidden="true">
-                  →
-                </span>
+              <div className="home-category-look__top">
+                <h3>{category.title}</h3>
+                <span aria-hidden="true">→</span>
               </div>
+              <p>{category.subtitle}</p>
             </Link>
           ))}
         </div>

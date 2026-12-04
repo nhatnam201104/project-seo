@@ -210,20 +210,27 @@ test.describe("PR1 header logo, mega menu and category hero", () => {
     expect(errors).toEqual({ console: [], page: [] });
   });
 
-  test("category thumbnails share one card size on directory and detail", async ({ page }) => {
-    for (const path of ["/categories", "/categories/gong-kinh"]) {
-      await gotoHydrated(page, path);
-      const sizes = await page
-        .locator(".sf-cat-thumb--card")
-        .evaluateAll((nodes) =>
-          nodes.map((node) => {
-            const rect = node.getBoundingClientRect();
-            return `${Math.round(rect.width)}x${Math.round(rect.height)}`;
-          }),
-        );
-      expect(sizes.length).toBeGreaterThan(0);
-      expect(new Set(sizes).size).toBe(1);
-    }
+  test("category thumbnails share one card size on the directory; detail uses underline tabs", async ({
+    page,
+  }) => {
+    await gotoHydrated(page, "/categories");
+    const sizes = await page
+      .locator(".sf-cat-thumb--card")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const rect = node.getBoundingClientRect();
+          return `${Math.round(rect.width)}x${Math.round(rect.height)}`;
+        }),
+      );
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(new Set(sizes).size).toBe(1);
+
+    await gotoHydrated(page, "/categories/gong-kinh");
+    await expect(page.locator(".sf-cat-thumb--card")).toHaveCount(0);
+    const tabs = page.getByTestId("category-children-strip");
+    await expect(tabs).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "Tất cả" })).toHaveAttribute("aria-current", "page");
+    expect(await tabs.getByRole("link").count()).toBeGreaterThan(1);
   });
 
   test("no horizontal overflow on home, products and category pages", async ({ page }) => {

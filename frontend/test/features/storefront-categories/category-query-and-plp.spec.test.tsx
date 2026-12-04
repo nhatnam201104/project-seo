@@ -820,7 +820,7 @@ describe("StorefrontCategoryDetail 3 nhánh danh mục, Hero thích ứng & In-p
 });
 
 describe("Warm Minimalist Optical v6 Final CSS, Fonts & Accessibility Invariants", () => {
-  it("kiểm tra CSS scoped .sf-cats, khung 1760px, token màu v6 Final, 0 IBM Plex Mono, 0 translateY hover, Hero align-items stretch và fonts trong root.tsx", () => {
+  it("kiểm tra CSS scoped .sf-cats, trục fluid --sf-shell-max, token màu v6 Final, 0 IBM Plex Mono, 0 translateY hover, hero v3B nền #1c2022 không viền và fonts trong root.tsx", () => {
     const categoriesCss = readFileSync(
       resolve(
         __dirname,
@@ -830,13 +830,20 @@ describe("Warm Minimalist Optical v6 Final CSS, Fonts & Accessibility Invariants
     );
     expect(categoriesCss).not.toMatch(/:root\s*\{/);
     expect(categoriesCss).not.toContain("IBM Plex Mono");
-    expect(categoriesCss).toContain("min(1760px, 100%)");
+    expect(categoriesCss).toContain("min(var(--sf-shell-max, 2320px), 100%)");
+    expect(categoriesCss).toContain("padding-inline: var(--sf-shell-pad");
+    expect(categoriesCss).toMatch(
+      /\.sf-cat-hero--split \{[^}]*min-height: clamp\(228px, 14vw, 232px\)[^}]*border: 0;[^}]*background: #1c2022;/s,
+    );
+    expect(categoriesCss).toMatch(
+      /\.sf-cat-hero--split \.sf-cat-hero__media \{[^}]*width: clamp\(460px, 56%, 760px\)[^}]*mask-image: linear-gradient\(90deg/s,
+    );
+    expect(categoriesCss).not.toContain("clamp(280px, 25vw, 440px)");
+    expect(categoriesCss).not.toMatch(/\.sf-cat-hero__media \{[^}]*aspect-ratio: 16 \/ 9/s);
     expect(categoriesCss).toContain("#f8f6f2");
     expect(categoriesCss).toContain("#f1ede5");
     expect(categoriesCss).toContain("#1f2224");
     expect(categoriesCss).toContain("#46604d");
-    expect(categoriesCss).toContain("align-items: stretch");
-    expect(categoriesCss).toContain("justify-content: flex-start");
     expect(categoriesCss).toContain("prefers-reduced-motion");
     expect(categoriesCss).not.toMatch(/:hover[^{]*\{[^}]*translateY\(/);
 

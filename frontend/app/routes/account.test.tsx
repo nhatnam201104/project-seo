@@ -186,7 +186,7 @@ describe("Account route navigation and saved tab behavior", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Sản phẩm đã lưu" })).toBeInTheDocument();
   });
 
-  it("normalizes legacy /account#saved links to /account?tab=saved without scrolling", async () => {
+  it("derives the Saved tab from legacy /account#saved links without rewriting the URL or scrolling", async () => {
     const scrollToSpy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const { router } = renderAccount("/account#saved");
 
@@ -198,9 +198,27 @@ describe("Account route navigation and saved tab behavior", () => {
         "page",
       );
     });
-    expect(router.state.location.search).toBe("?tab=saved");
-    expect(router.state.location.hash).toBe("");
+    expect(screen.getByRole("heading", { level: 2, name: "Sản phẩm đã lưu" })).toBeInTheDocument();
+    expect(router.state.location.search).toBe("");
+    expect(router.state.location.hash).toBe("#saved");
     expect(scrollToSpy).not.toHaveBeenCalled();
+  });
+
+  it("lets ?tab= win over a conflicting legacy hash", async () => {
+    renderAccount("/account?tab=orders#saved");
+
+    const nav = await screen.findByRole("navigation", { name: "Điều hướng tài khoản" });
+    expect(within(nav).getByRole("link", { name: "Đơn hàng" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("does not call useEffect in the account routes (ratchet)", () => {
+    for (const file of ["./account.tsx", "./account.profile.tsx", "./account.addresses.tsx"]) {
+      const source = readFileSync(resolve(__dirname, file), "utf8");
+      expect(source).not.toMatch(/\buseEffect\b/);
+    }
   });
 
   it("activates Saved tab when clicking the overview Saved stat card", async () => {
@@ -265,11 +283,18 @@ describe("Account route navigation and saved tab behavior", () => {
       name: /1\s*Đã lưu/i,
     });
     expect(savedStatLink).toBeInTheDocument();
+    const preview = screen.getByTestId("account-saved-preview");
+    expect(
+      within(preview).getByRole("link", { name: "Gọng kính tròn Acetate Titanium" }),
+    ).toHaveAttribute("href", "/products/gong-kinh-tron-acetate-titanium");
 
     fireEvent.click(savedStatLink);
 
     expect(
-      await screen.findByRole("heading", {
+      await screen.findByRole("heading", { level: 2, name: "Sản phẩm đã lưu" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
         level: 3,
         name: "Gọng kính tròn Acetate Titanium",
       }),
