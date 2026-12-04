@@ -1,4 +1,4 @@
-import { Form, Link, useRevalidator } from "react-router";
+import { Link, useRevalidator } from "react-router";
 import type { Page } from "~/core/api";
 import type {
   CategoryItem,
@@ -11,7 +11,6 @@ import {
 import {
   buildCategoryCountMap,
   buildStorefrontCategoriesHref,
-  STOREFRONT_CATEGORY_SORT_OPTIONS,
   type StorefrontCategoryQuery,
 } from "../lib/storefront-category-query";
 import { CategoryThumbnail } from "./CategoryThumbnail";
@@ -56,6 +55,10 @@ export function StorefrontCategoryDirectory({
 
   const resolveCount = (id: string, slug: string, fallback: number): number =>
     countMap.get(id) ?? countMap.get(slug) ?? fallback;
+  const totalProducts = tree.reduce(
+    (sum, root) => sum + resolveCount(root.id, root.slug, root.product_count),
+    0,
+  );
 
   return (
     <section
@@ -65,68 +68,46 @@ export function StorefrontCategoryDirectory({
       <div className="sf-cats__container">
         <header className="sf-cats__header">
           <div className="sf-cats__header-main">
+            <nav aria-label="Breadcrumb">
+              <ol className="sf-cat-breadcrumb">
+                <li>
+                  <Link to="/">Trang chủ</Link>
+                </li>
+                <li aria-hidden="true">/</li>
+                <li aria-current="page">Danh mục</li>
+              </ol>
+            </nav>
             <h1 id="storefront-categories-heading">Danh mục sản phẩm</h1>
             <p className="sf-cats__lead">
-              Khám phá bộ sưu tập gọng kính, kính râm và phụ kiện chăm sóc mắt
-              được tuyển chọn tại ProjectSale. Chọn nhanh theo nhóm hoặc tìm
-              kiếm trực tiếp theo tên danh mục.
+              Bốn nhóm sản phẩm cốt lõi và các nhánh con chuyên biệt — chọn trực
+              tiếp theo kiểu gọng, nhu cầu thị lực hoặc phụ kiện bảo quản.
             </p>
           </div>
-          <div className="sf-cats__count" aria-label="Tổng số danh mục">
-            <strong>{pageData.totalElements.toLocaleString("vi-VN")}</strong>
-            <span>danh mục đang hiển thị</span>
-          </div>
+          <dl className="sf-cats__metrics">
+            <div aria-label="Tổng số danh mục">
+              <dt>danh mục</dt>
+              <dd>{pageData.totalElements.toLocaleString("vi-VN")}</dd>
+            </div>
+            {totalProducts > 0 ? (
+              <div>
+                <dt>mẫu đang bán</dt>
+                <dd>{totalProducts.toLocaleString("vi-VN")}</dd>
+              </div>
+            ) : null}
+          </dl>
         </header>
 
-        <Form
-          method="get"
-          action="/categories"
-          className="sf-cats__controls"
-          role="search"
-          aria-label="Lọc và tìm kiếm danh mục"
-          key={`${query.q}|${query.sort}`}
-        >
-          <div className="sf-cats__field">
-            <label htmlFor="sf-category-search">Tìm danh mục</label>
-            <input
-              id="sf-category-search"
-              name="q"
-              type="search"
-              maxLength={120}
-              defaultValue={query.q}
-              placeholder="Ví dụ: Kính cận, Kính râm, Gọng titan…"
-            />
+        {hasFilters ? (
+          <div className="sf-cats__filter-bar">
+            <span>
+              {query.q ? <>Từ khóa: &ldquo;{query.q}&rdquo; · </> : null}
+              {pageData.totalElements.toLocaleString("vi-VN")} danh mục phù hợp
+            </span>
+            <Link className="sf-cats__btn sf-cats__btn--ghost" to="/categories">
+              Đặt lại
+            </Link>
           </div>
-
-          <div className="sf-cats__field">
-            <label htmlFor="sf-category-sort">Sắp xếp</label>
-            <select
-              id="sf-category-sort"
-              name="sort"
-              defaultValue={query.sort}
-            >
-              {STOREFRONT_CATEGORY_SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sf-cats__control-actions">
-            <button className="sf-cats__btn" type="submit">
-              Lọc danh mục
-            </button>
-            {hasFilters ? (
-              <Link
-                className="sf-cats__btn sf-cats__btn--ghost"
-                to="/categories"
-              >
-                Đặt lại
-              </Link>
-            ) : null}
-          </div>
-        </Form>
+        ) : null}
 
         {loadError ? (
           <div className="sf-cats__state" role="alert">
@@ -142,7 +123,7 @@ export function StorefrontCategoryDirectory({
           </div>
         ) : showGroupedShowcase ? (
           <section
-            className="sf-cats__showcase"
+            className="sf-cats__showcase sf-cat-lookbook"
             data-testid="category-grouped-showcase"
             aria-label="Nhóm danh mục sản phẩm"
           >
@@ -152,38 +133,35 @@ export function StorefrontCategoryDirectory({
                 root.slug,
                 root.product_count,
               );
+              const rootHref = `/categories/${encodeURIComponent(root.slug)}`;
               const descendants = collectDescendants(root.children);
               return (
-                <article key={root.id} className="sf-cat-group">
-                  <div className="sf-cat-group__head">
-                    <div className="sf-cat-group__title-row">
-                      <CategoryThumbnail
-                        name={root.name}
-                        imageUrl={root.image_url}
-                        variant="card"
-                      />
-                      <div className="sf-cat-group__meta">
-                        <h2>
-                          <Link
-                            to={`/categories/${encodeURIComponent(root.slug)}`}
-                          >
-                            {root.name}
-                          </Link>
-                        </h2>
-                        <p className="sf-cat-group__desc">
-                          {root.meta_description ||
-                            `Bộ sưu tập ${root.name} chính hãng tại ProjectSale.`}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="sf-cat-group__count">
-                      {rootCount.toLocaleString("vi-VN")} mẫu kính
-                    </span>
+                <article key={root.id} className="sf-cat-look">
+                  <Link
+                    className="sf-cat-look__media"
+                    to={rootHref}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                  >
+                    <CategoryThumbnail
+                      name={root.name}
+                      imageUrl={root.image_url}
+                      variant="card"
+                    />
+                  </Link>
+                  <div className="sf-cat-look__top">
+                    <h2>
+                      <Link to={rootHref}>{root.name}</Link>
+                    </h2>
+                    <span>{rootCount.toLocaleString("vi-VN")} mẫu kính</span>
                   </div>
-
-                  {descendants.length > 0 ? (
-                    <ul className="sf-cat-group__pills">
-                      {descendants.map((node) => {
+                  <p className="sf-cat-look__desc">
+                    {root.meta_description ||
+                      `Bộ sưu tập ${root.name} chính hãng tại ProjectSale.`}
+                  </p>
+                  <ul className="sf-cat-look__links">
+                    {descendants.length > 0 ? (
+                      descendants.map((node) => {
                         const nodeCount = resolveCount(
                           node.id,
                           node.slug,
@@ -192,28 +170,26 @@ export function StorefrontCategoryDirectory({
                         return (
                           <li key={node.id}>
                             <Link
-                              className="sf-cat-pill"
                               to={`/categories/${encodeURIComponent(node.slug)}`}
                             >
                               <span>{node.name}</span>
-                              <span className="sf-cat-pill__count">
-                                {nodeCount.toLocaleString("vi-VN")}
-                              </span>
+                              <em>
+                                {nodeCount.toLocaleString("vi-VN")} mẫu{" "}
+                                <span aria-hidden="true">→</span>
+                              </em>
                             </Link>
                           </li>
                         );
-                      })}
-                    </ul>
-                  ) : (
-                    <div className="sf-cat-group__foot">
-                      <Link
-                        className="sf-cat-card__link"
-                        to={`/categories/${encodeURIComponent(root.slug)}`}
-                      >
-                        Khám phá {root.name} →
-                      </Link>
-                    </div>
-                  )}
+                      })
+                    ) : (
+                      <li>
+                        <Link to={rootHref}>
+                          <span>Khám phá {root.name}</span>
+                          <em aria-hidden="true">→</em>
+                        </Link>
+                      </li>
+                    )}
+                  </ul>
                 </article>
               );
             })}
@@ -238,16 +214,6 @@ export function StorefrontCategoryDirectory({
           </div>
         ) : (
           <>
-            {query.q ? (
-              <div className="sf-cats__meta-bar">
-                <span>Từ khóa: &ldquo;{query.q}&rdquo;</span>
-                <span>
-                  {pageData.totalElements.toLocaleString("vi-VN")} danh mục phù
-                  hợp
-                </span>
-              </div>
-            ) : null}
-
             <div
               className="sf-cats__flat-grid"
               data-testid="category-flat-grid"

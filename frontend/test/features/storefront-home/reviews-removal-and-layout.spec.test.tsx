@@ -144,23 +144,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("1760px layout alignment, Warm Minimalist design tokens & Anti-Slop Web Floor", () => {
-  it("synchronizes 1760px container width and clamp padding across storefront CSS files without IBM Plex Mono", () => {
+describe("Fluid shell axis, Warm Minimalist design tokens & Anti-Slop Web Floor", () => {
+  it("shares the --sf-shell-max / --sf-shell-pad fluid axis across storefront CSS files without IBM Plex Mono", () => {
+    const rootCss = readFileSync(
+      resolve(FE_ROOT, "app/components/storefront/storefront.css"),
+      "utf8",
+    );
+    expect(rootCss).toContain("--sf-shell-max: 2320px;");
+    expect(rootCss).toContain("--sf-shell-pad: clamp(20px, 2.8vw, 64px);");
+    expect(rootCss).toContain("--sf-shell-pad: clamp(16px, 4vw, 20px);");
+
     const cssTargets = [
       "app/components/storefront/storefront.css",
       "app/components/storefront/storefront-footer.css",
       "app/features/storefront-home/styles/storefront-home.css",
       "app/features/storefront-products/styles/storefront-products.css",
       "app/features/storefront-categories/styles/storefront-categories.css",
-      "app/features/storefront-brands/styles/storefront-brands.css",
+      "app/components/store/store-pages.css",
     ];
 
     for (const relPath of cssTargets) {
       const fullPath = resolve(FE_ROOT, relPath);
       expect(existsSync(fullPath)).toBe(true);
       const css = readFileSync(fullPath, "utf8");
-      expect(css).toContain("1760px");
-      expect(css).toContain("clamp(16px, 2.4vw, 44px)");
+      expect(css).toMatch(/width: min\(var\(--sf-shell-max[^)]*\)?, 100%\)/);
+      expect(css).toMatch(/padding-inline: var\(--sf-shell-pad/);
+      expect(css).not.toContain("1760px");
       expect(css).not.toContain("IBM Plex Mono");
     }
 

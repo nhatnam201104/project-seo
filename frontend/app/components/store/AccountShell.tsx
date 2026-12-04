@@ -13,8 +13,8 @@ const NAV: {
   { key: "overview", label: "Tổng quan", to: "/account", sameRouteTab: true },
   { key: "orders", label: "Đơn hàng", to: "/account?tab=orders", sameRouteTab: true },
   { key: "saved", label: "Đã lưu", to: "/account?tab=saved", sameRouteTab: true },
-  { key: "addresses", label: "Địa chỉ", to: "/account/addresses" },
-  { key: "settings", label: "Cài đặt", to: "/account/profile" },
+  { key: "addresses", label: "Địa chỉ giao hàng", to: "/account/addresses" },
+  { key: "settings", label: "Hồ sơ & Bảo mật", to: "/account/profile" },
 ];
 
 function isAccountHomeSection(section: AccountSection): boolean {
@@ -28,7 +28,6 @@ function initialsOf(name: string | null | undefined, email: string): string {
   return (last ? first.charAt(0) + last.charAt(0) : first.slice(0, 2)).toUpperCase();
 }
 
-/** Khung trang tài khoản: sidebar (desktop) / tab ngang (mobile) + nội dung. */
 export function AccountShell({ active, children }: { active: AccountSection; children: ReactNode }) {
   const user = useRouteLoaderData<typeof rootLoader>("root")?.user ?? null;
   const isAccountHome = isAccountHomeSection(active);
@@ -39,8 +38,14 @@ export function AccountShell({ active, children }: { active: AccountSection; chi
           <div className="sp-account__who">
             <span className="sp-account__avatar" aria-hidden="true">{initialsOf(user.full_name, user.email)}</span>
             <span className="sp-account__id">
-              <strong>{user.full_name?.trim() || user.email}</strong>
-              {user.full_name ? <small>{user.email}</small> : null}
+              <strong title={user.full_name?.trim() || user.email}>
+                {user.full_name?.trim() || user.email}
+              </strong>
+              {user.full_name ? (
+                <small title={user.email} data-testid="account-rail-email">
+                  {user.email}
+                </small>
+              ) : null}
             </span>
           </div>
         ) : null}

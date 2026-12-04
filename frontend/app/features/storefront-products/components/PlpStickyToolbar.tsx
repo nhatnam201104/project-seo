@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { Link } from "react-router";
+import type { PlpQuickChip } from "../lib/plp-quick-chips";
 import {
   STOREFRONT_PRODUCT_SORT_OPTIONS,
   type StorefrontProductQuery,
@@ -16,6 +18,7 @@ interface PlpStickyToolbarProps {
   readonly onSortChange: (sort: StorefrontProductSort) => void;
   readonly searchPlaceholder?: string;
   readonly searchAriaLabel?: string;
+  readonly quickChips?: ReadonlyArray<PlpQuickChip>;
   readonly sortOptions?: ReadonlyArray<{
     readonly value: StorefrontProductSort;
     readonly label: string;
@@ -35,6 +38,7 @@ export function PlpStickyToolbar({
   onSortChange,
   searchPlaceholder = "Tìm gọng kính, mã SKU, thương hiệu...",
   searchAriaLabel = "Tìm sản phẩm",
+  quickChips = [],
   sortOptions = STOREFRONT_PRODUCT_SORT_OPTIONS,
 }: PlpStickyToolbarProps) {
   const [searchText, setSearchText] = useState(query.q);
@@ -91,17 +95,48 @@ export function PlpStickyToolbar({
             aria-controls="plp-filter-drawer"
             onClick={onOpenDrawer}
           >
+            <svg
+              viewBox="0 0 24 24"
+              width="15"
+              height="15"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d="M4 6h16M7 12h10M10 18h4" />
+            </svg>
             <span>Bộ lọc</span>
             {activeFilterCount > 0 ? (
               <span className="plp-filter-btn__badge">{activeFilterCount}</span>
             ) : null}
           </button>
-          <p className="plp-toolbar__count" aria-live="polite">
-            {totalElements.toLocaleString("vi-VN")} sản phẩm
-          </p>
+          {quickChips.length > 0 ? (
+            <nav
+              className="plp-qchips"
+              aria-label="Lọc nhanh"
+              data-testid="plp-quick-chips"
+            >
+              {quickChips.map((chip) => (
+                <Link
+                  key={chip.key}
+                  to={chip.href}
+                  className={chip.active ? "plp-qchip is-on" : "plp-qchip"}
+                  aria-current={chip.active ? "true" : undefined}
+                  data-chip-key={chip.key}
+                  preventScrollReset
+                >
+                  {chip.label}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
         </div>
 
         <div className="plp-toolbar__right">
+          <p className="plp-toolbar__count" aria-live="polite">
+            {totalElements.toLocaleString("vi-VN")} sản phẩm
+          </p>
           <form
             className="plp-search"
             role="search"

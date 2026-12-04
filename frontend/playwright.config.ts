@@ -27,6 +27,12 @@ function resolveChromiumExecutablePath(): string | undefined {
 
 const executablePath = resolveChromiumExecutablePath();
 
+const shouldRecordVideo =
+  process.env.E2E_RECORD_VIDEO === "1" ||
+  Boolean(process.env.PR1_EVIDENCE_DIR?.trim()) ||
+  Boolean(process.env.PR2_EVIDENCE_DIR?.trim());
+const videoMode = shouldRecordVideo ? "on" : "retain-on-failure";
+
 export default defineConfig({
   testDir: "e2e",
   outputDir: "e2e-results",
@@ -35,7 +41,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
-    video: "on",
+    video: videoMode,
     trace: "retain-on-failure",
     launchOptions: executablePath ? { executablePath } : {},
   },
@@ -45,7 +51,7 @@ export default defineConfig({
       ...devices["Desktop Chrome"],
       viewport: { width: viewport.width, height: viewport.height },
       video: {
-        mode: "on",
+        mode: videoMode,
         size: { width: viewport.width, height: viewport.height },
       },
     },

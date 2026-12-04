@@ -638,11 +638,8 @@ describe("Homepage 5 sections, zero scroll-jacking, policies SSR 200/404 and Cur
     const homeCssPath = resolve(FE_ROOT, "app/features/storefront-home/styles/storefront-home.css");
     expect(existsSync(homeCssPath)).toBe(true);
     const homeCss = readFileSync(homeCssPath, "utf8");
-    expect(homeCss).toContain(
-      "@media (min-width: 1024px) and (min-aspect-ratio: 1/1) and (hover: hover) and (pointer: fine)",
-    );
-    expect(homeCss).toContain("100dvh");
-    expect(homeCss).toContain("min-height: 460px");
+    expect(homeCss).toContain("grid-template-columns: minmax(0, 1.62fr) minmax(360px, 0.88fr);");
+    expect(homeCss).toContain("height: clamp(500px, calc(100svh - 110px), 740px);");
   });
 
   it("renders 4 service links directly to /policies/:slug, 4 category links to /categories/:slug, and serves 9 policy slugs SSR 200/404", () => {
@@ -664,12 +661,23 @@ describe("Homepage 5 sections, zero scroll-jacking, policies SSR 200/404 and Cur
     render(<RouterProvider router={router} />);
 
     const services = screen.getByTestId("home-services-section");
-    expect(within(services).getByText("Chăm sóc thị lực toàn diện")).toBeInTheDocument();
     expect(
-      within(services).getByText(
-        "Không chỉ là một chiếc kính, mà là sự thoải mái trong từng ánh nhìn.",
-      ),
+      within(services).getByRole("heading", {
+        level: 2,
+        name: "Chăm sóc thị lực minh bạch tại cửa hàng",
+      }),
     ).toBeInTheDocument();
+    const pageText = document.body.textContent ?? "";
+    for (const banned of [
+      "Bộ sưu tập Quang học Ấm áp",
+      "Gọng nhẹ mỗi ngày",
+      "Bảo vệ ngoài trời",
+      "Chăm sóc thị lực toàn diện",
+      "Danh mục chủ lực",
+      "Tuyển chọn nổi bật",
+    ]) {
+      expect(pageText).not.toContain(banned);
+    }
     expect(document.body.textContent ?? "").not.toContain(
       "Mỗi sản phẩm tại ProjectSale đều đi kèm",
     );

@@ -18,6 +18,7 @@ import { PlpActiveChips } from "~/features/storefront-products/components/PlpAct
 import { PlpFilterDrawer } from "~/features/storefront-products/components/PlpFilterDrawer";
 import { PlpStickyToolbar } from "~/features/storefront-products/components/PlpStickyToolbar";
 import { ProductCard } from "~/features/storefront-products/components/ProductCard";
+import { buildPlpQuickChips } from "~/features/storefront-products/lib/plp-quick-chips";
 import type {
   StorefrontProductQuery,
   StorefrontProductSort,
@@ -32,7 +33,6 @@ import {
   parseCategoryProductQuery,
   resolveSiblingCategories,
 } from "../lib/storefront-category-query";
-import { CategoryThumbnail } from "./CategoryThumbnail";
 import "~/features/storefront-products/styles/storefront-products.css";
 import "../styles/storefront-categories.css";
 
@@ -152,6 +152,10 @@ export function StorefrontCategoryDetail({
     [category.slug, navigate, resolvedQuery],
   );
 
+  const quickChips = buildPlpQuickChips(resolvedQuery, facets, (overrides) =>
+    buildCategoryProductsHref(category.slug, resolvedQuery, overrides),
+  );
+
   const resetAllFilters = useCallback(() => {
     void navigate(baseCategoryHref, { preventScrollReset: true });
   }, [baseCategoryHref, navigate]);
@@ -199,28 +203,61 @@ export function StorefrontCategoryDetail({
               </ol>
             </nav>
 
-            <h1 id="storefront-category-detail-heading">{category.name}</h1>
+            <div className="sf-cat-hero__title-row">
+              <h1 id="storefront-category-detail-heading">{category.name}</h1>
+              <p className="sf-cat-hero__count">
+                <span className="sf-cat-hero__count-num">
+                  {categoryCount.toLocaleString("vi-VN")}
+                </span>{" "}
+                mẫu đang bán
+              </p>
+            </div>
 
             <p className="sf-cat-hero__desc">
               {category.meta_description?.trim() ||
                 `Khám phá bộ sưu tập ${category.name} chính hãng tại ProjectSale với chất liệu nhẹ mặt và giá minh bạch.`}
             </p>
 
-            <p className="sf-cat-hero__count">
-              <span className="sf-cat-hero__count-num">
-                {categoryCount.toLocaleString("vi-VN")}
-              </span>{" "}
-              mẫu kính
-            </p>
+            {hasChildren ? (
+              <nav
+                className="sf-cat-tabs"
+                aria-label={`Nhánh con ${category.name}`}
+                data-testid="category-children-strip"
+              >
+                <Link
+                  className="sf-cat-tab sf-cat-tab--active"
+                  to={baseCategoryHref}
+                  aria-current="page"
+                >
+                  Tất cả
+                </Link>
+                {category.children.map((child) => {
+                  const childCount =
+                    countMap.get(child.id) ??
+                    countMap.get(child.slug) ??
+                    child.product_count;
+                  return (
+                    <Link
+                      key={child.id}
+                      className="sf-cat-tab"
+                      to={`/categories/${encodeURIComponent(child.slug)}`}
+                    >
+                      <span>{child.name}</span>
+                      <small>{childCount.toLocaleString("vi-VN")}</small>
+                    </Link>
+                  );
+                })}
+              </nav>
+            ) : null}
 
             {isLeafWithParent && parentCrumb ? (
               <nav
-                className="sf-cat-siblings"
+                className="sf-cat-tabs sf-cat-siblings"
                 aria-label="Danh mục cùng cấp"
                 data-testid="category-sibling-pills"
               >
                 <Link
-                  className="sf-cat-pill"
+                  className="sf-cat-tab"
                   to={`/categories/${encodeURIComponent(parentCrumb.slug)}`}
                 >
                   Tất cả {parentCrumb.name}
@@ -231,18 +268,14 @@ export function StorefrontCategoryDetail({
                     <Link
                       key={sibling.id || sibling.slug}
                       className={
-                        isCurrent
-                          ? "sf-cat-pill sf-cat-pill--active"
-                          : "sf-cat-pill"
+                        isCurrent ? "sf-cat-tab sf-cat-tab--active" : "sf-cat-tab"
                       }
                       to={`/categories/${encodeURIComponent(sibling.slug)}`}
                       aria-current={isCurrent ? "page" : undefined}
                     >
                       <span>{sibling.name}</span>
                       {sibling.count > 0 ? (
-                        <span className="sf-cat-pill__count">
-                          {sibling.count.toLocaleString("vi-VN")}
-                        </span>
+                        <small>{sibling.count.toLocaleString("vi-VN")}</small>
                       ) : null}
                     </Link>
                   );
@@ -257,7 +290,7 @@ export function StorefrontCategoryDetail({
                 src={rawHeroImage}
                 alt={category.name}
                 width={880}
-                height={540}
+                height={495}
                 fetchPriority="high"
                 onError={() => setFailedHeroUrl(rawHeroImage)}
               />
@@ -265,42 +298,6 @@ export function StorefrontCategoryDetail({
           ) : null}
         </header>
 
-        {hasChildren ? (
-          <section
-            className="sf-cat-children"
-            aria-labelledby="sf-cat-children-heading"
-            data-testid="category-children-strip"
-          >
-            <h2 id="sf-cat-children-heading" className="sf-cat-children__title">
-              Khám phá theo nhóm {category.name}
-            </h2>
-            <div className="sf-cat-children__grid">
-              {category.children.map((child) => {
-                const childCount =
-                  countMap.get(child.id) ??
-                  countMap.get(child.slug) ??
-                  child.product_count;
-                return (
-                  <Link
-                    key={child.id}
-                    className="sf-cat-child-card"
-                    to={`/categories/${encodeURIComponent(child.slug)}`}
-                  >
-                    <CategoryThumbnail
-                      name={child.name}
-                      imageUrl={child.image_url}
-                      variant="card"
-                    />
-                    <div className="sf-cat-child-card__info">
-                      <h3>{child.name}</h3>
-                      <p>{childCount.toLocaleString("vi-VN")} mẫu kính</p>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
       </div>
 
       <PlpStickyToolbar
@@ -315,6 +312,7 @@ export function StorefrontCategoryDetail({
         searchPlaceholder={`Tìm trong ${category.name}...`}
         searchAriaLabel={`Tìm sản phẩm trong ${category.name}`}
         sortOptions={CATEGORY_PRODUCT_SORT_OPTIONS}
+        quickChips={quickChips}
       />
 
       {resolvedQuery.priceRangeSwapped ? (

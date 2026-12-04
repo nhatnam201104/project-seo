@@ -380,17 +380,65 @@ describe("Storefront /products SSR loader", () => {
 });
 
 describe("StorefrontProductCatalog Warm Lifestyle UI, Drawer, Swatches, Quick Add & Wishlist", () => {
-  it("enforces 4/3/2 responsive grid, 4:3 card aspect ratio, 2-line title clamp and zero global :root overrides in CSS", () => {
+  it("enforces the 2/3/4/5/6 fluid grid, open 4:3 card, 2-line title clamp and zero global :root overrides in CSS", () => {
     const css = readFileSync(
       resolve(__dirname, "styles/storefront-products.css"),
       "utf-8",
     );
     expect(css).not.toMatch(/:root\s*\{/);
     expect(css).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
-    expect(css).toContain("grid-template-columns: repeat(3, minmax(0, 1fr))");
-    expect(css).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+    expect(css).toMatch(/@media \(min-width: 1600px\) \{\s*\.sf-prods \.plp-grid \{\s*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/@media \(min-width: 2100px\) \{\s*\.sf-prods \.plp-grid \{\s*grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/@media \(max-width: 1099px\) \{\s*\.sf-prods \.plp-grid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/@media \(max-width: 719px\) \{\s*\.sf-prods \.plp-grid \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
     expect(css).toContain("aspect-ratio: 4 / 3");
     expect(css).toContain("-webkit-line-clamp: 2");
+    expect(css).toMatch(/\.sf-prods \.plp-card \{[^}]*background: transparent/s);
+    expect(css).not.toMatch(/\.sf-prods \.plp-card \{[^}]*box-shadow/s);
+    expect(css).not.toMatch(/\.plp-catalog \{[^}]*padding: /s);
+    expect(css).not.toMatch(/\.plp-hero \{[^}]*gradient/s);
+  });
+
+  it("renders an open header without the AI eyebrow, branch tabs and one-tap quick chips", () => {
+    const query = parseStorefrontProductQuery(
+      new URL("https://projectsale.vn/products?category=gong-kinh"),
+    );
+    const Stub = createRoutesStub([
+      {
+        path: "/products",
+        Component: () => (
+          <CartProvider isAuthenticated={false}>
+            <StorefrontProductCatalog
+              pageData={{ content: SAMPLE_PRODUCTS, number: 0, size: 12, totalElements: 18, totalPages: 2 }}
+              query={query}
+              facets={SAMPLE_FACETS}
+              categoryName="Gọng kính"
+            />
+          </CartProvider>
+        ),
+      },
+    ]);
+    render(<Stub initialEntries={["/products?category=gong-kinh"]} />);
+
+    expect(document.body.textContent ?? "").not.toContain("PROJECTSALE EYEWEAR COLLECTION");
+    expect(document.querySelector(".plp-hero__eyebrow")).toBeNull();
+    const tabs = screen.getByRole("navigation", { name: "Nhóm sản phẩm" });
+    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Tất cả",
+      "Gọng kính",
+      "Kính mát",
+      "Tròng kính",
+      "Phụ kiện",
+    ]);
+    expect(within(tabs).getByRole("link", { name: "Gọng kính" })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Tất cả" })).not.toHaveAttribute("aria-current");
+
+    const quickChips = screen.getByRole("navigation", { name: "Lọc nhanh" });
+    const chipLinks = within(quickChips).getAllByRole("link");
+    expect(chipLinks.length).toBeGreaterThan(0);
+    for (const link of chipLinks) {
+      expect(link.getAttribute("href")).toMatch(/^\/products\?category=gong-kinh&/);
+    }
   });
 
   it("renders single h1, sticky toolbar, 8-group Filter Drawer, active chips, swatches, Quick Add and Guest wishlist toast", async () => {

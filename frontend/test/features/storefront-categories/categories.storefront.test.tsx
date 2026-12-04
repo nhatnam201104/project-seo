@@ -792,10 +792,10 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
       screen.getByRole("heading", { level: 1, name: "Danh mục sản phẩm" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("search", { name: "Lọc và tìm kiếm danh mục" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Tìm danh mục")).toBeInTheDocument();
-    expect(screen.getByLabelText("Sắp xếp")).toBeInTheDocument();
+      screen.queryByRole("search", { name: "Lọc và tìm kiếm danh mục" }),
+    ).toBeNull();
+    expect(screen.queryByLabelText("Tìm danh mục")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Đặt lại" })).toBeNull();
 
     const showcase = screen.getByTestId("category-grouped-showcase");
     expect(showcase).toBeInTheDocument();
@@ -864,6 +864,11 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     expect(screen.getByRole("link", { name: /Trang sau/ })).toHaveAttribute(
       "href",
       "/categories?q=kinh&page=2",
+    );
+    expect(screen.getByText(/Từ khóa: “kinh”/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Đặt lại" })).toHaveAttribute(
+      "href",
+      "/categories",
     );
 
     const thumbImg = screen.getByRole("img", { name: "Mắt kính" });
@@ -1002,7 +1007,14 @@ describe("Storefront Category UI & Dynamic Header/Footer Navigation", () => {
     expect(detailText).not.toMatch(/Cấp\s*\d/i);
     expect(container.querySelector(".plp-card__rating")).toBeNull();
     expect(screen.queryByText(/★/)).toBeNull();
-    expect(screen.queryByText("Còn hàng")).toBeNull();
+    expect(
+      within(screen.getByTestId("category-product-grid")).queryByText("Còn hàng"),
+    ).toBeNull();
+    const quickChips = screen.getByRole("navigation", { name: "Lọc nhanh" });
+    expect(within(quickChips).getByRole("link", { name: "Còn hàng" })).toHaveAttribute(
+      "href",
+      "/categories/mat-kinh?inStock=true",
+    );
 
     cleanup();
     const RouteStub = createRoutesStub([

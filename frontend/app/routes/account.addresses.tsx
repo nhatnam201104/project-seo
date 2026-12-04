@@ -1,13 +1,12 @@
-import { useEffect } from "react";
 import { data, Form, Link, redirect, useNavigation, useSearchParams } from "react-router";
 import type { Route } from "./+types/account.addresses";
 import { requireUser } from "~/lib/auth.server";
 import { actionErrorMessage, isEndpointMissing } from "~/lib/action-error.server";
 import { AccountShell, PageHeading } from "~/components/store/AccountShell";
+import { StatusNotice } from "~/components/store/StatusNotice";
 import * as addressApi from "~/features/address/api/address.api";
 import type { Address } from "~/features/address/api/address.types";
 import { ADDRESS_NOTICES, fullAddress, isAddressNotice } from "~/features/address/lib/format";
-import { useNotificationStore } from "~/stores";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Địa chỉ giao hàng — ProjectSale" }];
@@ -51,18 +50,15 @@ export default function Addresses({ loaderData, actionData }: Route.ComponentPro
   const navigation = useNavigation();
   const pendingId = navigation.state === "submitting" ? String(navigation.formData?.get("id")) : null;
   const [searchParams, setSearchParams] = useSearchParams();
-  const pushToast = useNotificationStore((s) => s.push);
   const notice = searchParams.get("notice");
-
-  useEffect(() => {
-    if (notice === null) return;
-    if (isAddressNotice(notice)) pushToast("success", ADDRESS_NOTICES[notice]);
+  const noticeMessage = isAddressNotice(notice) ? ADDRESS_NOTICES[notice] : null;
+  const dismissNotice = () => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete("notice");
       return next;
-    }, { replace: true });
-  }, [notice, pushToast, setSearchParams]);
+    }, { replace: true, preventScrollReset: true });
+  };
 
   const sorted = [...addresses].sort((a, b) => Number(b.is_default) - Number(a.is_default));
 
@@ -70,14 +66,15 @@ export default function Addresses({ loaderData, actionData }: Route.ComponentPro
     <AccountShell active="addresses">
       <PageHeading
         back={{ to: "/account", label: "Về tổng quan" }}
-        title="Addresses."
+        title="Địa chỉ giao hàng"
         lead="Quản lý địa chỉ nhận hàng để thanh toán nhanh hơn."
         action={<Link className="sp-btn" to="/account/addresses/new">+ Thêm địa chỉ</Link>}
       />
-      {actionData && "error" in actionData && actionData.error ? <p className="sp-alert sp-alert--error" role="alert" style={{ marginTop: 24 }}>{actionData.error}</p> : null}
-      {unavailable ? <p className="sp-alert sp-alert--error" role="status" style={{ marginTop: 24 }}>Chưa tải được danh sách địa chỉ từ máy chủ. Vui lòng thử lại sau.</p> : null}
+      {noticeMessage ? <StatusNotice message={noticeMessage} onDismiss={dismissNotice} /> : null}
+      {actionData && "error" in actionData && actionData.error ? <p className="sp-alert sp-alert--error" role="alert">{actionData.error}</p> : null}
+      {unavailable ? <p className="sp-alert sp-alert--error" role="status">Chưa tải được danh sách địa chỉ từ máy chủ. Vui lòng thử lại sau.</p> : null}
 
-      <div className="sp-addrs">
+      <div className="sp-addrs" data-testid="address-grid">
         {sorted.map((a, i) => (
           <article key={a.id} className={`sp-addr${a.is_default ? " sp-addr--default" : ""}`} aria-busy={pendingId === a.id}>
             <div className="sp-addr__top"><span>Địa chỉ {i + 1}</span>{a.is_default ? <span className="sp-badge">Mặc định</span> : null}</div>
@@ -98,7 +95,6 @@ export default function Addresses({ loaderData, actionData }: Route.ComponentPro
         {!unavailable && sorted.length === 0 ? <p className="sp-empty">Bạn chưa lưu địa chỉ nào.</p> : null}
         <Link className="sp-addr sp-addr--new" to="/account/addresses/new">+ Thêm địa chỉ mới</Link>
       </div>
-      <div style={{ height: 64 }} />
     </AccountShell>
   );
 }
