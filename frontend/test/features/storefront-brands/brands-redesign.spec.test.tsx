@@ -1087,7 +1087,7 @@ describe("StorefrontBrandDetail UI — Brand Story Hero (1A), 4–8 SP + Quick-A
 });
 
 describe("Warm Minimalist Optical v6 Final CSS & Fonts Invariants (/brands)", () => {
-  it("kiểm tra storefront-brands.css dùng khung 1760px, token màu ấm v6 Final, stretch/space-between, responsive 980px và 0 IBM Plex Mono", () => {
+  it("kiểm tra storefront-brands.css dùng khung fluid theo header (--sf-shell-max/--sf-shell-pad, không chặn 1760px), token màu ấm v6 Final, stretch/space-between, responsive 980px và 0 IBM Plex Mono", () => {
     const css = readFileSync(
       resolve(
         __dirname,
@@ -1098,7 +1098,8 @@ describe("Warm Minimalist Optical v6 Final CSS & Fonts Invariants (/brands)", ()
 
     expect(css).not.toMatch(/:root\s*\{/);
     expect(css).not.toContain("IBM Plex Mono");
-    expect(css).toContain("min(1760px, 100%)");
+    expect(css).not.toContain("1760px");
+    expect(css).toMatch(/\.sf-brands__container\s*\{[^}]*width:\s*min\(var\(--sf-shell-max[^}]*padding-inline:\s*var\(--sf-shell-pad/);
     expect(css).toContain("#f8f6f2");
     expect(css).toContain("#f1ede5");
     expect(css).toContain("#1f2224");

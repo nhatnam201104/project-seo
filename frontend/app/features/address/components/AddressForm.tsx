@@ -19,21 +19,19 @@ export function AddressForm({ address, result, submitLabel }: Props) {
   const loadError = provinces.error ?? districts.error ?? wards.error;
 
   return (
-    <Form method="post" className="sp-form" aria-busy={busy}>
-      {result?.error ? <p className="sp-alert sp-alert--error" role="alert" style={{ marginTop: 24 }}>{result.error}</p> : null}
+    <Form method="post" className="addr-form" aria-busy={busy} data-testid="address-form">
+      {result?.error ? <p className="sp-alert sp-alert--error" role="alert">{result.error}</p> : null}
 
-      <section className="sp-section" aria-labelledby="receiver-heading">
-        <header><h2 id="receiver-heading">Người nhận</h2><span>Bắt buộc</span></header>
-        <div className="sp-form-grid">
-          <UnderlineField label="Tên người nhận" name="receiver_name" required defaultValue={address?.receiver_name ?? ""} autoComplete="name" error={errors.receiver_name} />
-          <UnderlineField label="Số điện thoại" name="receiver_phone" type="tel" required defaultValue={address?.receiver_phone ?? ""} autoComplete="tel" hint="Dùng để liên hệ giao hàng" error={errors.receiver_phone} />
-        </div>
+      <section className="addr-form__col" aria-labelledby="receiver-heading" data-testid="address-col-receiver">
+        <div className="acct-block__head"><h2 id="receiver-heading">Người nhận</h2><span>Bắt buộc</span></div>
+        <UnderlineField label="Tên người nhận" name="receiver_name" required defaultValue={address?.receiver_name ?? ""} autoComplete="name" error={errors.receiver_name} />
+        <UnderlineField label="Số điện thoại" name="receiver_phone" type="tel" required defaultValue={address?.receiver_phone ?? ""} autoComplete="tel" hint="Dùng để liên hệ giao hàng" error={errors.receiver_phone} />
       </section>
 
-      <section className="sp-section" aria-labelledby="location-heading">
-        <header><h2 id="location-heading">Địa chỉ</h2><span>Nơi nhận hàng</span></header>
+      <section className="addr-form__col addr-form__col--location" aria-labelledby="location-heading" data-testid="address-col-location">
+        <div className="acct-block__head"><h2 id="location-heading">Địa chỉ</h2><span>Nơi nhận hàng</span></div>
         <UnderlineField label="Số nhà, tên đường" name="line" required defaultValue={address?.line ?? ""} placeholder="Ví dụ: 12 Nguyễn Huệ" autoComplete="address-line1" error={errors.line} />
-        <div className="sp-form-grid">
+        <div className="sp-form-grid addr-form__units">
           <UnderlineSelect label="Tỉnh / Thành phố" name="city" required value={city} placeholder="Chọn tỉnh / thành phố" loading={provinces.loading}
             options={toOptions(provinces.items)} error={errors.city} onChange={(v) => { setCity(v); setDistrict(""); setWard(""); }} />
           <UnderlineSelect label="Quận / Huyện" name="district" required value={district} placeholder="Chọn quận / huyện" loading={districts.loading}
@@ -44,12 +42,15 @@ export function AddressForm({ address, result, submitLabel }: Props) {
             options={toOptions(wards.items)} error={errors.ward} onChange={setWard} />
         </div>
         {loadError ? <p className="sp-field__msg sp-field__msg--error" role="alert">{loadError} Vui lòng tải lại trang.</p> : null}
+      </section>
+
+      <div className="addr-form__foot" data-testid="address-form-foot">
         <label className="sp-check"><input type="checkbox" name="is_default" defaultChecked={address?.is_default ?? false} /> Đặt làm địa chỉ mặc định</label>
-        <div className="sp-actions">
+        <div className="acct-acts">
           <Link className="sp-btn sp-btn--ghost" to="/account/addresses">Hủy</Link>
           <button className="sp-btn" type="submit" disabled={busy}>{busy ? "Đang lưu…" : submitLabel}</button>
         </div>
-      </section>
+      </div>
     </Form>
   );
 }
