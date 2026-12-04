@@ -28,6 +28,8 @@ import com.projectsale.api.product.repository.ProductRepository;
 import com.projectsale.api.product.repository.ProductVariantRepository;
 import com.projectsale.api.product.repository.ProductVariantRepository.VariantHydrationRow;
 import com.projectsale.api.promotion.repository.PromotionRepository;
+import com.projectsale.api.promotion.repository.PromotionTargetRepository;
+import com.projectsale.api.promotion.repository.PromotionUsageRepository;
 import com.projectsale.api.user.repository.UserRepository;
 import com.projectsale.api.wishlist.repository.WishlistRepository;
 import com.projectsale.api.wishlist.repository.WishlistRepository.SavedItemHydrationRow;
@@ -42,7 +44,9 @@ import com.projectsale.entity.ProductVariant;
 import com.projectsale.entity.Promotion;
 import com.projectsale.entity.User;
 import com.projectsale.entity.Wishlist;
+import com.projectsale.enums.PromotionScopeTypeEnum;
 import com.projectsale.enums.PromotionTypeEnum;
+import com.projectsale.enums.PromotionUsageStatusEnum;
 import com.projectsale.enums.StatusEnum;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -51,6 +55,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,6 +73,8 @@ class CartServiceTest {
   private ProductVariantRepository productVariantRepository;
   private ProductRepository productRepository;
   private PromotionRepository promotionRepository;
+  private PromotionTargetRepository promotionTargetRepository;
+  private PromotionUsageRepository promotionUsageRepository;
   private WishlistRepository wishlistRepository;
   private UserRepository userRepository;
   private CartService cartService;
@@ -80,6 +87,8 @@ class CartServiceTest {
     productVariantRepository = mock(ProductVariantRepository.class);
     productRepository = mock(ProductRepository.class);
     promotionRepository = mock(PromotionRepository.class);
+    promotionTargetRepository = mock(PromotionTargetRepository.class);
+    promotionUsageRepository = mock(PromotionUsageRepository.class);
     wishlistRepository = mock(WishlistRepository.class);
     userRepository = mock(UserRepository.class);
     CartMapper mapper = new CartMapper();
@@ -95,7 +104,9 @@ class CartServiceTest {
         wishlistRepository,
         userRepository,
         mapper,
-        evaluator);
+        evaluator,
+        promotionTargetRepository,
+        promotionUsageRepository);
   }
 
   @Test
@@ -321,7 +332,8 @@ class CartServiceTest {
     when(guestCartRedisRepository.findAndTouch(GUEST_TOKEN)).thenReturn(Optional.of(guestData));
     when(productVariantRepository.findHydrationByPublicIds(anyCollection()))
         .thenReturn(List.of(variant));
-    when(promotionRepository.findByCodeIgnoreCase("SALE10")).thenReturn(Optional.of(promo));
+    when(promotionRepository.findByCodeIgnoreCaseAndDeletedAtIsNull("SALE10"))
+        .thenReturn(Optional.of(promo));
 
     CartResponse.CartSummary summary = cartService.getSummary(null, GUEST_TOKEN);
 
@@ -427,7 +439,8 @@ class CartServiceTest {
     CartItem savedB = mock(CartItem.class);
     when(savedB.getId()).thenReturn(502L);
     when(cartItemRepository.saveAndFlush(any(CartItem.class))).thenReturn(savedB);
-    when(promotionRepository.findByCodeIgnoreCase("GUEST10")).thenReturn(Optional.of(guestPromo));
+    when(promotionRepository.findByCodeIgnoreCaseAndDeletedAtIsNull("GUEST10"))
+        .thenReturn(Optional.of(guestPromo));
 
     CartResponse.MergeResult result = cartService.mergeGuestCart(userPublicId, GUEST_TOKEN);
 
@@ -536,14 +549,19 @@ class CartServiceTest {
   private static Promotion stubPromotion(
       String code, PromotionTypeEnum type, BigDecimal value, BigDecimal minValue) {
     Promotion promo = mock(Promotion.class);
+    when(promo.getId()).thenReturn(901L);
     when(promo.getCode()).thenReturn(code);
     when(promo.getName()).thenReturn("Promo " + code);
     when(promo.getType()).thenReturn(type);
     when(promo.getValue()).thenReturn(value);
+    when(promo.getMaxDiscount()).thenReturn(null);
     when(promo.getMinValue()).thenReturn(minValue);
     when(promo.getStatus()).thenReturn(StatusEnum.ACTIVE);
     when(promo.getUsageLimit()).thenReturn(null);
     when(promo.getUsedCount()).thenReturn(0);
+    when(promo.getPerUserLimit()).thenReturn(null);
+    when(promo.getScopeType()).thenReturn(PromotionScopeTypeEnum.ALL);
+    when(promo.getDeletedAt()).thenReturn(null);
     return promo;
   }
 
@@ -765,5 +783,124 @@ class CartServiceTest {
     when(row.getVariantDeleted()).thenReturn(variantDeleted);
     when(row.getSavedAt()).thenReturn(savedAt);
     return row;
+  }
+
+  @Test
+  void applyPromotionCapsAtMaxDiscountAndRejectsGuestOrExhaustedMemberPerUserLimit() {
+    UUID userPublicId = UUID.randomUUID();
+    UUID cartPublicId = UUID.randomUUID();
+    User user = stubUser(1L, userPublicId);
+    Promotion sale10 = stubPromotion(
+        "SALE10", PromotionTypeEnum.PERCENT, BigDecimal.TEN, new BigDecimal("500000.00"));
+    when(sale10.getId()).thenReturn(1L);
+    when(sale10.getMaxDiscount()).thenReturn(200000L);
+    when(sale10.getPerUserLimit()).thenReturn(1);
+
+    Cart cart = stubCart(11L, cartPublicId, null);
+    CartItemHydrationRow row = stubMemberItemRow(
+        1L, UUID.randomUUID(), 2, 10L, UUID.randomUUID(), 100L, UUID.randomUUID(),
+        "p-1", "Kính A", "Brand", "/a.webp", "S1", "Đen", "48-20", "Acetate", null,
+        new BigDecimal("1440000"), 5, "ACTIVE", 0, 0);
+
+    when(userRepository.findByPublicIdForUpdate(userPublicId)).thenReturn(Optional.of(user));
+    when(cartRepository.findWithPromotionByUserId(1L)).thenReturn(Optional.of(cart));
+    when(cartItemRepository.findHydratedItemsByCartId(11L)).thenReturn(List.of(row));
+    when(promotionRepository.findByCodeIgnoreCaseAndDeletedAtIsNull("SALE10"))
+        .thenReturn(Optional.of(sale10));
+    when(promotionUsageRepository.countByPromotionIdAndUserIdAndStatusIn(
+        eq(1L), eq(1L), eq(Set.of(PromotionUsageStatusEnum.RESERVED, PromotionUsageStatusEnum.USED))))
+        .thenReturn(0L);
+
+    CartResponse.CartDetail applied = cartService.applyPromotion(
+        userPublicId, null, new CartRequest.ApplyPromotion("sale10"));
+    assertThat(applied.discountAmount()).isEqualTo(200000L);
+    assertThat(applied.appliedPromotion()).isNotNull();
+    assertThat(applied.appliedPromotion().maxDiscount()).isEqualTo(200000L);
+    assertThat(applied.appliedPromotion().scopeType()).isEqualTo(PromotionScopeTypeEnum.ALL);
+    assertThat(applied.appliedPromotion().eligibleSubtotal()).isEqualTo(2880000L);
+
+    when(promotionUsageRepository.countByPromotionIdAndUserIdAndStatusIn(
+        eq(1L), eq(1L), anyCollection())).thenReturn(1L);
+    assertThatThrownBy(() -> cartService.applyPromotion(
+        userPublicId, null, new CartRequest.ApplyPromotion("SALE10")))
+        .isInstanceOfSatisfying(AppException.class,
+            ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.PROMOTION_USER_LIMIT_REACHED));
+
+    UUID variantId = UUID.randomUUID();
+    VariantHydrationRow guestVariant = stubVariant(
+        10L, variantId, 100L, UUID.randomUUID(), "p-1", "Kính A", "Brand", "/a.webp", "S1",
+        "Đen", "48-20", "Acetate", null, new BigDecimal("1440000"), 5, "ACTIVE", 0, 0);
+    when(guestCartRedisRepository.validateOptionalToken(GUEST_TOKEN)).thenReturn(GUEST_TOKEN);
+    when(guestCartRedisRepository.findAndTouch(GUEST_TOKEN)).thenReturn(Optional.of(
+        new GuestCartData(null, NOW, List.of(new GuestCartItem(UUID.randomUUID(), variantId, 2, NOW)))));
+    when(productVariantRepository.findHydrationByPublicIds(anyCollection()))
+        .thenReturn(List.of(guestVariant));
+
+    assertThatThrownBy(() -> cartService.applyPromotion(
+        null, GUEST_TOKEN, new CartRequest.ApplyPromotion("SALE10")))
+        .isInstanceOfSatisfying(AppException.class,
+            ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.PROMOTION_LOGIN_REQUIRED));
+
+    when(promotionRepository.findByCodeIgnoreCaseAndDeletedAtIsNull("DELETED10"))
+        .thenReturn(Optional.empty());
+    assertThatThrownBy(() -> cartService.applyPromotion(
+        userPublicId, null, new CartRequest.ApplyPromotion("DELETED10")))
+        .isInstanceOfSatisfying(AppException.class,
+            ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.PROMOTION_NOT_FOUND));
+
+    Promotion emptyScopePromo = stubPromotion(
+        "ONLYPROD", PromotionTypeEnum.AMOUNT, new BigDecimal("50000"), BigDecimal.ZERO);
+    when(emptyScopePromo.getId()).thenReturn(2L);
+    when(emptyScopePromo.getScopeType()).thenReturn(PromotionScopeTypeEnum.PRODUCT);
+    when(promotionRepository.findByCodeIgnoreCaseAndDeletedAtIsNull("ONLYPROD"))
+        .thenReturn(Optional.of(emptyScopePromo));
+    when(promotionTargetRepository.findAllByPromotionId(2L)).thenReturn(List.of());
+
+    assertThatThrownBy(() -> cartService.applyPromotion(
+        userPublicId, null, new CartRequest.ApplyPromotion("ONLYPROD")))
+        .isInstanceOfSatisfying(AppException.class,
+            ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.PROMOTION_SCOPE_NOT_MET));
+  }
+
+  @Test
+  void mergeGuestCartChecksPerUserLimitForMemberBeforeApplyingGuestPromotion() {
+    UUID userPublicId = UUID.randomUUID();
+    UUID varA = UUID.randomUUID();
+    User user = stubUser(1L, userPublicId);
+    Promotion guestPromo = stubPromotion(
+        "SALE10", PromotionTypeEnum.PERCENT, BigDecimal.TEN, new BigDecimal("500000.00"));
+    when(guestPromo.getId()).thenReturn(1L);
+    when(guestPromo.getMaxDiscount()).thenReturn(200000L);
+    when(guestPromo.getPerUserLimit()).thenReturn(1);
+
+    Cart cart = stubCart(11L, UUID.randomUUID(), null);
+    GuestCartData guestData = new GuestCartData(
+        "SALE10", NOW, List.of(new GuestCartItem(UUID.randomUUID(), varA, 2, NOW)));
+    VariantHydrationRow rowA = stubVariant(
+        101L, varA, 10L, UUID.randomUUID(), "a", "A", "B", "/a.webp", "SA", "Đen", "48-20",
+        "Ac", null, new BigDecimal("1000000"), 5, "ACTIVE", 0, 0);
+    CartItemHydrationRow existingMemberA = stubMemberItemRow(
+        501L, UUID.randomUUID(), 2, 101L, varA, 10L, UUID.randomUUID(), "a", "A", "B",
+        "/a.webp", "SA", "Đen", "48-20", "Ac", null, new BigDecimal("1000000"), 5, "ACTIVE", 0, 0);
+
+    when(guestCartRedisRepository.validateOptionalToken(GUEST_TOKEN)).thenReturn(GUEST_TOKEN);
+    when(guestCartRedisRepository.findAndTouch(GUEST_TOKEN)).thenReturn(Optional.of(guestData));
+    when(userRepository.findByPublicIdForUpdate(userPublicId)).thenReturn(Optional.of(user));
+    when(cartRepository.findWithPromotionByUserId(1L)).thenReturn(Optional.of(cart));
+    when(productVariantRepository.findHydrationByPublicIds(anyCollection()))
+        .thenReturn(List.of(rowA));
+    when(cartItemRepository.findHydratedItemsByCartId(11L))
+        .thenReturn(List.of(existingMemberA))
+        .thenReturn(List.of(existingMemberA))
+        .thenReturn(List.of(existingMemberA));
+    when(promotionRepository.findByCodeIgnoreCaseAndDeletedAtIsNull("SALE10"))
+        .thenReturn(Optional.of(guestPromo));
+    when(promotionUsageRepository.countByPromotionIdAndUserIdAndStatusIn(
+        eq(1L), eq(1L), eq(Set.of(PromotionUsageStatusEnum.RESERVED, PromotionUsageStatusEnum.USED))))
+        .thenReturn(1L);
+
+    cartService.mergeGuestCart(userPublicId, GUEST_TOKEN);
+
+    verify(cart, never()).applyPromotion(guestPromo);
   }
 }

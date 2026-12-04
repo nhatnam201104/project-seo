@@ -153,6 +153,24 @@ const RECOMMENDED_PRODUCT: ProductListItem = {
   updated_at: null,
 };
 
+function renderWithCartDataRouter(element: React.ReactElement) {
+  const router = createMemoryRouter(
+    [
+      { path: "/cart", element },
+      {
+        path: "/api/vouchers",
+        loader: () => ({
+          ok: true,
+          result: { subtotal: 0, applied_code: null, eligible: [], ineligible: [] },
+        }),
+      },
+      { path: "/login", element: <div>Login Route</div> },
+    ],
+    { initialEntries: ["/cart"] },
+  );
+  return { ...render(<RouterProvider router={router} />), router };
+}
+
 function mockJsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -301,23 +319,21 @@ describe("Header badge Giỏ hàng (n), PDP BuyBox qty + Toast & Mini-Cart Drawe
       ),
     );
 
-    render(
-      <MemoryRouter initialEntries={["/cart"]}>
-        <CartProvider
-          initialSummary={cartSummaryFromDetail(SAMPLE_CART)}
-          initialDetail={SAMPLE_CART}
-          debounceMs={300}
-        >
-          <CartPage
-            initialCart={SAMPLE_CART}
-            initialSavedItems={[]}
-            recommendedProducts={[]}
-            isAuthenticated
-            loadError={null}
-          />
-          <Toaster />
-        </CartProvider>
-      </MemoryRouter>,
+    renderWithCartDataRouter(
+      <CartProvider
+        initialSummary={cartSummaryFromDetail(SAMPLE_CART)}
+        initialDetail={SAMPLE_CART}
+        debounceMs={300}
+      >
+        <CartPage
+          initialCart={SAMPLE_CART}
+          initialSavedItems={[]}
+          recommendedProducts={[]}
+          isAuthenticated
+          loadError={null}
+        />
+        <Toaster />
+      </CartProvider>,
     );
 
     const stepper = screen.getByRole("group", {
@@ -346,22 +362,20 @@ describe("Header badge Giỏ hàng (n), PDP BuyBox qty + Toast & Mini-Cart Drawe
 
 describe("/cart page Prototype v1.4 layout, stock warnings, promotion, clear dialog & saved items", () => {
   it("enforces Prototype v1.4 item layout: no variant-change button, heart top-right, price next to stepper, trash right-aligned, size dash without U+25A1", () => {
-    const { container } = render(
-      <MemoryRouter initialEntries={["/cart"]}>
-        <CartProvider
-          initialSummary={cartSummaryFromDetail(CART_WITH_ISSUE)}
-          initialDetail={CART_WITH_ISSUE}
-        >
-          <CartPage
-            initialCart={CART_WITH_ISSUE}
-            initialSavedItems={[SAVED_ITEM]}
-            recommendedProducts={[]}
-            isAuthenticated
-            loadError={null}
-          />
-          <Toaster />
-        </CartProvider>
-      </MemoryRouter>,
+    const { container } = renderWithCartDataRouter(
+      <CartProvider
+        initialSummary={cartSummaryFromDetail(CART_WITH_ISSUE)}
+        initialDetail={CART_WITH_ISSUE}
+      >
+        <CartPage
+          initialCart={CART_WITH_ISSUE}
+          initialSavedItems={[SAVED_ITEM]}
+          recommendedProducts={[]}
+          isAuthenticated
+          loadError={null}
+        />
+        <Toaster />
+      </CartProvider>,
     );
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -411,6 +425,9 @@ describe("/cart page Prototype v1.4 layout, stock warnings, promotion, clear dia
         value: 10,
         min_value: 1000000,
         discount_amount: 258000,
+        max_discount: null,
+        scope_type: "ALL",
+        eligible_subtotal: 2580000,
       },
       promotion_notice: null,
     };
@@ -432,23 +449,23 @@ describe("/cart page Prototype v1.4 layout, stock warnings, promotion, clear dia
         }),
       );
 
-    render(
-      <MemoryRouter initialEntries={["/cart"]}>
-        <CartProvider
-          initialSummary={cartSummaryFromDetail(SAMPLE_CART)}
-          initialDetail={SAMPLE_CART}
-        >
-          <CartPage
-            initialCart={SAMPLE_CART}
-            initialSavedItems={[]}
-            recommendedProducts={[RECOMMENDED_PRODUCT]}
-            isAuthenticated
-            loadError={null}
-          />
-          <Toaster />
-        </CartProvider>
-      </MemoryRouter>,
+    renderWithCartDataRouter(
+      <CartProvider
+        initialSummary={cartSummaryFromDetail(SAMPLE_CART)}
+        initialDetail={SAMPLE_CART}
+      >
+        <CartPage
+          initialCart={SAMPLE_CART}
+          initialSavedItems={[]}
+          recommendedProducts={[RECOMMENDED_PRODUCT]}
+          isAuthenticated
+          loadError={null}
+        />
+        <Toaster />
+      </CartProvider>,
     );
+
+    expect(screen.getByTestId("open-voucher-picker")).toHaveTextContent("Chọn mã ưu đãi");
 
     fireEvent.click(
       screen.getByRole("button", { name: "Tiến hành thanh toán" }),
@@ -709,24 +726,22 @@ describe("/cart page Prototype v1.4 layout, stock warnings, promotion, clear dia
         }),
       );
 
-    const { container } = render(
-      <MemoryRouter initialEntries={["/cart"]}>
-        <CartProvider
-          initialSummary={cartSummaryFromDetail(orphanCart)}
-          initialDetail={orphanCart}
+    const { container } = renderWithCartDataRouter(
+      <CartProvider
+        initialSummary={cartSummaryFromDetail(orphanCart)}
+        initialDetail={orphanCart}
+        isAuthenticated={false}
+      >
+        <StorefrontHeader user={null} />
+        <CartPage
+          initialCart={orphanCart}
+          initialSavedItems={[]}
+          recommendedProducts={[]}
           isAuthenticated={false}
-        >
-          <StorefrontHeader user={null} />
-          <CartPage
-            initialCart={orphanCart}
-            initialSavedItems={[]}
-            recommendedProducts={[]}
-            isAuthenticated={false}
-            loadError={null}
-          />
-          <MiniCartDrawer />
-        </CartProvider>
-      </MemoryRouter>,
+          loadError={null}
+        />
+        <MiniCartDrawer />
+      </CartProvider>,
     );
 
     expect(screen.getByText("Sản phẩm không còn tồn tại")).toBeInTheDocument();

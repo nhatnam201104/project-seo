@@ -10,7 +10,7 @@ vi.hoisted(() => {
   process.env.SESSION_SECRET = "test-session-secret-at-least-32-characters";
 });
 
-import AccountRoute from "./account";
+import AccountRoute, { meta as accountMeta } from "./account";
 import { StorefrontHeader } from "~/components/storefront/StorefrontHeader";
 import type { AuthUser } from "~/features/auth/api/auth.types";
 import type { SavedItem } from "~/features/cart/api/cart.types";
@@ -52,6 +52,9 @@ const SAMPLE_LOADER_DATA: AccountLoaderData = {
   defaultAddress: null,
   addressCount: 2,
   savedItems: [],
+  wallet: [],
+  publicVouchers: [],
+  vouchersError: null,
 };
 
 function renderAccount(
@@ -403,5 +406,29 @@ describe("Account route navigation and saved tab behavior", () => {
     expect(
       await screen.findByRole("link", { name: /0\s*Đã lưu/i }),
     ).toBeInTheDocument();
+  });
+
+  it("renders Ví voucher nav link between Đã lưu and Địa chỉ giao hàng, switches to vouchers panel, and sets noindex meta", async () => {
+    expect(accountMeta({} as never)).toEqual(
+      expect.arrayContaining([{ name: "robots", content: "noindex, nofollow" }]),
+    );
+
+    const { router } = renderAccount("/account");
+    const nav = await screen.findByRole("navigation", { name: "Điều hướng tài khoản" });
+    const links = within(nav).getAllByRole("link");
+    const labels = links.map((link) => link.textContent?.trim());
+    expect(labels.indexOf("Ví voucher")).toBeGreaterThan(labels.indexOf("Đã lưu"));
+    expect(labels.indexOf("Địa chỉ giao hàng")).toBeGreaterThan(labels.indexOf("Ví voucher"));
+
+    const vouchersLink = within(nav).getByRole("link", { name: "Ví voucher" });
+    expect(vouchersLink).toHaveAttribute("href", "/account?tab=vouchers");
+
+    fireEvent.click(vouchersLink);
+
+    await waitFor(() => {
+      expect(vouchersLink).toHaveAttribute("aria-current", "page");
+    });
+    expect(router.state.location.search).toBe("?tab=vouchers");
+    expect(screen.getByTestId("account-vouchers-panel")).toBeInTheDocument();
   });
 });

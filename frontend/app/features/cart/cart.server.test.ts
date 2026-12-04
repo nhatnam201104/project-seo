@@ -600,4 +600,52 @@ describe("/cart SSR route meta, headers, and loader", () => {
       savedItem: SAMPLE_SAVED,
     });
   });
+
+  it("preserves extended 9-field applied_promotion in cartLoader and apply-promotion action", async () => {
+    const promoCart: CartDetail = {
+      ...SAMPLE_CART,
+      discount_amount: 200000,
+      estimated_total: 2380000,
+      applied_promotion: {
+        code: "SALE10",
+        name: "Giảm 10%",
+        type: "PERCENT",
+        value: 10,
+        min_value: 500000,
+        discount_amount: 200000,
+        max_discount: 200000,
+        scope_type: "ALL",
+        eligible_subtotal: 2580000,
+      },
+    };
+
+    vi.spyOn(authServer, "getAuth").mockResolvedValue(makeAuth(true));
+    vi.spyOn(cartApi, "applyCartPromotion").mockResolvedValue({
+      data: promoCart,
+      cartToken: null,
+    });
+
+    const form = new FormData();
+    form.set("intent", "apply-promotion");
+    form.set("code", "SALE10");
+
+    const actionRes = await apiCartAction({
+      request: new Request("http://localhost:3000/api/cart", {
+        method: "POST",
+        body: form,
+      }),
+      params: {},
+      context: {} as never,
+    } as never);
+
+    expect(actionRes.data.ok).toBe(true);
+    if (actionRes.data.ok) {
+      expect(actionRes.data.cart?.applied_promotion).toMatchObject({
+        code: "SALE10",
+        max_discount: 200000,
+        scope_type: "ALL",
+        eligible_subtotal: 2580000,
+      });
+    }
+  });
 });
