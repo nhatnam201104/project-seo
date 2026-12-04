@@ -33,9 +33,8 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 export default function EditAddress({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <AccountShell active="addresses">
-      <PageHeading back={{ to: "/account/addresses", label: "Về danh sách địa chỉ" }} title="Edit address." lead="Cập nhật thông tin nhận hàng." />
+      <PageHeading back={{ to: "/account/addresses", label: "Về danh sách địa chỉ" }} title="Sửa địa chỉ" lead="Cập nhật thông tin nhận hàng." />
       <AddressForm address={loaderData.address} result={actionData ?? undefined} submitLabel="Lưu thay đổi" />
-      <div style={{ height: 64 }} />
     </AccountShell>
   );
 }

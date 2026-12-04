@@ -21,9 +21,8 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function NewAddress({ actionData }: Route.ComponentProps) {
   return (
     <AccountShell active="addresses">
-      <PageHeading back={{ to: "/account/addresses", label: "Về danh sách địa chỉ" }} title="Add address." lead="Thông tin này được dùng làm địa chỉ giao hàng." />
+      <PageHeading back={{ to: "/account/addresses", label: "Về danh sách địa chỉ" }} title="Thêm địa chỉ" lead="Thông tin này được dùng làm địa chỉ giao hàng." />
       <AddressForm result={actionData ?? undefined} submitLabel="Lưu địa chỉ" />
-      <div style={{ height: 64 }} />
     </AccountShell>
   );
 }

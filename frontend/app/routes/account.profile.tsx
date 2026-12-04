@@ -11,6 +11,7 @@ import type { Address } from "~/features/address/api/address.types";
 import { fullAddress } from "~/features/address/lib/format";
 import * as cartApi from "~/features/cart/api/cart.api";
 import * as profileApi from "~/features/profile/api/profile.api";
+import { AvatarUploadForm } from "~/features/profile/components/AvatarUploadForm";
 import type { Gender, Profile } from "~/features/profile/api/profile.types";
 import {
   changePasswordSchema,
@@ -173,21 +174,15 @@ export default function EditProfile({ loaderData, actionData }: Route.ComponentP
       {unavailable ? <p className="sp-alert sp-alert--error" role="status">Chưa tải được đầy đủ hồ sơ (ngày sinh, giới tính, ảnh). Bạn vẫn có thể xem thông tin cơ bản.</p> : null}
       {successNotice && result ? <StatusNotice message={successNotice} onDismiss={() => setDismissedResult(result)} /> : null}
 
-      <Form method="post" encType="multipart/form-data" className="prof-ava-band" aria-label="Ảnh đại diện">
-        <input type="hidden" name="intent" value="avatar" />
-        <div className="prof-ava-band__left">
-          <div className="prof-ava-big">{profile.avatar_url ? <img src={profile.avatar_url} alt="Ảnh đại diện" /> : initials(profile.full_name, profile.email)}</div>
-          <div className="acct-kv">
-            <strong>{displayName}</strong>
-            <span>{profile.email} · JPG, PNG hoặc WEBP (tối đa 2 MB)</span>
-            {avatarError ? <p className="sp-field__msg sp-field__msg--error" role="alert">{avatarError}</p> : null}
-          </div>
-        </div>
-        <div className="acct-acts">
-          <input className="prof-ava-band__file" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh đại diện" aria-invalid={Boolean(avatarError)} />
-          <button className="sp-btn sp-btn--sm" type="submit" disabled={busyIntent === "avatar"}>{busyIntent === "avatar" ? "Đang tải…" : "Đổi ảnh"}</button>
-        </div>
-      </Form>
+      <AvatarUploadForm
+        key={profile.avatar_url ?? "no-avatar"}
+        avatarUrl={profile.avatar_url}
+        initials={initials(profile.full_name, profile.email)}
+        displayName={displayName}
+        email={profile.email}
+        error={avatarError}
+        busy={busyIntent === "avatar"}
+      />
 
       <div className="prof-grid" data-testid="profile-grid">
         <section className="prof-col" aria-labelledby="personal-heading" data-testid="profile-col-personal">
